@@ -240,6 +240,47 @@ export type IntegrationAccentColor =
   | 'rose'
   | 'slate';
 
+export enum IntegrationResourceKind {
+  BOARD = 'board',
+  DOCUMENT = 'document',
+  MEETING = 'meeting',
+  ASSIGNMENT = 'assignment',
+  REPOSITORY = 'repository',
+  OTHER = 'other',
+}
+
+export enum ResourceSyncStatus {
+  NOT_SYNCED = 'not_synced',
+  SYNC_SUCCESSFUL = 'sync_successful',
+  SYNC_FAILED = 'sync_failed',
+  PERMISSION_REQUIRED = 'permission_required',
+  AWAITING_CREDENTIALS = 'awaiting_credentials',
+}
+
+export enum CaptureSessionStatus {
+  ACTIVE = 'active',
+  STOPPED = 'stopped',
+  DRAFT_GENERATED = 'draft_generated',
+  APPROVED = 'approved',
+}
+
+export enum CapturedSourceType {
+  BOARD_SNAPSHOT = 'board_snapshot',
+  BOARD_DIFF = 'board_diff',
+  TRANSCRIPT = 'transcript',
+  DOCUMENT = 'document',
+  ASSIGNMENT = 'assignment',
+  WEBHOOK_EVENT = 'webhook_event',
+  TEACHER_EVIDENCE = 'teacher_evidence',
+}
+
+export enum CapturePhase {
+  LESSON_START = 'lesson_start',
+  DURING_LESSON = 'during_lesson',
+  LESSON_END = 'lesson_end',
+  POST_LESSON = 'post_lesson',
+}
+
 export type NavTab =
   | 'dashboard'
   | 'students'
@@ -480,6 +521,90 @@ export interface TeacherIntegration {
   updatedAt?: Timestamp;
 }
 
+export interface IntegrationResource {
+  id: string;
+  teacherId: string;
+  providerId: string;
+  integrationId?: string;
+  externalId?: string;
+  resourceKind: IntegrationResourceKind;
+  title: string;
+  description?: string;
+  externalUrl: string;
+  studentId: string;
+  studentName: string;
+  lessonPlanId?: string;
+  subject?: Subject;
+  syncStatus: ResourceSyncStatus;
+  syncError?: string;
+  lastSyncedAtIso?: string;
+  itemCount: number;
+  snapshotSummary?: string;
+  snapshotStateJson?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface CaptureSession {
+  id: string;
+  teacherId: string;
+  classReportId?: string;
+  lessonPlanId?: string;
+  studentId: string;
+  studentName: string;
+  subject: Subject;
+  topic: string;
+  status: CaptureSessionStatus;
+  selectedProviders: string[];
+  associationConfirmed: boolean;
+  startedAtIso: string;
+  stoppedAtIso?: string;
+  latestDraftJson?: string;
+  approvedAtIso?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface CapturedActivity {
+  id: string;
+  teacherId: string;
+  captureSessionId: string;
+  classReportId?: string;
+  lessonPlanId?: string;
+  studentId: string;
+  providerId: string;
+  sourceType: CapturedSourceType;
+  capturePhase: CapturePhase;
+  sourceTitle: string;
+  sourceUrl?: string;
+  externalItemId?: string;
+  content: string;
+  metadataSummary?: string;
+  includedInDraft: boolean;
+  excludedReason?: string;
+  capturedAtIso: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface GeneratedLessonDraftFromCapture {
+  topicsCovered: string;
+  conceptsExplained: string;
+  activitiesPerformed: string;
+  examplesAndExercisesCompleted: string;
+  studentContributionsAndResponses: string;
+  evidenceOfUnderstanding: string;
+  areasRequiringFurtherAttention: string;
+  homeworkAndNextSteps: string;
+  evidenceLimitationsNote: string;
+  suggestedUnderstandingLevel:
+    | 'developing'
+    | 'steady'
+    | 'strong'
+    | 'mastered'
+    | 'undetermined';
+}
+
 // Validation limits synchronized verbatim with firebase-blueprint.json & firestore.rules
 export const BLUEPRINT_LIMITS = {
   datePattern: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
@@ -604,5 +729,35 @@ export const BLUEPRINT_LIMITS = {
     permissionsSummaryMax: 500,
     isoTimestampMax: 40,
     maxSupportedMethods: 5,
+  },
+  integrationResource: {
+    providerIdMax: 80,
+    externalIdMax: 160,
+    titleMax: 200,
+    descriptionMax: 1000,
+    urlMax: 500,
+    studentNameMax: 120,
+    syncErrorMax: 500,
+    isoTimestampMax: 40,
+    itemCountMax: 10000,
+    snapshotSummaryMax: 2500,
+    snapshotStateJsonMax: 30000,
+  },
+  captureSession: {
+    studentNameMax: 120,
+    topicMax: 200,
+    maxSelectedProviders: 15,
+    isoTimestampMax: 40,
+    latestDraftJsonMax: 30000,
+  },
+  capturedActivity: {
+    providerIdMax: 80,
+    sourceTitleMax: 200,
+    urlMax: 500,
+    externalItemIdMax: 160,
+    contentMax: 12000,
+    metadataSummaryMax: 1000,
+    excludedReasonMax: 300,
+    isoTimestampMax: 40,
   },
 } as const;

@@ -21,9 +21,13 @@ import {
   StudentStatus,
   Subject,
   type ApprovedAiReport,
+  type CapturedActivity,
+  type CaptureSession,
   type ClassReport,
+  type IntegrationResource,
   type LessonPlan,
   type Student,
+  type TeacherIntegration,
 } from '../types/teaching';
 import { hasSubstantiveDocumentation } from '../lib/aiReportService';
 import {
@@ -58,6 +62,10 @@ interface ClassDocumentationViewProps {
   lessonPlans: LessonPlan[];
   classReports: ClassReport[];
   aiReports: ApprovedAiReport[];
+  integrations?: TeacherIntegration[];
+  integrationResources?: IntegrationResource[];
+  captureSessions?: CaptureSession[];
+  capturedActivities?: CapturedActivity[];
   loading: boolean;
   prefill?: StartClassPrefill | null;
   onClearPrefill?: () => void;
@@ -65,6 +73,7 @@ interface ClassDocumentationViewProps {
   onClearInitialReportId?: () => void;
   initialAiReportId?: string | null;
   onClearInitialAiReportId?: () => void;
+  onOpenMiroSetup?: () => void;
 }
 
 function getStudentAllowedSubjects(student: Student | undefined): Subject[] {
@@ -80,6 +89,10 @@ export function ClassDocumentationView({
   lessonPlans,
   classReports,
   aiReports,
+  integrations = [],
+  integrationResources = [],
+  captureSessions = [],
+  capturedActivities = [],
   loading,
   prefill,
   onClearPrefill,
@@ -87,6 +100,7 @@ export function ClassDocumentationView({
   onClearInitialReportId,
   initialAiReportId,
   onClearInitialAiReportId,
+  onOpenMiroSetup,
 }: ClassDocumentationViewProps) {
   const activeStudents = students.filter((s) => s.status === StudentStatus.ACTIVE);
 
@@ -366,6 +380,10 @@ export function ClassDocumentationView({
           student={reportStudent}
           lessonPlans={lessonPlans}
           approvedAiReports={matchingAiReports}
+          integrations={integrations}
+          integrationResources={integrationResources}
+          captureSessions={captureSessions}
+          capturedActivities={capturedActivities}
           initialMode={activeEditorMode}
           autoGenerateAiSignal={aiGenerateTrigger}
           initialApprovedAiReportId={pendingAiReportId}
@@ -376,6 +394,7 @@ export function ClassDocumentationView({
             setPendingAiReportId(null);
           }}
           onDeleteRequest={(target) => setDeleteTarget(target)}
+          onOpenMiroSetup={onOpenMiroSetup}
         />
 
         <ConfirmDialog

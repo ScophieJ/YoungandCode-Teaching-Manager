@@ -3,21 +3,29 @@ import { signInWithPopup } from 'firebase/auth';
 import {
   BookOpen,
   CalendarClock,
+  Check,
   ClipboardCheck,
+  Copy,
+  ExternalLink,
   Lock,
   ShieldCheck,
   Sparkles,
   Users,
 } from 'lucide-react';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { auth, googleProvider } from '../lib/firebase';
 import { ThemeToggle } from './ThemeToggle';
 
 export function AuthGate() {
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unauthorizedHost, setUnauthorizedHost] = useState<string | null>(null);
+  const [copiedHost, setCopiedHost] = useState(false);
 
   const handleSignIn = async () => {
     setError(null);
+    setUnauthorizedHost(null);
+    setCopiedHost(false);
     setSigningIn(true);
     try {
       await signInWithPopup(auth, googleProvider);
@@ -27,6 +35,13 @@ export function AuthGate() {
         setError('Sign-in popup was closed before completing authentication.');
       } else if (code === 'auth/popup-blocked') {
         setError('Sign-in popup was blocked by your browser. Please allow popups for this site and try again.');
+      } else if (code === 'auth/unauthorized-domain') {
+        const host =
+          typeof window !== 'undefined' ? window.location.hostname : '';
+        setUnauthorizedHost(host);
+        setError(
+          'This app domain is not yet allowlisted in Firebase Authentication.'
+        );
       } else {
         setError(err instanceof Error ? err.message : 'Unable to sign in with Google.');
       }
@@ -34,6 +49,23 @@ export function AuthGate() {
       setSigningIn(false);
     }
   };
+
+  const handleCopyHost = async () => {
+    if (!unauthorizedHost || typeof navigator === 'undefined' || !navigator.clipboard) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(unauthorizedHost);
+      setCopiedHost(true);
+      setTimeout(() => setCopiedHost(false), 2000);
+    } catch {
+      // Ignore clipboard failures in restricted iframes; hostname remains selectable text
+    }
+  };
+
+  const firebaseAuthSettingsUrl = `https://console.firebase.google.com/project/${encodeURIComponent(
+    firebaseConfig.projectId
+  )}/authentication/settings`;
 
   return (
     <div className="min-h-screen bg-[#F6F8FC] dark:bg-[#0A1020] relative overflow-hidden flex flex-col items-center justify-center p-6 transition-colors">
@@ -99,9 +131,51 @@ export function AuthGate() {
           {error && (
             <div
               role="alert"
-              className="mb-5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-sm text-red-700 dark:text-red-300"
+              className="mb-5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-sm text-red-700 dark:text-red-300 space-y-2.5"
             >
-              {error}
+              <p className="font-medium">{error}</p>
+              {unauthorizedHost && (
+                <div className="text-xs text-red-800 dark:text-red-200 space-y-2 pt-1 border-t border-red-200/70 dark:border-red-900/50">
+                  <p>
+                    Add this domain under{' '}
+                    <span className="font-semibold">
+                      Firebase Console → Authentication → Settings → Authorized domains
+                    </span>
+                    :
+                  </p>
+                  <div className="flex items-center gap-2 bg-white/80 dark:bg-[#0E1629] border border-red-200 dark:border-red-800/70 rounded-lg px-2.5 py-1.5">
+                    <code className="flex-1 text-[11px] font-mono break-all select-all text-slate-800 dark:text-slate-100">
+                      {unauthorizedHost}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyHost()}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-200 hover:bg-red-200 dark:hover:bg-red-900/80 shrink-0 transition-colors"
+                    >
+                      {copiedHost ? (
+                        <>
+                          <Check className="w-3 h-3" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <a
+                    href={firebaseAuthSettingsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-blue-700 dark:text-blue-300 hover:underline"
+                  >
+                    Open Firebase Authorized Domains
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
             </div>
           )}
 

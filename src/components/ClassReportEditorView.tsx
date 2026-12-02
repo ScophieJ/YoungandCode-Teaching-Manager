@@ -22,9 +22,14 @@ import {
   Subject,
   UnderstandingLevel,
   type ApprovedAiReport,
+  type CapturedActivity,
+  type CaptureSession,
   type ClassReport,
+  type GeneratedLessonDraftFromCapture,
+  type IntegrationResource,
   type LessonPlan,
   type Student,
+  type TeacherIntegration,
 } from '../types/teaching';
 import { hasSubstantiveDocumentation } from '../lib/aiReportService';
 import {
@@ -40,6 +45,7 @@ import {
   INPUT_CLASS,
 } from '../lib/uiTokens';
 import { AiReportPanel } from './AiReportPanel';
+import { LessonActivityCapturePanel } from './LessonActivityCapturePanel';
 
 export type ReportEditorMode = 'view' | 'edit';
 
@@ -49,6 +55,10 @@ interface ClassReportEditorViewProps {
   student: Student | undefined;
   lessonPlans: LessonPlan[];
   approvedAiReports: ApprovedAiReport[];
+  integrations?: TeacherIntegration[];
+  integrationResources?: IntegrationResource[];
+  captureSessions?: CaptureSession[];
+  capturedActivities?: CapturedActivity[];
   initialMode: ReportEditorMode;
   autoGenerateAiSignal?: number;
   initialApprovedAiReportId?: string | null;
@@ -56,6 +66,7 @@ interface ClassReportEditorViewProps {
   onBack: () => void;
   onDeleteRequest: (report: ClassReport) => void;
   onCompleted?: () => void;
+  onOpenMiroSetup?: () => void;
 }
 
 interface ReportFormState {
@@ -121,6 +132,10 @@ export function ClassReportEditorView({
   student,
   lessonPlans,
   approvedAiReports,
+  integrations = [],
+  integrationResources = [],
+  captureSessions = [],
+  capturedActivities = [],
   initialMode,
   autoGenerateAiSignal = 0,
   initialApprovedAiReportId,
@@ -128,6 +143,7 @@ export function ClassReportEditorView({
   onBack,
   onDeleteRequest,
   onCompleted,
+  onOpenMiroSetup,
 }: ClassReportEditorViewProps) {
   const [mode, setMode] = useState<ReportEditorMode>(initialMode);
   const [form, setForm] = useState<ReportFormState>(() =>
@@ -216,6 +232,68 @@ export function ClassReportEditorView({
           ? found.homework ?? ''
           : prev.homeworkAssigned,
     }));
+  };
+
+  const mergeDraftText = (existing: string, incoming: string) => {
+    const cleanIncoming = incoming.trim();
+    if (!cleanIncoming) return existing;
+    const cleanExisting = existing.trim();
+    if (!cleanExisting) return cleanIncoming;
+    if (cleanExisting.includes(cleanIncoming)) return cleanExisting;
+    return `${cleanExisting}\n\n${cleanIncoming}`;
+  };
+
+  const handleApplyCaptureDraft = (draft: GeneratedLessonDraftFromCapture) => {
+    setForm((prev) => {
+      const nextLevel =
+        draft.suggestedUnderstandingLevel === 'developing'
+          ? UnderstandingLevel.DEVELOPING
+          : draft.suggestedUnderstandingLevel === 'steady'
+            ? UnderstandingLevel.STEADY
+            : draft.suggestedUnderstandingLevel === 'strong'
+              ? UnderstandingLevel.STRONG
+              : draft.suggestedUnderstandingLevel === 'mastered'
+                ? UnderstandingLevel.MASTERED
+                : prev.understandingLevel;
+
+      return {
+        ...prev,
+        objectivesCovered: mergeDraftText(prev.objectivesCovered, draft.topicsCovered),
+        conceptsTaught: mergeDraftText(prev.conceptsTaught, draft.conceptsExplained),
+        activitiesCompleted: mergeDraftText(
+          prev.activitiesCompleted,
+          draft.activitiesPerformed
+        ),
+        practicalExercisesPerformed: mergeDraftText(
+          prev.practicalExercisesPerformed,
+          draft.examplesAndExercisesCompleted
+        ),
+        studentParticipation: mergeDraftText(
+          prev.studentParticipation,
+          draft.studentContributionsAndResponses
+        ),
+        understoodWell: mergeDraftText(
+          prev.understoodWell,
+          draft.evidenceOfUnderstanding
+        ),
+        struggledWith: mergeDraftText(
+          prev.struggledWith,
+          draft.areasRequiringFurtherAttention
+        ),
+        homeworkAssigned: mergeDraftText(
+          prev.homeworkAssigned,
+          draft.homeworkAndNextSteps
+        ),
+        teacherObservations: mergeDraftText(
+          prev.teacherObservations,
+          draft.evidenceLimitationsNote
+        ),
+        understandingLevel: nextLevel,
+      };
+    });
+    setMessage(
+      'Approved capture draft applied into the documentation fields below. Review and save when ready.'
+    );
   };
 
   const handlePersist = async (targetStatus: ClassReportStatus) => {
@@ -490,6 +568,19 @@ export function ClassReportEditorView({
           ))}
         </div>
 
+        <LessonActivityCapturePanel
+          teacherId={teacherId}
+          classReport={report}
+          student={student}
+          lessonPlans={lessonPlans}
+          integrations={integrations}
+          integrationResources={integrationResources}
+          captureSessions={captureSessions}
+          capturedActivities={capturedActivities}
+          readOnly
+          onOpenMiroSetup={onOpenMiroSetup}
+        />
+
         <AiReportPanel
           teacherId={teacherId}
           classReport={report}
@@ -754,6 +845,20 @@ export function ClassReportEditorView({
             </div>
           </div>
         </section>
+
+        {/* Intelligent Activity Capture & Miro Sync */}
+        <LessonActivityCapturePanel
+          teacherId={teacherId}
+          classReport={report}
+          student={student}
+          lessonPlans={lessonPlans}
+          integrations={integrations}
+          integrationResources={integrationResources}
+          captureSessions={captureSessions}
+          capturedActivities={capturedActivities}
+          onApplyDraftToForm={handleApplyCaptureDraft}
+          onOpenMiroSetup={onOpenMiroSetup}
+        />
 
         {/* 2. Instruction & Lesson Coverage */}
         <section className={`${CARD_CLASS} p-6 space-y-5`}>

@@ -18,24 +18,32 @@ import {
 import { db, handleFirestoreError, OperationType } from './firebase';
 import {
   BLUEPRINT_LIMITS,
+  CapturedSourceType,
+  CapturePhase,
+  CaptureSessionStatus,
   ClassReportStatus,
   HomeworkLinkKind,
   HomeworkStatus,
   IntegrationCategory,
   IntegrationConnectionStatus,
   IntegrationMethod,
+  IntegrationResourceKind,
   LessonPlanStatus,
   MonthlyReportStatus,
+  ResourceSyncStatus,
   ResourceType,
   StudentStatus,
   Subject,
   UnderstandingLevel,
   type AiReportDraft,
   type ApprovedAiReport,
+  type CapturedActivity,
+  type CaptureSession,
   type ClassReport,
   type Homework,
   type HomeworkLink,
   type IntegrationAccentColor,
+  type IntegrationResource,
   type LessonPlan,
   type MonthlyReport,
   type MonthlyReportDraft,
@@ -223,6 +231,9 @@ export interface WorkspaceSubscriptions {
   onResources: (resources: StudentResource[]) => void;
   onMonthlyReports?: (reports: MonthlyReport[]) => void;
   onIntegrations?: (integrations: TeacherIntegration[]) => void;
+  onIntegrationResources?: (resources: IntegrationResource[]) => void;
+  onCaptureSessions?: (sessions: CaptureSession[]) => void;
+  onCapturedActivities?: (activities: CapturedActivity[]) => void;
   onError: (errMsg: string) => void;
 }
 
@@ -242,6 +253,18 @@ export function subscribeTeacherWorkspace(
   );
   const qIntegrations = query(
     collection(db, 'integrations'),
+    where('teacherId', '==', teacherId)
+  );
+  const qIntegrationResources = query(
+    collection(db, 'integrationResources'),
+    where('teacherId', '==', teacherId)
+  );
+  const qCaptureSessions = query(
+    collection(db, 'captureSessions'),
+    where('teacherId', '==', teacherId)
+  );
+  const qCapturedActivities = query(
+    collection(db, 'capturedActivities'),
     where('teacherId', '==', teacherId)
   );
 
@@ -375,6 +398,54 @@ export function subscribeTeacherWorkspace(
       )
     : undefined;
 
+  const unsubIntegrationResources = callbacks.onIntegrationResources
+    ? onSnapshot(
+        qIntegrationResources,
+        (snap) => {
+          const list = snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<IntegrationResource, 'id'>) }))
+            .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
+          callbacks.onIntegrationResources?.(list);
+        },
+        (error) => {
+          callbacks.onError('Unable to load linked integration resources from Firestore.');
+          handleFirestoreError(error, OperationType.LIST, 'integrationResources');
+        }
+      )
+    : undefined;
+
+  const unsubCaptureSessions = callbacks.onCaptureSessions
+    ? onSnapshot(
+        qCaptureSessions,
+        (snap) => {
+          const list = snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<CaptureSession, 'id'>) }))
+            .sort((a, b) => b.startedAtIso.localeCompare(a.startedAtIso));
+          callbacks.onCaptureSessions?.(list);
+        },
+        (error) => {
+          callbacks.onError('Unable to load activity capture sessions from Firestore.');
+          handleFirestoreError(error, OperationType.LIST, 'captureSessions');
+        }
+      )
+    : undefined;
+
+  const unsubCapturedActivities = callbacks.onCapturedActivities
+    ? onSnapshot(
+        qCapturedActivities,
+        (snap) => {
+          const list = snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<CapturedActivity, 'id'>) }))
+            .sort((a, b) => b.capturedAtIso.localeCompare(a.capturedAtIso));
+          callbacks.onCapturedActivities?.(list);
+        },
+        (error) => {
+          callbacks.onError('Unable to load captured teaching activities from Firestore.');
+          handleFirestoreError(error, OperationType.LIST, 'capturedActivities');
+        }
+      )
+    : undefined;
+
   return () => {
     unsubStudents();
     unsubPlans();
@@ -384,6 +455,9 @@ export function subscribeTeacherWorkspace(
     unsubResources();
     unsubMonthlyReports?.();
     unsubIntegrations?.();
+    unsubIntegrationResources?.();
+    unsubCaptureSessions?.();
+    unsubCapturedActivities?.();
   };
 }
 
@@ -1852,5 +1926,491 @@ export async function deleteIntegration(integrationId: string): Promise<void> {
     await deleteDoc(doc(db, 'integrations', integrationId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `integrations/${integrationId}`);
+  }
+}
+
+// --- Linked Integration Resources (e.g., imported Miro boards, Google Docs, meetings) ---
+
+export interface IntegrationResourceInput {
+  providerId: string;
+  integrationId?: string;
+  externalId?: string;
+  resourceKind: IntegrationResourceKind;
+  title: string;
+  description?: string;
+  externalUrl: string;
+  studentId: string;
+  studentName: string;
+  lessonPlanId?: string;
+  subject?: Subject;
+  syncStatus: ResourceSyncStatus;
+  syncError?: string;
+  lastSyncedAtIso?: string;
+  itemCount?: number;
+  snapshotSummary?: string;
+  snapshotStateJson?: string;
+}
+
+export async function createIntegrationResource(
+  teacherId: string,
+  input: IntegrationResourceInput
+): Promise<string> {
+  const title = clampString(input.title, BLUEPRINT_LIMITS.integrationResource.titleMax);
+  if (!title) throw new Error('Resource title is required.');
+
+  const externalUrl = assertOptionalIntegrationUrl(input.externalUrl, 'Resource URL');
+  if (!externalUrl) throw new Error('Resource URL must start with https:// or http://');
+
+  const providerId = clampString(
+    input.providerId || 'custom',
+    BLUEPRINT_LIMITS.integrationResource.providerIdMax
+  );
+  if (!BLUEPRINT_LIMITS.idPattern.test(providerId)) {
+    throw new Error('Invalid provider identifier.');
+  }
+
+  const studentName = clampString(
+    input.studentName,
+    BLUEPRINT_LIMITS.integrationResource.studentNameMax
+  );
+  if (!studentName) throw new Error('Student name is required.');
+
+  const itemCount = Math.max(
+    0,
+    Math.min(
+      BLUEPRINT_LIMITS.integrationResource.itemCountMax,
+      Math.round(Number(input.itemCount ?? 0) || 0)
+    )
+  );
+
+  const payload: Record<string, unknown> = {
+    teacherId,
+    providerId,
+    integrationId: clampString(input.integrationId, 128),
+    externalId: clampString(input.externalId, BLUEPRINT_LIMITS.integrationResource.externalIdMax),
+    resourceKind: input.resourceKind,
+    title,
+    description: clampString(
+      input.description,
+      BLUEPRINT_LIMITS.integrationResource.descriptionMax
+    ),
+    externalUrl: externalUrl.slice(0, BLUEPRINT_LIMITS.integrationResource.urlMax),
+    studentId: input.studentId,
+    studentName,
+    lessonPlanId: clampString(input.lessonPlanId, 128),
+    syncStatus: input.syncStatus,
+    syncError: clampString(input.syncError, BLUEPRINT_LIMITS.integrationResource.syncErrorMax),
+    lastSyncedAtIso: clampString(
+      input.lastSyncedAtIso,
+      BLUEPRINT_LIMITS.integrationResource.isoTimestampMax
+    ),
+    itemCount,
+    snapshotSummary: clampString(
+      input.snapshotSummary,
+      BLUEPRINT_LIMITS.integrationResource.snapshotSummaryMax
+    ),
+    snapshotStateJson: clampString(
+      input.snapshotStateJson,
+      BLUEPRINT_LIMITS.integrationResource.snapshotStateJsonMax
+    ),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (input.subject === Subject.MATHEMATICS || input.subject === Subject.TECHNOLOGY) {
+    payload.subject = input.subject;
+  }
+
+  try {
+    const ref = await addDoc(collection(db, 'integrationResources'), payload);
+    return ref.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'integrationResources');
+  }
+}
+
+export async function updateIntegrationResource(
+  resourceId: string,
+  input: Partial<
+    Omit<IntegrationResourceInput, 'providerId' | 'integrationId' | 'externalId' | 'resourceKind'>
+  >
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+
+  if (input.title !== undefined) {
+    const title = clampString(input.title, BLUEPRINT_LIMITS.integrationResource.titleMax);
+    if (!title) throw new Error('Resource title is required.');
+    payload.title = title;
+  }
+  if (input.description !== undefined) {
+    payload.description = clampString(
+      input.description,
+      BLUEPRINT_LIMITS.integrationResource.descriptionMax
+    );
+  }
+  if (input.externalUrl !== undefined) {
+    const safe = assertOptionalIntegrationUrl(input.externalUrl, 'Resource URL');
+    if (!safe) throw new Error('Resource URL must start with https:// or http://');
+    payload.externalUrl = safe.slice(0, BLUEPRINT_LIMITS.integrationResource.urlMax);
+  }
+  if (input.studentId !== undefined) payload.studentId = input.studentId;
+  if (input.studentName !== undefined) {
+    const studentName = clampString(
+      input.studentName,
+      BLUEPRINT_LIMITS.integrationResource.studentNameMax
+    );
+    if (!studentName) throw new Error('Student name is required.');
+    payload.studentName = studentName;
+  }
+  if (input.lessonPlanId !== undefined) {
+    payload.lessonPlanId = clampString(input.lessonPlanId, 128);
+  }
+  if (input.subject === Subject.MATHEMATICS || input.subject === Subject.TECHNOLOGY) {
+    payload.subject = input.subject;
+  }
+  if (input.syncStatus !== undefined) payload.syncStatus = input.syncStatus;
+  if (input.syncError !== undefined) {
+    payload.syncError = clampString(
+      input.syncError,
+      BLUEPRINT_LIMITS.integrationResource.syncErrorMax
+    );
+  }
+  if (input.lastSyncedAtIso !== undefined) {
+    payload.lastSyncedAtIso = clampString(
+      input.lastSyncedAtIso,
+      BLUEPRINT_LIMITS.integrationResource.isoTimestampMax
+    );
+  }
+  if (input.itemCount !== undefined) {
+    payload.itemCount = Math.max(
+      0,
+      Math.min(
+        BLUEPRINT_LIMITS.integrationResource.itemCountMax,
+        Math.round(Number(input.itemCount) || 0)
+      )
+    );
+  }
+  if (input.snapshotSummary !== undefined) {
+    payload.snapshotSummary = clampString(
+      input.snapshotSummary,
+      BLUEPRINT_LIMITS.integrationResource.snapshotSummaryMax
+    );
+  }
+  if (input.snapshotStateJson !== undefined) {
+    payload.snapshotStateJson = clampString(
+      input.snapshotStateJson,
+      BLUEPRINT_LIMITS.integrationResource.snapshotStateJsonMax
+    );
+  }
+
+  try {
+    await updateDoc(doc(db, 'integrationResources', resourceId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `integrationResources/${resourceId}`);
+  }
+}
+
+export async function deleteIntegrationResource(resourceId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'integrationResources', resourceId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `integrationResources/${resourceId}`);
+  }
+}
+
+// --- Activity Capture Sessions & Captured Teaching Activities ---
+
+export interface CaptureSessionInput {
+  classReportId?: string;
+  lessonPlanId?: string;
+  studentId: string;
+  studentName: string;
+  subject: Subject;
+  topic: string;
+  status: CaptureSessionStatus;
+  selectedProviders: string[];
+  associationConfirmed: boolean;
+  startedAtIso?: string;
+  stoppedAtIso?: string;
+  latestDraftJson?: string;
+  approvedAtIso?: string;
+}
+
+function sanitizeProviderIds(list: string[] | undefined): string[] {
+  return Array.from(
+    new Set(
+      (list ?? [])
+        .map((p) => p.trim())
+        .filter((p) => p.length > 0 && p.length <= 80 && BLUEPRINT_LIMITS.idPattern.test(p))
+    )
+  ).slice(0, BLUEPRINT_LIMITS.captureSession.maxSelectedProviders);
+}
+
+export async function createCaptureSession(
+  teacherId: string,
+  input: CaptureSessionInput
+): Promise<string> {
+  const topic = clampString(input.topic, BLUEPRINT_LIMITS.captureSession.topicMax);
+  if (!topic) throw new Error('Lesson topic is required to start activity capture.');
+  const studentName = clampString(
+    input.studentName,
+    BLUEPRINT_LIMITS.captureSession.studentNameMax
+  );
+  if (!studentName) throw new Error('Student name is required.');
+
+  try {
+    const ref = await addDoc(collection(db, 'captureSessions'), {
+      teacherId,
+      classReportId: clampString(input.classReportId, 128),
+      lessonPlanId: clampString(input.lessonPlanId, 128),
+      studentId: input.studentId,
+      studentName,
+      subject: input.subject,
+      topic,
+      status: input.status,
+      selectedProviders: sanitizeProviderIds(input.selectedProviders),
+      associationConfirmed: Boolean(input.associationConfirmed),
+      startedAtIso: clampString(
+        input.startedAtIso || new Date().toISOString(),
+        BLUEPRINT_LIMITS.captureSession.isoTimestampMax
+      ),
+      stoppedAtIso: clampString(
+        input.stoppedAtIso,
+        BLUEPRINT_LIMITS.captureSession.isoTimestampMax
+      ),
+      latestDraftJson: clampString(
+        input.latestDraftJson,
+        BLUEPRINT_LIMITS.captureSession.latestDraftJsonMax
+      ),
+      approvedAtIso: clampString(
+        input.approvedAtIso,
+        BLUEPRINT_LIMITS.captureSession.isoTimestampMax
+      ),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return ref.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'captureSessions');
+  }
+}
+
+export async function updateCaptureSession(
+  sessionId: string,
+  input: Partial<Omit<CaptureSessionInput, 'startedAtIso'>>
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+
+  if (input.classReportId !== undefined) {
+    payload.classReportId = clampString(input.classReportId, 128);
+  }
+  if (input.lessonPlanId !== undefined) {
+    payload.lessonPlanId = clampString(input.lessonPlanId, 128);
+  }
+  if (input.studentId !== undefined) payload.studentId = input.studentId;
+  if (input.studentName !== undefined) {
+    const studentName = clampString(
+      input.studentName,
+      BLUEPRINT_LIMITS.captureSession.studentNameMax
+    );
+    if (!studentName) throw new Error('Student name is required.');
+    payload.studentName = studentName;
+  }
+  if (input.subject !== undefined) payload.subject = input.subject;
+  if (input.topic !== undefined) {
+    const topic = clampString(input.topic, BLUEPRINT_LIMITS.captureSession.topicMax);
+    if (!topic) throw new Error('Lesson topic is required.');
+    payload.topic = topic;
+  }
+  if (input.status !== undefined) payload.status = input.status;
+  if (input.selectedProviders !== undefined) {
+    payload.selectedProviders = sanitizeProviderIds(input.selectedProviders);
+  }
+  if (input.associationConfirmed !== undefined) {
+    payload.associationConfirmed = Boolean(input.associationConfirmed);
+  }
+  if (input.stoppedAtIso !== undefined) {
+    payload.stoppedAtIso = clampString(
+      input.stoppedAtIso,
+      BLUEPRINT_LIMITS.captureSession.isoTimestampMax
+    );
+  }
+  if (input.latestDraftJson !== undefined) {
+    payload.latestDraftJson = clampString(
+      input.latestDraftJson,
+      BLUEPRINT_LIMITS.captureSession.latestDraftJsonMax
+    );
+  }
+  if (input.approvedAtIso !== undefined) {
+    payload.approvedAtIso = clampString(
+      input.approvedAtIso,
+      BLUEPRINT_LIMITS.captureSession.isoTimestampMax
+    );
+  }
+
+  try {
+    await updateDoc(doc(db, 'captureSessions', sessionId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `captureSessions/${sessionId}`);
+  }
+}
+
+export interface CapturedActivityInput {
+  captureSessionId: string;
+  classReportId?: string;
+  lessonPlanId?: string;
+  studentId: string;
+  providerId: string;
+  sourceType: CapturedSourceType;
+  capturePhase: CapturePhase;
+  sourceTitle: string;
+  sourceUrl?: string;
+  externalItemId?: string;
+  content: string;
+  metadataSummary?: string;
+  includedInDraft?: boolean;
+  excludedReason?: string;
+  capturedAtIso?: string;
+}
+
+export async function createCapturedActivity(
+  teacherId: string,
+  input: CapturedActivityInput
+): Promise<string> {
+  const sourceTitle = clampString(
+    input.sourceTitle,
+    BLUEPRINT_LIMITS.capturedActivity.sourceTitleMax
+  );
+  if (!sourceTitle) throw new Error('Source title is required.');
+
+  const content = clampString(input.content, BLUEPRINT_LIMITS.capturedActivity.contentMax);
+  if (!content) throw new Error('Captured content cannot be empty.');
+
+  const providerId = clampString(
+    input.providerId || 'custom',
+    BLUEPRINT_LIMITS.capturedActivity.providerIdMax
+  );
+  if (!BLUEPRINT_LIMITS.idPattern.test(providerId)) {
+    throw new Error('Invalid provider identifier.');
+  }
+
+  const sourceUrl = assertOptionalIntegrationUrl(input.sourceUrl, 'Source URL');
+
+  try {
+    const ref = await addDoc(collection(db, 'capturedActivities'), {
+      teacherId,
+      captureSessionId: input.captureSessionId,
+      classReportId: clampString(input.classReportId, 128),
+      lessonPlanId: clampString(input.lessonPlanId, 128),
+      studentId: input.studentId,
+      providerId,
+      sourceType: input.sourceType,
+      capturePhase: input.capturePhase,
+      sourceTitle,
+      sourceUrl: sourceUrl.slice(0, BLUEPRINT_LIMITS.capturedActivity.urlMax),
+      externalItemId: clampString(
+        input.externalItemId,
+        BLUEPRINT_LIMITS.capturedActivity.externalItemIdMax
+      ),
+      content,
+      metadataSummary: clampString(
+        input.metadataSummary,
+        BLUEPRINT_LIMITS.capturedActivity.metadataSummaryMax
+      ),
+      includedInDraft: input.includedInDraft ?? true,
+      excludedReason: clampString(
+        input.excludedReason,
+        BLUEPRINT_LIMITS.capturedActivity.excludedReasonMax
+      ),
+      capturedAtIso: clampString(
+        input.capturedAtIso || new Date().toISOString(),
+        BLUEPRINT_LIMITS.capturedActivity.isoTimestampMax
+      ),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return ref.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'capturedActivities');
+  }
+}
+
+export async function updateCapturedActivity(
+  activityId: string,
+  input: Partial<
+    Pick<
+      CapturedActivityInput,
+      | 'classReportId'
+      | 'lessonPlanId'
+      | 'sourceTitle'
+      | 'sourceUrl'
+      | 'content'
+      | 'metadataSummary'
+      | 'includedInDraft'
+      | 'excludedReason'
+    >
+  >
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+
+  if (input.classReportId !== undefined) {
+    payload.classReportId = clampString(input.classReportId, 128);
+  }
+  if (input.lessonPlanId !== undefined) {
+    payload.lessonPlanId = clampString(input.lessonPlanId, 128);
+  }
+  if (input.sourceTitle !== undefined) {
+    const title = clampString(
+      input.sourceTitle,
+      BLUEPRINT_LIMITS.capturedActivity.sourceTitleMax
+    );
+    if (!title) throw new Error('Source title is required.');
+    payload.sourceTitle = title;
+  }
+  if (input.sourceUrl !== undefined) {
+    payload.sourceUrl = assertOptionalIntegrationUrl(input.sourceUrl, 'Source URL').slice(
+      0,
+      BLUEPRINT_LIMITS.capturedActivity.urlMax
+    );
+  }
+  if (input.content !== undefined) {
+    const content = clampString(input.content, BLUEPRINT_LIMITS.capturedActivity.contentMax);
+    if (!content) throw new Error('Captured content cannot be empty.');
+    payload.content = content;
+  }
+  if (input.metadataSummary !== undefined) {
+    payload.metadataSummary = clampString(
+      input.metadataSummary,
+      BLUEPRINT_LIMITS.capturedActivity.metadataSummaryMax
+    );
+  }
+  if (input.includedInDraft !== undefined) {
+    payload.includedInDraft = Boolean(input.includedInDraft);
+  }
+  if (input.excludedReason !== undefined) {
+    payload.excludedReason = clampString(
+      input.excludedReason,
+      BLUEPRINT_LIMITS.capturedActivity.excludedReasonMax
+    );
+  }
+
+  try {
+    await updateDoc(doc(db, 'capturedActivities', activityId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `capturedActivities/${activityId}`);
+  }
+}
+
+export async function deleteCapturedActivity(activityId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'capturedActivities', activityId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `capturedActivities/${activityId}`);
   }
 }

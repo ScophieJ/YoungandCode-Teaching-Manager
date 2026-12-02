@@ -23,8 +23,10 @@ import {
   type CanonicalHomeworkStatus,
   type ClassReport,
   type Homework,
+  type IntegrationResource,
   type LessonPlan,
   type Student,
+  type TeacherIntegration,
 } from '../types/teaching';
 import {
   deleteHomework,
@@ -65,6 +67,8 @@ interface HomeworkViewProps {
   initialDueDatePreset?: HomeworkDueDateFilter;
   onClearInitialDueDatePreset?: () => void;
   onOpenStudent?: (studentId: string) => void;
+  integrations?: TeacherIntegration[];
+  integrationResources?: IntegrationResource[];
 }
 
 function addDaysIso(baseDate: string, days: number): string {
@@ -91,6 +95,8 @@ export function HomeworkView({
   initialDueDatePreset,
   onClearInitialDueDatePreset,
   onOpenStudent,
+  integrations = [],
+  integrationResources = [],
 }: HomeworkViewProps) {
   const today = todayIsoDate();
   const sevenDaysAhead = addDaysIso(today, 7);
@@ -772,6 +778,8 @@ export function HomeworkView({
         lessonPlans={lessonPlans}
         classReports={classReports}
         editingItem={editingItem}
+        integrations={integrations}
+        integrationResources={integrationResources}
         onClose={() => {
           setFormOpen(false);
           setEditingItem(null);

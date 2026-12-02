@@ -14,13 +14,17 @@ import {
   Subject,
   type ApprovedAiReport,
   type CanonicalHomeworkStatus,
+  type CapturedActivity,
+  type CaptureSession,
   type ClassReport,
   type Homework,
+  type IntegrationResource,
   type LessonPlan,
   type MonthlyReport,
   type NavTab,
   type Student,
   type StudentResource,
+  type TeacherIntegration,
 } from './types/teaching';
 import { AuthGate } from './components/AuthGate';
 import {
@@ -30,6 +34,7 @@ import {
 import { DashboardView } from './components/DashboardView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeworkView, type HomeworkDueDateFilter } from './components/HomeworkView';
+import { IntegrationsView } from './components/IntegrationsView';
 import { LessonPlansView } from './components/LessonPlansView';
 import { MonthlyReportsView } from './components/MonthlyReportsView';
 import { Sidebar } from './components/Sidebar';
@@ -57,6 +62,9 @@ function WorkspaceApp() {
   >(undefined);
   const [selectedMonthlyReportId, setSelectedMonthlyReportId] = useState<string | null>(null);
   const [monthlyReportStudentId, setMonthlyReportStudentId] = useState<string | null>(null);
+  const [integrationsSubTab, setIntegrationsSubTab] = useState<
+    'catalog' | 'miro' | 'config' | null
+  >(null);
 
   const [students, setStudents] = useState<Student[]>([]);
   const [lessonPlans, setLessonPlans] = useState<LessonPlan[]>([]);
@@ -65,6 +73,10 @@ function WorkspaceApp() {
   const [homework, setHomework] = useState<Homework[]>([]);
   const [resources, setResources] = useState<StudentResource[]>([]);
   const [monthlyReports, setMonthlyReports] = useState<MonthlyReport[]>([]);
+  const [integrations, setIntegrations] = useState<TeacherIntegration[]>([]);
+  const [integrationResources, setIntegrationResources] = useState<IntegrationResource[]>([]);
+  const [captureSessions, setCaptureSessions] = useState<CaptureSession[]>([]);
+  const [capturedActivities, setCapturedActivities] = useState<CapturedActivity[]>([]);
 
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
@@ -81,10 +93,15 @@ function WorkspaceApp() {
         setHomework([]);
         setResources([]);
         setMonthlyReports([]);
+        setIntegrations([]);
+        setIntegrationResources([]);
+        setCaptureSessions([]);
+        setCapturedActivities([]);
         setSelectedStudentId(null);
         setSelectedHomeworkId(null);
         setSelectedMonthlyReportId(null);
         setMonthlyReportStudentId(null);
+        setIntegrationsSubTab(null);
         setHomeworkStatusFilter(undefined);
         setHomeworkDueDatePreset(undefined);
         setActiveTab('dashboard');
@@ -116,6 +133,10 @@ function WorkspaceApp() {
           onHomework: (list) => setHomework(list),
           onResources: (list) => setResources(list),
           onMonthlyReports: (list) => setMonthlyReports(list),
+          onIntegrations: (list) => setIntegrations(list),
+          onIntegrationResources: (list) => setIntegrationResources(list),
+          onCaptureSessions: (list) => setCaptureSessions(list),
+          onCapturedActivities: (list) => setCapturedActivities(list),
           onError: (msg) => {
             setWorkspaceError(msg);
             setWorkspaceLoading(false);
@@ -163,6 +184,14 @@ function WorkspaceApp() {
   const handleSelectTab = (tab: NavTab) => {
     setActiveTab(tab);
     setSelectedStudentId(null);
+  };
+
+  const handleOpenIntegrations = (
+    subTab: 'catalog' | 'miro' | 'config' = 'catalog'
+  ) => {
+    setIntegrationsSubTab(subTab);
+    setSelectedStudentId(null);
+    setActiveTab('integrations');
   };
 
   const handleOpenStudent = (studentId: string) => {
@@ -333,6 +362,9 @@ function WorkspaceApp() {
               onOpenAiReport={handleOpenAiReport}
               onOpenMonthlyReport={handleOpenMonthlyReport}
               onGenerateMonthlyReport={handleGenerateMonthlyReportFromStudent}
+              integrations={integrations}
+              integrationResources={integrationResources}
+              onOpenMiroSetup={() => handleOpenIntegrations('miro')}
             />
           )}
 
@@ -347,6 +379,9 @@ function WorkspaceApp() {
               initialPlanId={selectedLessonPlanId}
               onClearInitialPlanId={() => setSelectedLessonPlanId(null)}
               onStartClassFromPlan={handleStartClassFromPlan}
+              integrations={integrations}
+              integrationResources={integrationResources}
+              onOpenIntegrations={handleOpenIntegrations}
             />
           )}
 
@@ -364,6 +399,11 @@ function WorkspaceApp() {
               onClearInitialReportId={() => setSelectedClassReportId(null)}
               initialAiReportId={selectedAiReportId}
               onClearInitialAiReportId={() => setSelectedAiReportId(null)}
+              integrations={integrations}
+              integrationResources={integrationResources}
+              captureSessions={captureSessions}
+              capturedActivities={capturedActivities}
+              onOpenMiroSetup={() => handleOpenIntegrations('miro')}
             />
           )}
 
@@ -382,6 +422,8 @@ function WorkspaceApp() {
               initialDueDatePreset={homeworkDueDatePreset}
               onClearInitialDueDatePreset={() => setHomeworkDueDatePreset(undefined)}
               onOpenStudent={handleOpenStudent}
+              integrations={integrations}
+              integrationResources={integrationResources}
             />
           )}
 
@@ -401,6 +443,24 @@ function WorkspaceApp() {
               initialReportId={selectedMonthlyReportId}
               onClearInitialReportId={() => setSelectedMonthlyReportId(null)}
               onOpenStudent={handleOpenStudent}
+            />
+          )}
+
+          {activeTab === 'integrations' && (
+            <IntegrationsView
+              teacherId={user.uid}
+              students={students}
+              lessonPlans={lessonPlans}
+              integrations={integrations}
+              integrationResources={integrationResources}
+              loading={workspaceLoading}
+              initialSubTab={integrationsSubTab}
+              onClearInitialSubTab={() => setIntegrationsSubTab(null)}
+              onStartClassWithBoard={(opts) => {
+                setStartClassPrefill(opts);
+                setSelectedStudentId(null);
+                setActiveTab('class-sessions');
+              }}
             />
           )}
         </div>

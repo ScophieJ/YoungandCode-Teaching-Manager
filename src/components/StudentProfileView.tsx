@@ -15,6 +15,7 @@ import {
   FileBarChart2,
   FileCheck,
   FolderOpen,
+  Layers,
   MessageSquare,
   Plus,
   Sparkles,
@@ -31,6 +32,7 @@ import {
   HomeworkStatus,
   isScheduledLessonStatus,
   MonthlyReportStatus,
+  ResourceSyncStatus,
   ResourceType,
   StudentStatus,
   Subject,
@@ -38,16 +40,19 @@ import {
   type ApprovedAiReport,
   type ClassReport,
   type Homework,
+  type IntegrationResource,
   type LessonPlan,
   type MonthlyReport,
   type Student,
   type StudentResource,
+  type TeacherIntegration,
 } from '../types/teaching';
 import {
   createResource,
   deleteHomework,
   deleteMonthlyReport,
   deleteResource,
+  sanitizeHttpUrl,
   todayIsoDate,
   updateHomework,
   updateStudent,
@@ -96,6 +101,9 @@ interface StudentProfileViewProps {
   onOpenAiReport?: (aiReport: ApprovedAiReport) => void;
   onOpenMonthlyReport?: (report: MonthlyReport) => void;
   onGenerateMonthlyReport?: (student: Student) => void;
+  integrations?: TeacherIntegration[];
+  integrationResources?: IntegrationResource[];
+  onOpenMiroSetup?: () => void;
 }
 
 export function StudentProfileView({
@@ -115,6 +123,9 @@ export function StudentProfileView({
   onOpenAiReport,
   onOpenMonthlyReport,
   onGenerateMonthlyReport,
+  integrations = [],
+  integrationResources = [],
+  onOpenMiroSetup,
 }: StudentProfileViewProps) {
   const [tab, setTab] = useState<ProfileTab>('overview');
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -188,6 +199,7 @@ export function StudentProfileView({
   const today = todayIsoDate();
   const studentHomework = homework.filter((h) => h.studentId === student.id);
   const studentResources = resources.filter((r) => r.studentId === student.id);
+  const studentLinkedBoards = integrationResources.filter((r) => r.studentId === student.id);
   const studentMonthlyReports = monthlyReports
     .filter((r) => r.studentId === student.id)
     .sort((a, b) => {
@@ -1567,7 +1579,125 @@ export function StudentProfileView({
       )}
 
       {tab === 'resources' && (
-        <div className={`${CARD_CLASS} overflow-hidden`}>
+        <div className="space-y-6">
+          <div className={`${CARD_CLASS} overflow-hidden`}>
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                  <Layers className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                    Attached Miro Boards &amp; Integration Resources
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    External interactive boards and connected materials assigned to {student.fullName}.
+                  </p>
+                </div>
+              </div>
+              {onOpenMiroSetup && (
+                <button
+                  type="button"
+                  onClick={onOpenMiroSetup}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200/80 dark:border-indigo-500/30 rounded-xl transition-colors whitespace-nowrap"
+                >
+                  Manage Miro Boards
+                </button>
+              )}
+            </div>
+
+            {studentLinkedBoards.length === 0 ? (
+              <div className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                No Miro boards or external integration resources linked to {student.fullName} yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {studentLinkedBoards.map((board) => {
+                  const safeUrl = sanitizeHttpUrl(board.externalUrl);
+                  const syncBadgeClass =
+                    board.syncStatus === ResourceSyncStatus.SYNC_SUCCESSFUL
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                      : board.syncStatus === ResourceSyncStatus.SYNC_FAILED
+                      ? 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/30'
+                      : board.syncStatus === ResourceSyncStatus.PERMISSION_REQUIRED
+                      ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+
+                  const syncLabel =
+                    board.syncStatus === ResourceSyncStatus.SYNC_SUCCESSFUL
+                      ? 'Synchronization Successful'
+                      : board.syncStatus === ResourceSyncStatus.SYNC_FAILED
+                      ? 'Synchronization Failed'
+                      : board.syncStatus === ResourceSyncStatus.PERMISSION_REQUIRED
+                      ? 'Permission Required'
+                      : board.syncStatus === ResourceSyncStatus.AWAITING_CREDENTIALS
+                      ? 'Awaiting Credentials (Direct Link Active)'
+                      : 'Not Synced Yet';
+
+                  return (
+                    <div
+                      key={board.id}
+                      className="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {board.title}
+                          </p>
+                          <span
+                            className={`px-2 py-0.5 text-[11px] font-medium rounded-md border ${syncBadgeClass}`}
+                          >
+                            {syncLabel}
+                          </span>
+                          {board.subject && (
+                            <span
+                              className={`px-2 py-0.5 text-[11px] font-medium rounded-md border ${getSubjectBadgeClass(
+                                board.subject
+                              )}`}
+                            >
+                              {board.subject}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2">
+                          <span className="capitalize">{board.providerId}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">{board.itemCount} items</span>
+                          {board.lastSyncedAtIso && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">
+                                Last sync: {new Date(board.lastSyncedAtIso).toLocaleString()}
+                              </span>
+                            </>
+                          )}
+                        </p>
+                        {board.snapshotSummary && (
+                          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 line-clamp-2">
+                            {board.snapshotSummary}
+                          </p>
+                        )}
+                      </div>
+
+                      {safeUrl && (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                        >
+                          Open Board
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className={`${CARD_CLASS} overflow-hidden`}>
           <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
@@ -1647,6 +1777,7 @@ export function StudentProfileView({
               ))}
             </div>
           )}
+          </div>
         </div>
       )}
 
@@ -1667,6 +1798,8 @@ export function StudentProfileView({
         classReports={classReports}
         editingItem={editingHomework}
         lockedStudent={student}
+        integrations={integrations}
+        integrationResources={integrationResources}
         onClose={() => {
           setHwModalOpen(false);
           setEditingHomework(null);

@@ -1,18 +1,22 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, X } from 'lucide-react';
+import { BookOpen, Link2, Plus, X } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
+  detectHomeworkLinkKind,
   formatHomeworkLinkKindLabel,
   getEffectiveHomeworkStatus,
   HomeworkLinkKind,
   HomeworkStatus,
+  IntegrationConnectionStatus,
   StudentStatus,
   Subject,
   type ClassReport,
   type Homework,
   type HomeworkLink,
+  type IntegrationResource,
   type LessonPlan,
   type Student,
+  type TeacherIntegration,
 } from '../types/teaching';
 import {
   createHomework,
@@ -31,6 +35,8 @@ interface HomeworkFormModalProps {
   classReports: ClassReport[];
   editingItem: Homework | null;
   lockedStudent?: Student;
+  integrations?: TeacherIntegration[];
+  integrationResources?: IntegrationResource[];
   onClose: () => void;
   onSaved?: (homeworkId: string) => void;
 }
@@ -43,6 +49,8 @@ export function HomeworkFormModal({
   classReports,
   editingItem,
   lockedStudent,
+  integrations = [],
+  integrationResources = [],
   onClose,
   onSaved,
 }: HomeworkFormModalProps) {
@@ -126,6 +134,34 @@ export function HomeworkFormModal({
     }
     setLessonPlanId('');
     setClassReportId('');
+  };
+
+  const studentLinkedResources = integrationResources.filter(
+    (res) => res.studentId === studentId && Boolean(sanitizeHttpUrl(res.externalUrl))
+  );
+  const connectedQuickIntegrations = integrations.filter(
+    (app) =>
+      app.status === IntegrationConnectionStatus.CONNECTED &&
+      Boolean(sanitizeHttpUrl(app.loginUrl || app.websiteUrl))
+  );
+
+  const handleQuickAttachUrl = (rawTitle: string, rawUrl: string) => {
+    const safeUrl = sanitizeHttpUrl(rawUrl);
+    if (!safeUrl) return;
+    if (supportingLinks.some((item) => item.url === safeUrl)) return;
+    if (supportingLinks.length >= BLUEPRINT_LIMITS.homework.maxLinks) {
+      setError(`Maximum of ${BLUEPRINT_LIMITS.homework.maxLinks} supporting links allowed.`);
+      return;
+    }
+    setError(null);
+    setSupportingLinks((prev) => [
+      ...prev,
+      {
+        title: rawTitle.trim().slice(0, BLUEPRINT_LIMITS.homework.linkTitleMax) || 'Resource Link',
+        url: safeUrl,
+        kind: detectHomeworkLinkKind(safeUrl),
+      },
+    ]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -421,6 +457,59 @@ export function HomeworkFormModal({
               className={INPUT_CLASS}
             />
           </div>
+
+          {/* Quick Attach from Connected Tools & Student Boards */}
+          {(studentLinkedResources.length > 0 || connectedQuickIntegrations.length > 0) && (
+            <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#0E1629] border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <Link2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                <span>Quick Attach Student Boards &amp; Connected Tools</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {studentLinkedResources.map((res) => {
+                  const safeUrl = sanitizeHttpUrl(res.externalUrl);
+                  const alreadyAdded = supportingLinks.some((l) => l.url === safeUrl);
+                  return (
+                    <button
+                      key={res.id}
+                      type="button"
+                      disabled={alreadyAdded}
+                      onClick={() => handleQuickAttachUrl(res.title, res.externalUrl)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${
+                        alreadyAdded
+                          ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 cursor-default'
+                          : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500/50'
+                      }`}
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>{alreadyAdded ? `Attached: ${res.title}` : res.title}</span>
+                    </button>
+                  );
+                })}
+                {connectedQuickIntegrations.slice(0, 6).map((app) => {
+                  const targetUrl = app.loginUrl || app.websiteUrl || '';
+                  const safeUrl = sanitizeHttpUrl(targetUrl);
+                  const alreadyAdded = supportingLinks.some((l) => l.url === safeUrl);
+                  return (
+                    <button
+                      key={app.id}
+                      type="button"
+                      disabled={alreadyAdded}
+                      onClick={() => handleQuickAttachUrl(app.name, targetUrl)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${
+                        alreadyAdded
+                          ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 cursor-default'
+                          : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-300 dark:hover:border-blue-500/50'
+                      }`}
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>{alreadyAdded ? `Attached: ${app.name}` : app.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Supporting Resources / Links */}
           <HomeworkLinkListEditor

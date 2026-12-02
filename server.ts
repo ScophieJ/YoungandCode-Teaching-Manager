@@ -17,6 +17,20 @@ import {
   getIntegrationCapabilitiesSnapshot,
   verifyWebhookSignature,
 } from './server/integrationRegistry.ts';
+import {
+  buildSafeMiroStatus,
+  createMiroAuthorizeUrl,
+  disconnectMiroTeacher,
+  fetchMiroBoards,
+  fetchMiroBoardSnapshot,
+  handleMiroOAuthCallback,
+  recordVerifiedMiroWebhookPayload,
+  resolveRequestOrigin,
+} from './server/miroIntegration.ts';
+import {
+  analyzeCapturedTeachingActivities,
+  type CapturedActivityPromptItem,
+} from './server/capturedActivityAnalyzer.ts';
 
 dotenv.config();
 
@@ -29,6 +43,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 async function createServer() {
   const app = express();
 
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
   // Signed webhook endpoint receives raw bytes for HMAC verification before JSON parsing
@@ -45,6 +60,24 @@ async function createServer() {
         res.status(check.status).json({ error: check.message });
         return;
       }
+
+      let parsedBody: Record<string, unknown> | null = null;
+      try {
+        parsedBody = JSON.parse(rawBody.toString('utf8')) as Record<string, unknown>;
+      } catch {
+        parsedBody = null;
+      }
+
+      // Miro webhook URL registration sends a signed challenge payload
+      if (providerId === 'miro' && parsedBody && typeof parsedBody.challenge === 'string') {
+        res.status(200).json({ challenge: parsedBody.challenge });
+        return;
+      }
+
+      if (providerId === 'miro' && parsedBody) {
+        recordVerifiedMiroWebhookPayload(parsedBody);
+      }
+
       res.status(202).json({
         received: true,
         provider: providerId,
@@ -84,8 +117,9 @@ async function createServer() {
       return;
     }
 
+    const origin = resolveRequestOrigin(req);
     res.json({
-      capabilities: getIntegrationCapabilitiesSnapshot(),
+      capabilities: getIntegrationCapabilitiesSnapshot(origin),
       checkedAt: new Date().toISOString(),
     });
   });
@@ -103,8 +137,9 @@ async function createServer() {
       return;
     }
 
+    const origin = resolveRequestOrigin(req);
     const providerId = String(req.params.providerId || '').toLowerCase();
-    const match = getIntegrationCapabilitiesSnapshot().find((c) => c.key === providerId);
+    const match = getIntegrationCapabilitiesSnapshot(origin).find((c) => c.key === providerId);
     if (!match) {
       res.json({
         providerId,
@@ -119,6 +154,118 @@ async function createServer() {
       providerId,
       ...match,
     });
+  });
+
+  // --- Official Miro OAuth 2.0 & Boards API v2 (secrets stay strictly on server) ---
+  app.get('/api/integrations/miro/status', async (req, res) => {
+    let teacher: { uid: string };
+    try {
+      teacher = await verifyFirebaseBearerToken(req.headers.authorization);
+    } catch (authErr) {
+      res.status(401).json({
+        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      });
+      return;
+    }
+
+    const statusPayload = await buildSafeMiroStatus(teacher.uid, req, res);
+    res.json(statusPayload);
+  });
+
+  app.post('/api/integrations/miro/auth-url', async (req, res) => {
+    let teacher: { uid: string };
+    try {
+      teacher = await verifyFirebaseBearerToken(req.headers.authorization);
+    } catch (authErr) {
+      res.status(401).json({
+        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      });
+      return;
+    }
+
+    const created = createMiroAuthorizeUrl(teacher.uid, req);
+    if (!created.ok) {
+      res.status(created.status).json({ error: created.message });
+      return;
+    }
+
+    res.json({
+      authUrl: created.authUrl,
+      redirectUri: created.redirectUri,
+    });
+  });
+
+  app.get(['/api/integrations/miro/callback', '/api/integrations/miro/callback/'], (req, res) => {
+    void handleMiroOAuthCallback(req, res);
+  });
+
+  app.post('/api/integrations/miro/disconnect', async (req, res) => {
+    let teacher: { uid: string };
+    try {
+      teacher = await verifyFirebaseBearerToken(req.headers.authorization);
+    } catch (authErr) {
+      res.status(401).json({
+        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      });
+      return;
+    }
+
+    await disconnectMiroTeacher(teacher.uid, req, res);
+    res.json({ disconnected: true });
+  });
+
+  app.get('/api/integrations/miro/boards', async (req, res) => {
+    let teacher: { uid: string };
+    try {
+      teacher = await verifyFirebaseBearerToken(req.headers.authorization);
+    } catch (authErr) {
+      res.status(401).json({
+        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      });
+      return;
+    }
+
+    const q = typeof req.query.query === 'string' ? req.query.query : '';
+    const result = await fetchMiroBoards(teacher.uid, q, req, res);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.message, code: result.code });
+      return;
+    }
+
+    res.json({ boards: result.boards });
+  });
+
+  app.post('/api/integrations/miro/boards/:boardId/snapshot', async (req, res) => {
+    let teacher: { uid: string };
+    try {
+      teacher = await verifyFirebaseBearerToken(req.headers.authorization);
+    } catch (authErr) {
+      res.status(401).json({
+        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      });
+      return;
+    }
+
+    const boardId = String(req.params.boardId || '').trim();
+    const body = req.body as {
+      previousItems?: Array<{ id?: unknown; hash?: unknown }>;
+    } | null;
+    const previousItems = Array.isArray(body?.previousItems)
+      ? body.previousItems
+          .filter(
+            (x): x is { id: string; hash: string } =>
+              Boolean(x && typeof x.id === 'string' && typeof x.hash === 'string')
+          )
+          .slice(0, 500)
+      : undefined;
+
+    const result = await fetchMiroBoardSnapshot(teacher.uid, boardId, previousItems, req, res);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.message, code: result.code });
+      return;
+    }
+
+    res.json({ snapshot: result.snapshot });
   });
 
   // Server-side Gemini class report generation (requires verified Firebase user token)
@@ -349,6 +496,114 @@ async function createServer() {
       }
       res.status(500).json({
         error: 'Unexpected error while generating the monthly progress report. Please try again.',
+      });
+    }
+  });
+
+  // Server-side Gemini analysis of collected/captured teaching activities (requires verified Firebase token)
+  app.post('/api/ai/analyze-captured-activity', async (req, res) => {
+    try {
+      await verifyFirebaseBearerToken(req.headers.authorization);
+    } catch (authErr) {
+      res.status(401).json({
+        error:
+          authErr instanceof Error
+            ? authErr.message
+            : 'Authentication required to analyze captured teaching activities.',
+      });
+      return;
+    }
+
+    const body = req.body as {
+      studentName?: unknown;
+      subject?: unknown;
+      topic?: unknown;
+      sessionDate?: unknown;
+      durationMinutes?: unknown;
+      activities?: unknown;
+    } | null;
+
+    if (
+      !body ||
+      typeof body.studentName !== 'string' ||
+      !body.studentName.trim() ||
+      (body.subject !== 'Mathematics' && body.subject !== 'Technology') ||
+      typeof body.topic !== 'string' ||
+      !body.topic.trim() ||
+      typeof body.sessionDate !== 'string' ||
+      !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(body.sessionDate) ||
+      !Array.isArray(body.activities)
+    ) {
+      res.status(400).json({
+        error:
+          'Activity analysis requires a valid student name, subject, lesson topic, session date, and collected items.',
+      });
+      return;
+    }
+
+    const validActivities: CapturedActivityPromptItem[] = body.activities
+      .filter(
+        (item): item is Record<string, unknown> =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof (item as Record<string, unknown>).content === 'string' &&
+              String((item as Record<string, unknown>).content).trim().length > 0
+          )
+      )
+      .slice(0, 30)
+      .map((item) => ({
+        providerId:
+          typeof item.providerId === 'string' ? item.providerId.slice(0, 80) : 'custom',
+        sourceType:
+          typeof item.sourceType === 'string'
+            ? item.sourceType.slice(0, 60)
+            : 'teacher_evidence',
+        capturePhase:
+          typeof item.capturePhase === 'string'
+            ? item.capturePhase.slice(0, 40)
+            : 'post_lesson',
+        sourceTitle:
+          typeof item.sourceTitle === 'string' && item.sourceTitle.trim()
+            ? item.sourceTitle.slice(0, 200)
+            : 'Collected Evidence',
+        capturedAtIso:
+          typeof item.capturedAtIso === 'string' ? item.capturedAtIso.slice(0, 40) : '',
+        metadataSummary:
+          typeof item.metadataSummary === 'string'
+            ? item.metadataSummary.slice(0, 1000)
+            : '',
+        content: String(item.content).slice(0, 12000),
+      }));
+
+    if (validActivities.length === 0) {
+      res.status(400).json({
+        error:
+          'Include at least one captured activity, board snapshot, transcript, or evidence note before running Gemini analysis.',
+      });
+      return;
+    }
+
+    try {
+      const draft = await analyzeCapturedTeachingActivities({
+        studentName: body.studentName.trim().slice(0, 120),
+        subject: body.subject,
+        topic: body.topic.trim().slice(0, 200),
+        sessionDate: body.sessionDate,
+        durationMinutes:
+          typeof body.durationMinutes === 'number' && Number.isFinite(body.durationMinutes)
+            ? body.durationMinutes
+            : 45,
+        activities: validActivities,
+      });
+      res.json({ draft });
+    } catch (err) {
+      if (err instanceof AiGenerationError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      res.status(500).json({
+        error: 'Unexpected error while analyzing captured teaching activities.',
       });
     }
   });

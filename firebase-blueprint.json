@@ -973,6 +973,327 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "IntegrationResource": {
+      "title": "Integration Resource",
+      "description": "External board, document, meeting room, or assignment imported or linked from an integration and associated with a student and optional lesson plan.",
+      "type": "object",
+      "properties": {
+        "teacherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "providerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "integrationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "externalId": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "resourceKind": {
+          "type": "string",
+          "enum": ["board", "document", "meeting", "assignment", "repository", "other"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "externalUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 500
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "lessonPlanId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Mathematics", "Technology"]
+        },
+        "syncStatus": {
+          "type": "string",
+          "enum": [
+            "not_synced",
+            "sync_successful",
+            "sync_failed",
+            "permission_required",
+            "awaiting_credentials"
+          ]
+        },
+        "syncError": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lastSyncedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "itemCount": {
+          "type": "integer"
+        },
+        "snapshotSummary": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "snapshotStateJson": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "teacherId",
+        "providerId",
+        "resourceKind",
+        "title",
+        "externalUrl",
+        "studentId",
+        "studentName",
+        "syncStatus",
+        "itemCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CaptureSession": {
+      "title": "Lesson Activity Capture Session",
+      "description": "Teacher-controlled session that tracks authorized sources, lesson association, and draft generation for a class.",
+      "type": "object",
+      "properties": {
+        "teacherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classReportId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "lessonPlanId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Mathematics", "Technology"]
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "stopped", "draft_generated", "approved"]
+        },
+        "selectedProviders": {
+          "type": "array",
+          "description": "Authorized provider IDs chosen by the teacher for this session (max 15)."
+        },
+        "associationConfirmed": {
+          "type": "boolean"
+        },
+        "startedAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "stoppedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "latestDraftJson": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "approvedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "teacherId",
+        "studentId",
+        "studentName",
+        "subject",
+        "topic",
+        "status",
+        "selectedProviders",
+        "associationConfirmed",
+        "startedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CapturedActivity": {
+      "title": "Captured Teaching Activity",
+      "description": "Individual retrieved or teacher-provided teaching evidence item linked to a capture session.",
+      "type": "object",
+      "properties": {
+        "teacherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "captureSessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classReportId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "lessonPlanId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "providerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": [
+            "board_snapshot",
+            "board_diff",
+            "transcript",
+            "document",
+            "assignment",
+            "webhook_event",
+            "teacher_evidence"
+          ]
+        },
+        "capturePhase": {
+          "type": "string",
+          "enum": ["lesson_start", "during_lesson", "lesson_end", "post_lesson"]
+        },
+        "sourceTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "externalItemId": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "metadataSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "includedInDraft": {
+          "type": "boolean"
+        },
+        "excludedReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "capturedAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "teacherId",
+        "captureSessionId",
+        "studentId",
+        "providerId",
+        "sourceType",
+        "capturePhase",
+        "sourceTitle",
+        "content",
+        "includedInDraft",
+        "capturedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1011,6 +1332,18 @@
     "/integrations/{integrationId}": {
       "schema": { "$ref": "#/entities/Integration" },
       "description": "Connected and custom external teaching applications managed by the teacher."
+    },
+    "/integrationResources/{resourceId}": {
+      "schema": { "$ref": "#/entities/IntegrationResource" },
+      "description": "External boards, documents, meetings, and assignments linked to students and lesson plans."
+    },
+    "/captureSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CaptureSession" },
+      "description": "Teacher-controlled lesson activity capture sessions."
+    },
+    "/capturedActivities/{activityId}": {
+      "schema": { "$ref": "#/entities/CapturedActivity" },
+      "description": "Captured or teacher-imported activity artifacts belonging to a capture session."
     }
   }
 }

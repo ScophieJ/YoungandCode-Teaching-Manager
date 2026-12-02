@@ -153,6 +153,19 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/classReports/$(classReportId)).data.teacherId == request.auth.uid;
     }
 
+    function ownsCaptureSession(sessionId) {
+      return isValidId(sessionId)
+        && exists(/databases/$(database)/documents/captureSessions/$(sessionId))
+        && get(/databases/$(database)/documents/captureSessions/$(sessionId)).data.teacherId == request.auth.uid;
+    }
+
+    function isValidSelectedProvidersList(data, key) {
+      return (key in data)
+        && data[key] is list
+        && data[key].size() <= 15
+        && (data[key].size() == 0 || (data[key][0] is string && data[key][0].size() >= 1 && data[key][0].size() <= 80));
+    }
+
     // --- Entity Validation Blueprints ---
     function isValidTeacherProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'seededDefaults', 'createdAt', 'updatedAt'])
@@ -495,6 +508,107 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidIntegrationResource(data) {
+      return data.keys().hasAll([
+          'teacherId', 'providerId', 'resourceKind', 'title', 'externalUrl',
+          'studentId', 'studentName', 'syncStatus', 'itemCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherId', 'providerId', 'integrationId', 'externalId',
+          'resourceKind', 'title', 'description', 'externalUrl',
+          'studentId', 'studentName', 'lessonPlanId', 'subject',
+          'syncStatus', 'syncError', 'lastSyncedAtIso', 'itemCount',
+          'snapshotSummary', 'snapshotStateJson', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.teacherId)
+        && data.teacherId == request.auth.uid
+        && data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 80 && data.providerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidOptId(data, 'integrationId')
+        && isValidOptString(data, 'externalId', 160)
+        && data.resourceKind is string && data.resourceKind in ['board', 'document', 'meeting', 'assignment', 'repository', 'other']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && isValidOptString(data, 'description', 1000)
+        && data.externalUrl is string && data.externalUrl.size() >= 8 && data.externalUrl.size() <= 500 && data.externalUrl.matches('^https?://.+')
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && isValidOptId(data, 'lessonPlanId')
+        && (!('subject' in data) || isValidSubject(data.subject))
+        && data.syncStatus is string && data.syncStatus in ['not_synced', 'sync_successful', 'sync_failed', 'permission_required', 'awaiting_credentials']
+        && isValidOptString(data, 'syncError', 500)
+        && isValidOptString(data, 'lastSyncedAtIso', 40)
+        && isValidIntRange(data.itemCount, 0, 10000)
+        && isValidOptString(data, 'snapshotSummary', 2500)
+        && isValidOptString(data, 'snapshotStateJson', 30000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCaptureSession(data) {
+      return data.keys().hasAll([
+          'teacherId', 'studentId', 'studentName', 'subject', 'topic',
+          'status', 'selectedProviders', 'associationConfirmed', 'startedAtIso',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherId', 'classReportId', 'lessonPlanId', 'studentId',
+          'studentName', 'subject', 'topic', 'status', 'selectedProviders',
+          'associationConfirmed', 'startedAtIso', 'stoppedAtIso',
+          'latestDraftJson', 'approvedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.teacherId)
+        && data.teacherId == request.auth.uid
+        && isValidOptId(data, 'classReportId')
+        && isValidOptId(data, 'lessonPlanId')
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && isValidSubject(data.subject)
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200
+        && data.status is string && data.status in ['active', 'stopped', 'draft_generated', 'approved']
+        && isValidSelectedProvidersList(data, 'selectedProviders')
+        && data.associationConfirmed is bool
+        && data.startedAtIso is string && data.startedAtIso.size() >= 1 && data.startedAtIso.size() <= 40
+        && isValidOptString(data, 'stoppedAtIso', 40)
+        && isValidOptString(data, 'latestDraftJson', 30000)
+        && isValidOptString(data, 'approvedAtIso', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCapturedActivity(data) {
+      return data.keys().hasAll([
+          'teacherId', 'captureSessionId', 'studentId', 'providerId',
+          'sourceType', 'capturePhase', 'sourceTitle', 'content',
+          'includedInDraft', 'capturedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherId', 'captureSessionId', 'classReportId', 'lessonPlanId',
+          'studentId', 'providerId', 'sourceType', 'capturePhase',
+          'sourceTitle', 'sourceUrl', 'externalItemId', 'content',
+          'metadataSummary', 'includedInDraft', 'excludedReason',
+          'capturedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.teacherId)
+        && data.teacherId == request.auth.uid
+        && isValidId(data.captureSessionId)
+        && isValidOptId(data, 'classReportId')
+        && isValidOptId(data, 'lessonPlanId')
+        && isValidId(data.studentId)
+        && data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 80 && data.providerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.sourceType is string && data.sourceType in ['board_snapshot', 'board_diff', 'transcript', 'document', 'assignment', 'webhook_event', 'teacher_evidence']
+        && data.capturePhase is string && data.capturePhase in ['lesson_start', 'during_lesson', 'lesson_end', 'post_lesson']
+        && data.sourceTitle is string && data.sourceTitle.size() >= 1 && data.sourceTitle.size() <= 200
+        && isValidOptHttpUrl(data, 'sourceUrl')
+        && isValidOptString(data, 'externalItemId', 160)
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 12000
+        && isValidOptString(data, 'metadataSummary', 1000)
+        && data.includedInDraft is bool
+        && isValidOptString(data, 'excludedReason', 300)
+        && data.capturedAtIso is string && data.capturedAtIso.size() >= 1 && data.capturedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     match /teachers/{teacherId} {
@@ -832,6 +946,100 @@ service cloud.firestore {
           'connectedAtIso', 'lastSyncedAtIso', 'pinnedToQuickLaunch', 'updatedAt'
         ]);
       allow delete: if isValidId(integrationId)
+        && isVerifiedUser()
+        && existing().teacherId == request.auth.uid;
+    }
+
+    match /integrationResources/{resourceId} {
+      allow get: if isValidId(resourceId)
+        && isVerifiedUser()
+        && existing().teacherId == request.auth.uid;
+      allow list: if isVerifiedUser()
+        && resource.data.teacherId == request.auth.uid;
+      allow create: if isValidId(resourceId)
+        && isVerifiedUser()
+        && isValidIntegrationResource(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsStudent(incoming().studentId);
+      allow update: if isValidId(resourceId)
+        && isVerifiedUser()
+        && existing().teacherId == request.auth.uid
+        && isValidIntegrationResource(incoming())
+        && incoming().teacherId == existing().teacherId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && ownsStudent(incoming().studentId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'externalUrl', 'studentId', 'studentName',
+          'lessonPlanId', 'subject', 'syncStatus', 'syncError',
+          'lastSyncedAtIso', 'itemCount', 'snapshotSummary',
+          'snapshotStateJson', 'updatedAt'
+        ]);
+      allow delete: if isValidId(resourceId)
+        && isVerifiedUser()
+        && existing().teacherId == request.auth.uid;
+    }
+
+    match /captureSessions/{sessionId} {
+      allow get: if isValidId(sessionId)
+        && isVerifiedUser()
+        && existing().teacherId == request.auth.uid;
+      allow list: if isVerifiedUser()
+        && resource.data.teacherId == request.auth.uid;
+      allow create: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidCaptureSession(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsStudent(incoming().studentId);
+      allow update: if isValidId(sessionId)
+        && isVerifiedUser()
+        && existing().teacherId == request.auth.uid
+        && isValidCaptureSession(incoming())
+        && incoming().teacherId == existing().teacherId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && ownsStudent(incoming().studentId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'classReportId', 'lessonPlanId', 'studentId', 'studentName',
+          'subject', 'topic', 'status', 'selectedProviders',
+          'associationConfirmed', 'stoppedAtIso', 'latestDraftJson',
+          'approvedAtIso', 'updatedAt'
+        ]);
+      allow delete: if isValidId(sessionId)
+        && isVerifiedUser()
+        && existing().teacherId == request.auth.uid;
+    }
+
+    match /capturedActivities/{activityId} {
+      allow get: if isValidId(activityId)
+        && isVerifiedUser()
+        && existing().teacherId == request.auth.uid;
+      allow list: if isVerifiedUser()
+        && resource.data.teacherId == request.auth.uid;
+      allow create: if isValidId(activityId)
+        && isVerifiedUser()
+        && isValidCapturedActivity(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsStudent(incoming().studentId)
+        && ownsCaptureSession(incoming().captureSessionId);
+      allow update: if isValidId(activityId)
+        && isVerifiedUser()
+        && existing().teacherId == request.auth.uid
+        && isValidCapturedActivity(incoming())
+        && incoming().teacherId == existing().teacherId
+        && incoming().captureSessionId == existing().captureSessionId
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'classReportId', 'lessonPlanId', 'sourceTitle', 'sourceUrl',
+          'content', 'metadataSummary', 'includedInDraft', 'excludedReason',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(activityId)
         && isVerifiedUser()
         && existing().teacherId == request.auth.uid;
     }

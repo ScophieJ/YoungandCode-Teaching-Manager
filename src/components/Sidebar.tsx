@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Plug,
   Users,
   X,
 } from 'lucide-react';
@@ -65,6 +66,12 @@ const NAV_ITEMS: Array<{
     label: 'Monthly Reports',
     icon: FileBarChart2,
     accentClass: 'text-emerald-600 dark:text-emerald-400',
+  },
+  {
+    id: 'integrations',
+    label: 'Integrations',
+    icon: Plug,
+    accentClass: 'text-sky-600 dark:text-sky-400',
   },
 ];
 

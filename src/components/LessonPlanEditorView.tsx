@@ -8,23 +8,30 @@ import {
   ClipboardList,
   Copy,
   Edit3,
+  ExternalLink,
   FileText,
+  Plug,
   Target,
   Trash2,
 } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
   formatLessonStatusLabel,
+  IntegrationConnectionStatus,
   isScheduledLessonStatus,
   LessonPlanStatus,
+  ResourceSyncStatus,
   StudentStatus,
   Subject,
+  type IntegrationResource,
   type LessonPlan,
   type Student,
+  type TeacherIntegration,
 } from '../types/teaching';
 import {
   createHomework,
   createLessonPlan,
+  sanitizeHttpUrl,
   todayIsoDate,
   updateLessonPlan,
 } from '../lib/firestoreService';
@@ -34,6 +41,7 @@ import {
   getSubjectBadgeClass,
   INPUT_CLASS,
 } from '../lib/uiTokens';
+import { IntegrationIcon } from './IntegrationIcon';
 
 export type EditorMode = 'view' | 'edit' | 'create' | 'duplicate';
 
@@ -49,6 +57,9 @@ interface LessonPlanEditorViewProps {
   onDuplicate: (plan: LessonPlan) => void;
   onDeleteRequest: (plan: LessonPlan) => void;
   onStartClassFromPlan: (plan: LessonPlan) => void;
+  integrations?: TeacherIntegration[];
+  integrationResources?: IntegrationResource[];
+  onOpenIntegrations?: (tab?: 'catalog' | 'miro' | 'config') => void;
 }
 
 interface FormState {
@@ -159,6 +170,9 @@ export function LessonPlanEditorView({
   onDuplicate,
   onDeleteRequest,
   onStartClassFromPlan,
+  integrations = [],
+  integrationResources = [],
+  onOpenIntegrations,
 }: LessonPlanEditorViewProps) {
   const [mode, setMode] = useState<EditorMode>(initialMode);
   const [form, setForm] = useState<FormState>(() =>
@@ -356,6 +370,165 @@ export function LessonPlanEditorView({
     }
   };
 
+  const activeStudentIdForTools =
+    mode === 'view' && plan ? plan.studentId : form.studentId;
+  const activePlanIdForTools = plan?.id;
+
+  const relevantIntegrationResources = integrationResources.filter((r) => {
+    if (activePlanIdForTools && r.lessonPlanId === activePlanIdForTools) return true;
+    return Boolean(activeStudentIdForTools && r.studentId === activeStudentIdForTools);
+  });
+
+  const quickLaunchIntegrations = integrations.filter(
+    (item) =>
+      item.status === IntegrationConnectionStatus.CONNECTED &&
+      Boolean(item.pinnedToQuickLaunch) &&
+      Boolean(sanitizeHttpUrl(item.loginUrl || item.websiteUrl))
+  );
+
+  const renderConnectedToolsCard = () => {
+    if (
+      relevantIntegrationResources.length === 0 &&
+      quickLaunchIntegrations.length === 0 &&
+      !onOpenIntegrations
+    ) {
+      return null;
+    }
+
+    return (
+      <section className={`${CARD_CLASS} p-5 space-y-4`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+              <Plug className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Connected Tools &amp; Linked Student Boards
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Launch whiteboards and teaching apps tied to this student or lesson.
+              </p>
+            </div>
+          </div>
+
+          {onOpenIntegrations && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onOpenIntegrations('miro')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 rounded-lg border border-indigo-200/80 dark:border-indigo-500/30 transition-colors"
+              >
+                Manage Miro Boards
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenIntegrations('catalog')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors"
+              >
+                Integrations Hub
+              </button>
+            </div>
+          )}
+        </div>
+
+        {relevantIntegrationResources.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Linked Boards &amp; Resources
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {relevantIntegrationResources.map((res) => {
+                const safeUrl = sanitizeHttpUrl(res.externalUrl);
+                const syncBadgeClass =
+                  res.syncStatus === ResourceSyncStatus.SYNC_SUCCESSFUL
+                    ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                    : res.syncStatus === ResourceSyncStatus.SYNC_FAILED
+                    ? 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/30'
+                    : res.syncStatus === ResourceSyncStatus.PERMISSION_REQUIRED
+                    ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+
+                return (
+                  <div
+                    key={res.id}
+                    className="p-3 rounded-xl bg-slate-50/80 dark:bg-[#0E1629] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        {res.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span
+                          className={`px-2 py-0.5 text-[10px] font-medium rounded border ${syncBadgeClass}`}
+                        >
+                          {res.syncStatus === ResourceSyncStatus.SYNC_SUCCESSFUL
+                            ? 'Synced'
+                            : res.syncStatus === ResourceSyncStatus.AWAITING_CREDENTIALS
+                            ? 'Direct Link'
+                            : res.syncStatus === ResourceSyncStatus.PERMISSION_REQUIRED
+                            ? 'Auth Needed'
+                            : res.syncStatus === ResourceSyncStatus.SYNC_FAILED
+                            ? 'Sync Error'
+                            : 'Not Synced'}
+                        </span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                          {res.itemCount} items
+                        </span>
+                      </div>
+                    </div>
+                    {safeUrl && (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg shrink-0 transition-colors"
+                      >
+                        Open
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {quickLaunchIntegrations.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Pinned Quick Launch
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {quickLaunchIntegrations.map((app) => {
+                const launchUrl = sanitizeHttpUrl(app.loginUrl || app.websiteUrl);
+                if (!launchUrl) return null;
+                return (
+                  <a
+                    key={app.id}
+                    href={launchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500/50 text-xs font-medium text-slate-800 dark:text-slate-200 transition-colors"
+                  >
+                    <IntegrationIcon
+                      iconKey={app.iconKey}
+                      accentColor={app.accentColor}
+                      size="sm"
+                    />
+                    <span>{app.name}</span>
+                    <ExternalLink className="w-3 h-3 text-slate-400" />
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  };
+
   // --- READ VIEW ---
   if (mode === 'view' && plan) {
     const detailSections: Array<{ label: string; value?: string }> = [
@@ -514,6 +687,8 @@ export function LessonPlanEditorView({
             })}
           </div>
         </div>
+
+        {renderConnectedToolsCard()}
 
         {/* All Lesson Sections */}
         <div className={`${CARD_CLASS} divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden`}>
@@ -768,6 +943,8 @@ export function LessonPlanEditorView({
             </div>
           </div>
         </section>
+
+        {renderConnectedToolsCard()}
 
         {/* 2. Objectives & Preparation */}
         <section className={`${CARD_CLASS} p-6 space-y-5`}>

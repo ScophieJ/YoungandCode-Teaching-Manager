@@ -16,8 +16,10 @@ import {
   isScheduledLessonStatus,
   LessonPlanStatus,
   Subject,
+  type IntegrationResource,
   type LessonPlan,
   type Student,
+  type TeacherIntegration,
 } from '../types/teaching';
 import {
   deleteLessonPlan,
@@ -47,6 +49,9 @@ interface LessonPlansViewProps {
   initialPlanId?: string | null;
   onClearInitialPlanId?: () => void;
   onStartClassFromPlan: (plan: LessonPlan) => void;
+  integrations?: TeacherIntegration[];
+  integrationResources?: IntegrationResource[];
+  onOpenIntegrations?: (tab?: 'catalog' | 'miro' | 'config') => void;
 }
 
 type StatusFilter = 'all' | LessonPlanStatus;
@@ -76,6 +81,9 @@ export function LessonPlansView({
   initialPlanId,
   onClearInitialPlanId,
   onStartClassFromPlan,
+  integrations = [],
+  integrationResources = [],
+  onOpenIntegrations,
 }: LessonPlansViewProps) {
   const [search, setSearch] = useState('');
   const [studentFilter, setStudentFilter] = useState<string>('all');
@@ -318,6 +326,9 @@ export function LessonPlansView({
           onDuplicate={(p) => openDuplicate(p)}
           onDeleteRequest={(p) => setDeleteTarget(p)}
           onStartClassFromPlan={onStartClassFromPlan}
+          integrations={integrations}
+          integrationResources={integrationResources}
+          onOpenIntegrations={onOpenIntegrations}
         />
 
         <ConfirmDialog
