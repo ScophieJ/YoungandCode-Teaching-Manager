@@ -1,6 +1,5 @@
 import type { User } from 'firebase/auth';
 import {
-  BookOpen,
   CalendarClock,
   CheckSquare,
   ClipboardCheck,
@@ -25,6 +24,7 @@ import {
 } from '../types/teaching';
 import { getStudentInitials } from '../lib/uiTokens';
 import { ThemeToggle } from './ThemeToggle';
+import { ZetaHubLogo } from './ZetaHubLogo';
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -132,7 +132,7 @@ export function Sidebar({
     platformUser?.displayName || user.displayName || user.email?.split('@')[0] || 'Teacher';
   const email = platformUser?.email || user.email || '';
   const initials = getStudentInitials(displayName);
-  const brandName = platformSettings?.platformName || 'YoungAndCode';
+  const brandName = platformSettings?.platformName;
 
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.ownerOnly) return isOwner;
@@ -156,20 +156,12 @@ export function Sidebar({
 
   const navContent = (
     <div className="flex flex-col h-full bg-white dark:bg-[#0F172A] border-r border-slate-200/90 dark:border-slate-800 transition-colors">
-      <div className="px-5 py-5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-600/25">
-            <BookOpen className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <span className="block text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
-              {brandName}
-            </span>
-            <span className="block text-xs font-medium text-blue-600 dark:text-blue-400 truncate">
-              {isOwner ? 'Owner & Super Admin' : 'Teacher Admin Portal'}
-            </span>
-          </div>
-        </div>
+      <div className="px-5 py-5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+        <ZetaHubLogo
+          size="md"
+          subtitle={isOwner ? 'Owner & Super Admin' : 'Teacher Admin Portal'}
+          customBrandName={brandName}
+        />
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
@@ -254,14 +246,7 @@ export function Sidebar({
     <>
       {/* Compact mobile top bar */}
       <header className="no-print lg:hidden sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <BookOpen className="w-4 h-4" />
-          </div>
-          <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
-            YoungAndCode
-          </span>
-        </div>
+        <ZetaHubLogo size="sm" customBrandName={brandName} />
         <div className="flex items-center gap-2 shrink-0">
           <ThemeToggle variant="compact" />
           <button

@@ -4,11 +4,11 @@ import {
   AlertCircle,
   ArrowRight,
   Award,
-  BookOpen,
   CalendarClock,
   Check,
   CheckCircle2,
   ClipboardCheck,
+  Compass,
   Copy,
   ExternalLink,
   FileBarChart2,
@@ -37,7 +37,9 @@ import {
   type PlatformUser,
   type TeacherInvite,
 } from '../types/teaching';
+import { HeroCinematicSlideshow } from './HeroCinematicSlideshow';
 import { ThemeToggle } from './ThemeToggle';
+import { ZetaHubLogo } from './ZetaHubLogo';
 
 export type EntryMode = 'public' | 'learner' | 'teacher';
 
@@ -78,6 +80,12 @@ export function PortalEntryView({
   const [inviteCode, setInviteCode] = useState('');
   const [requestedStudentName, setRequestedStudentName] = useState('');
   const [submittingOnboarding, setSubmittingOnboarding] = useState(false);
+
+  const effectiveBrandName =
+    platformSettings.platformName &&
+    platformSettings.platformName !== 'YoungAndCode'
+      ? platformSettings.platformName
+      : 'ZetaHub Acad';
 
   const handleGoogleSignIn = async (targetMode: EntryMode) => {
     setError(null);
@@ -280,7 +288,7 @@ export function PortalEntryView({
               </div>
               <div>
                 <h1 className="text-lg font-bold">Teacher Invitation Ready</h1>
-                <p className="text-xs text-blue-200">{platformSettings.platformName}</p>
+                <p className="text-xs text-blue-200">{effectiveBrandName}</p>
               </div>
             </div>
             <ThemeToggle variant="compact" />
@@ -534,24 +542,19 @@ export function PortalEntryView({
             onClick={() => onChangeMode('public')}
             className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
           >
-            ← Back to {platformSettings.platformName} Home
+            ← Back to {effectiveBrandName} Home
           </button>
           <ThemeToggle variant="compact" />
         </div>
 
         <div className="relative z-10 w-full max-w-md bg-white dark:bg-[#131D33] border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden">
           <div className="px-8 py-6 bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#4338CA] text-white">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
-                <BookOpen className="w-5 h-5" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold tracking-tight">{platformSettings.platformName}</h1>
-                <p className="text-xs font-medium text-blue-200">
-                  Teacher Administration Portal
-                </p>
-              </div>
-            </div>
+            <ZetaHubLogo
+              size="lg"
+              variant="inverse"
+              subtitle="Teacher Administration Portal"
+              customBrandName={platformSettings.platformName}
+            />
           </div>
 
           <div className="p-8">
@@ -620,48 +623,54 @@ export function PortalEntryView({
         </div>
       )}
 
-      {/* Clean Single-Row 3-Zone Top Navigation */}
+      {/* Clean Single-Row Top Navigation */}
       <header className="sticky top-0 z-30 bg-white/90 dark:bg-[#0F172A]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-              <BookOpen className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <span className="block text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
-                {platformSettings.platformName}
-              </span>
-              <span className="hidden sm:block text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                Mathematics &amp; Technology Education
-              </span>
-            </div>
-          </div>
+          <ZetaHubLogo
+            size="md"
+            subtitle="Mathematics & Technology Education"
+            customBrandName={platformSettings.platformName}
+          />
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <a href="#programs" className="hover:text-slate-900 dark:hover:text-white transition-colors">
-              Programs
-            </a>
-            <a href="#portals" className="hover:text-slate-900 dark:hover:text-white transition-colors">
+            <a
+              href="#portals"
+              className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
               Portals
+            </a>
+            <a
+              href="#programs"
+              className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              Programs
             </a>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <ThemeToggle variant="compact" />
             <button
               type="button"
               onClick={() => onChangeMode('teacher')}
-              className="px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
+              className="px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
             >
-              Teacher Login
+              <span className="sm:hidden">Teacher</span>
+              <span className="hidden sm:inline">Teacher Login</span>
             </button>
             <button
               type="button"
               onClick={() => void handleGoogleSignIn('learner')}
               disabled={signingIn}
-              className="px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-sky-600 to-emerald-600 hover:from-sky-700 hover:to-emerald-700 rounded-xl shadow-xs transition-all whitespace-nowrap disabled:opacity-60"
+              className="px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-blue-600 via-sky-600 to-emerald-600 hover:from-blue-700 hover:via-sky-700 hover:to-emerald-700 rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0 disabled:opacity-60"
             >
-              {signingIn ? 'Connecting...' : 'Learner Portal'}
+              {signingIn ? (
+                'Connecting...'
+              ) : (
+                <>
+                  <span className="sm:hidden">Learner</span>
+                  <span className="hidden sm:inline">Learner Portal</span>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -669,101 +678,137 @@ export function PortalEntryView({
 
       {/* Main Public Showcase */}
       <main className="flex-1">
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-14 lg:pt-16 lg:pb-18">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 space-y-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-600 dark:text-sky-400">
-                YoungAndCode Learning Platform
-              </p>
-              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-white leading-[1.12]">
-                Structured mentorship in{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-600 via-blue-600 to-emerald-600 dark:from-sky-400 dark:to-emerald-400">
-                  Mathematics &amp; Technology
-                </span>
-              </h1>
-              <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-                {platformSettings.tagline}. Students and parents follow class schedules, submit
-                homework, explore shared boards, and review approved academic progress reports in
-                one dedicated space.
-              </p>
+        {/* Cinematic Product Presentation Hero Section */}
+        <HeroCinematicSlideshow>
+          <div className="space-y-6">
+            <div className="flex items-center gap-3">
+              <ZetaHubLogo
+                size="sm"
+                variant="inverse"
+                showIcon={false}
+                customBrandName={platformSettings.platformName}
+              />
+              <span className="text-xs font-medium tracking-[0.12em] uppercase text-slate-300/90">
+                Academic Management
+              </span>
+            </div>
 
-              {renderDomainErrorBox()}
+            <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] xl:text-[3.05rem] font-bold tracking-tight text-white leading-[1.08] text-balance">
+              One Platform.{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-sky-200 to-emerald-200">
+                Smarter Academic Management.
+              </span>
+            </h1>
 
-              <div className="flex flex-wrap items-center gap-3">
+            <p className="text-base sm:text-[17px] text-slate-200/95 leading-relaxed">
+              Manage learning, track student progress, coordinate teaching and bring your entire
+              academic workflow together with ZetaHub Acad.
+            </p>
+
+            {renderDomainErrorBox()}
+
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+              <button
+                type="button"
+                onClick={() => void handleGoogleSignIn('learner')}
+                disabled={signingIn}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3 text-sm font-semibold text-slate-950 bg-white hover:bg-sky-50 rounded-xl shadow-lg shadow-black/25 transition-all duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 whitespace-nowrap shrink-0 disabled:opacity-60 disabled:hover:translate-y-0"
+              >
+                <span>{signingIn ? 'Opening Sign-In...' : 'Get Started'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  document.getElementById('portals')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3 text-sm font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-md rounded-xl transition-all duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 whitespace-nowrap shrink-0"
+              >
+                <Compass className="w-4 h-4 text-sky-300" />
+                <span>Explore Platform</span>
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-300 pt-1">
+              Teaching staff or platform administrator?{' '}
+              <button
+                type="button"
+                onClick={() => onChangeMode('teacher')}
+                className="font-semibold text-sky-300 hover:text-white underline-offset-4 hover:underline transition-colors"
+              >
+                Sign in to Teacher Portal →
+              </button>
+            </p>
+          </div>
+        </HeroCinematicSlideshow>
+
+        {/* Dedicated Portals Section */}
+        <section
+          id="portals"
+          className="border-t border-slate-200/80 dark:border-slate-800/90 py-12 sm:py-14"
+        >
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+            <div className="max-w-2xl space-y-1.5">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+                Role-Scoped Access
+              </p>
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Two dedicated experiences, one synchronized platform
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className={`${CARD_CLASS} p-6 space-y-3`}>
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                    <GraduationCap className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    Students &amp; Parents
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Public &amp; Learner Portal
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Personalized dashboard for class schedules, homework submissions, learning
+                  resources, milestones, and approved progress reports.
+                </p>
                 <button
                   type="button"
                   onClick={() => void handleGoogleSignIn('learner')}
                   disabled={signingIn}
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-gradient-to-r from-sky-600 to-emerald-600 hover:from-sky-700 hover:to-emerald-700 rounded-xl shadow-sm transition-all disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 dark:text-sky-300 hover:underline pt-1"
                 >
-                  <GraduationCap className="w-4 h-4" />
-                  {signingIn ? 'Opening Sign-In...' : 'Sign In / Register as Student or Parent'}
+                  Enter Learner Portal
+                  <ArrowRight className="w-4 h-4" />
                 </button>
+              </div>
+
+              <div className={`${CARD_CLASS} p-6 space-y-3`}>
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                    Instructors &amp; Owner
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Teacher Administration Portal
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Authorized workspace for lesson planning, live Miro &amp; classroom activity
+                  capture, AI class reports, monthly evaluations, and platform governance.
+                </p>
                 <button
                   type="button"
                   onClick={() => onChangeMode('teacher')}
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:underline pt-1"
                 >
-                  <Lock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  Teacher Administration Portal
+                  Go to Teacher Sign-In
+                  <ArrowRight className="w-4 h-4" />
                 </button>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5" id="portals">
-              <div className="space-y-4">
-                <div className={`${CARD_CLASS} p-6 space-y-3`}>
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-                      <GraduationCap className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                      Students &amp; Parents
-                    </span>
-                  </div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                    Public &amp; Learner Portal
-                  </h2>
-                  <p className="text-sm text-slate-600 dark:text-slate-300">
-                    Personalized dashboard for class schedules, homework submissions, learning
-                    resources, milestones, and approved progress reports.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void handleGoogleSignIn('learner')}
-                    disabled={signingIn}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 dark:text-sky-300 hover:underline pt-1"
-                  >
-                    Enter Learner Portal
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className={`${CARD_CLASS} p-6 space-y-3`}>
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">
-                      Instructors &amp; Owner
-                    </span>
-                  </div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                    Teacher Administration Portal
-                  </h2>
-                  <p className="text-sm text-slate-600 dark:text-slate-300">
-                    Authorized workspace for lesson planning, live Miro &amp; classroom activity
-                    capture, AI class reports, monthly evaluations, and platform governance.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => onChangeMode('teacher')}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:underline pt-1"
-                  >
-                    Go to Teacher Sign-In
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
               </div>
             </div>
           </div>

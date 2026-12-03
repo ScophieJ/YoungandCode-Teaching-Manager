@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import {
   Award,
   Bell,
-  BookOpen,
   CalendarClock,
   CheckSquare,
   FileBarChart2,
@@ -22,6 +21,7 @@ import {
 } from '../../types/teaching';
 import { getStudentInitials } from '../../lib/uiTokens';
 import { ThemeToggle } from '../ThemeToggle';
+import { ZetaHubLogo } from '../ZetaHubLogo';
 
 interface LearnerPortalShellProps {
   activeTab: LearnerNavTab;
@@ -94,19 +94,11 @@ export function LearnerPortalShell({
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="h-16 flex items-center justify-between gap-4">
             {/* Brand */}
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 via-blue-600 to-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                <BookOpen className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
-                  {platformSettings.platformName}
-                </span>
-                <span className="block text-[11px] font-medium text-sky-600 dark:text-sky-400 truncate">
-                  Learner Portal · {roleLabel}
-                </span>
-              </div>
-            </div>
+            <ZetaHubLogo
+              size="md"
+              subtitle={`Learner Portal · ${roleLabel}`}
+              customBrandName={platformSettings.platformName}
+            />
 
             {/* Child / Student Context Switcher when linked to multiple */}
             <div className="flex items-center gap-2.5 shrink-0">
