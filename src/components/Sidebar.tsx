@@ -83,7 +83,7 @@ const NAV_ITEMS: Array<{
   },
   {
     id: 'monthly-reports',
-    label: 'Monthly Reports',
+    label: 'Reports & Analytics',
     icon: FileBarChart2,
     requiredPermission: 'canManageMonthlyReports',
   },

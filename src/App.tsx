@@ -76,7 +76,10 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeworkView, type HomeworkDueDateFilter } from './components/HomeworkView';
 import { IntegrationsView } from './components/IntegrationsView';
 import { LessonPlansView } from './components/LessonPlansView';
-import { MonthlyReportsView } from './components/MonthlyReportsView';
+import {
+  MonthlyReportsView,
+  type ReportsSectionTab,
+} from './components/MonthlyReportsView';
 import { OwnerAdminView } from './components/OwnerAdminView';
 import { PortalEntryView, type EntryMode } from './components/PortalEntryView';
 import { Sidebar } from './components/Sidebar';
@@ -159,6 +162,7 @@ function WorkspaceApp() {
   >(undefined);
   const [selectedMonthlyReportId, setSelectedMonthlyReportId] = useState<string | null>(null);
   const [monthlyReportStudentId, setMonthlyReportStudentId] = useState<string | null>(null);
+  const [reportsSectionTab, setReportsSectionTab] = useState<ReportsSectionTab | null>(null);
   const [integrationsSubTab, setIntegrationsSubTab] = useState<
     'catalog' | 'miro' | 'config' | null
   >(null);
@@ -704,9 +708,9 @@ function WorkspaceApp() {
             announcements={scopedLearnerAnnouncements}
             linkRequests={learnerLinkRequests}
             enrollments={scopedLearnerEnrollments}
-            curricula={scopedLearnerCurricula}
             loading={workspaceLoading}
             onNavigate={setLearnerTab}
+            onSelectStudentId={setSelectedLearnerStudentId}
           />
         )}
 
@@ -939,14 +943,27 @@ function WorkspaceApp() {
             <DashboardView
               teacherName={teacherName}
               isOwner={platformUser.role === PlatformRole.OWNER}
+              permissions={platformUser.permissions}
               students={students}
               lessonPlans={lessonPlans}
               classReports={classReports}
               homework={homework}
               enrollments={enrollments}
-              curricula={curricula}
+              announcements={staffAnnouncements}
+              pendingLinkRequestsCount={
+                platformUser.role === PlatformRole.OWNER ||
+                platformUser.permissions.canManageStudents
+                  ? pendingLinkRequestsCount
+                  : 0
+              }
               loading={workspaceLoading}
               onNavigate={handleSelectTab}
+              onOpenAnalytics={() => {
+                if (!isStaffTabPermitted('monthly-reports', platformUser)) return;
+                setReportsSectionTab('analytics');
+                setSelectedStudentId(null);
+                setActiveTab('monthly-reports');
+              }}
               onOpenStudent={handleOpenStudent}
               onStartClassFromPlan={handleStartClassFromPlan}
               onQuickHomeworkStatus={handleQuickHomeworkStatus}
@@ -1105,12 +1122,17 @@ function WorkspaceApp() {
                 aiReports={aiReports}
                 homework={homework}
                 monthlyReports={monthlyReports}
+                enrollments={enrollments}
+                curricula={curricula}
                 loading={workspaceLoading}
                 initialStudentId={monthlyReportStudentId}
                 onClearInitialStudentId={() => setMonthlyReportStudentId(null)}
                 initialReportId={selectedMonthlyReportId}
                 onClearInitialReportId={() => setSelectedMonthlyReportId(null)}
+                initialSection={reportsSectionTab}
+                onClearInitialSection={() => setReportsSectionTab(null)}
                 onOpenStudent={handleOpenStudent}
+                onNavigate={handleSelectTab}
               />
             )}
 

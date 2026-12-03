@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  ArrowRight,
   BarChart3,
+  Bell,
   CheckCircle2,
   Crown,
   Link2,
@@ -9,6 +11,7 @@ import {
   Save,
   Settings,
   ShieldAlert,
+  Sparkles,
   UserCheck,
   UserPlus,
   Users,
@@ -66,6 +69,7 @@ import {
 import { VISUAL_ASSETS } from '../lib/visualAssets';
 
 type OwnerTab =
+  | 'welcome'
   | 'overview'
   | 'teachers'
   | 'assignments'
@@ -118,9 +122,10 @@ export function OwnerAdminView({
   linkRequests,
   auditLogs,
 }: OwnerAdminViewProps) {
-  const [tab, setTab] = useState<OwnerTab>('overview');
+  const [tab, setTab] = useState<OwnerTab>('welcome');
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [bannerErr, setBannerErr] = useState<string | null>(null);
+  const ownerFirstName = owner.displayName.trim().split(/\s+/)[0] || 'Owner';
 
   // Invite Teacher form
   const [inviteEmail, setInviteEmail] = useState('');
@@ -491,20 +496,24 @@ export function OwnerAdminView({
       <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-[#6D28D9]/12 dark:border-white/10 rounded-2xl overflow-x-auto shadow-xs">
         {(
           [
-            { id: 'overview', label: 'Platform Stats', icon: BarChart3 },
+            { id: 'welcome', label: 'Welcome', icon: Sparkles },
+            { id: 'overview', label: 'Platform Analytics', icon: BarChart3 },
             { id: 'teachers', label: 'Teachers & Users', icon: Users },
             { id: 'assignments', label: 'Student Assignments', icon: Link2 },
             {
               id: 'requests',
-              label:
-                pendingLinkRequests.length > 0
-                  ? `Link Requests (${pendingLinkRequests.length})`
-                  : 'Link Requests',
+              label: 'Link Requests',
               icon: UserCheck,
+              hasDot: pendingLinkRequests.length > 0,
             },
             { id: 'settings', label: 'Platform Settings', icon: Settings },
             { id: 'audit', label: 'Activity Audit', icon: Activity },
-          ] as Array<{ id: OwnerTab; label: string; icon: typeof BarChart3 }>
+          ] as Array<{
+            id: OwnerTab;
+            label: string;
+            icon: typeof BarChart3;
+            hasDot?: boolean;
+          }>
         ).map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -520,11 +529,222 @@ export function OwnerAdminView({
               }`}
             >
               <Icon className="w-4 h-4" />
-              {t.label}
+              <span>{t.label}</span>
+              {t.hasDot && (
+                <span
+                  aria-label="Pending requests awaiting review"
+                  className={`w-2 h-2 rounded-full ${
+                    active ? 'bg-[#FDBA74]' : 'bg-[#F97316]'
+                  }`}
+                />
+              )}
             </button>
           );
         })}
       </div>
+
+      {/* 0. Privacy-First Owner Welcome & Quick Actions */}
+      {tab === 'welcome' && (
+        <div className="space-y-6">
+          <div className={`${LAVENDER_PANEL_CLASS} p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4`}>
+            <div className="space-y-1 max-w-2xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#6D28D9] dark:text-[#C4B5FD]">
+                ZetaHub Acad Governance
+              </p>
+              <h2 className="text-xl font-bold text-[#172033] dark:text-white">
+                Welcome back, {ownerFirstName}
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Manage teacher authorizations, review family access requests, configure institution branding, or open Platform Analytics when you want to inspect institution-wide figures.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setTab('overview')}
+                className={PRIMARY_BTN_CLASS}
+              >
+                <BarChart3 className="w-4 h-4" />
+                Open Platform Analytics
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('teachers')}
+                className={ACCENT_BTN_CLASS}
+              >
+                <UserPlus className="w-4 h-4" />
+                Invite Teacher
+              </button>
+            </div>
+          </div>
+
+          {pendingLinkRequests.length > 0 && (
+            <div className={`${ELEVATED_CARD_CLASS} p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3`}>
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center shrink-0">
+                  <Bell className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-[#172033] dark:text-white">
+                    Learner &amp; Parent Link Requests Ready for Review
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Pending family access requests are waiting for verification and student profile matching.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab('requests')}
+                className={PRIMARY_BTN_CLASS}
+              >
+                Review Requests
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Quick Governance Navigation Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {(
+              [
+                {
+                  id: 'overview',
+                  title: 'Platform Analytics & Stats',
+                  description:
+                    'View institution counts, curriculum mastery, attendance rates, and teacher workload.',
+                  icon: BarChart3,
+                  iconBox:
+                    'bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#6D28D9] dark:text-[#C4B5FD]',
+                },
+                {
+                  id: 'teachers',
+                  title: 'Teachers & Access Roles',
+                  description:
+                    'Invite new teachers, configure module permissions, and manage user status.',
+                  icon: Users,
+                  iconBox:
+                    'bg-[#172033] dark:bg-white/10 text-white',
+                },
+                {
+                  id: 'assignments',
+                  title: 'Student Teacher Routing',
+                  description:
+                    'Assign primary instructors and co-teachers across active student profiles.',
+                  icon: Link2,
+                  iconBox:
+                    'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300',
+                },
+                {
+                  id: 'requests',
+                  title: 'Family Link Approvals',
+                  description:
+                    'Verify student and parent link requests before granting portal access.',
+                  icon: UserCheck,
+                  iconBox:
+                    'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
+                },
+                {
+                  id: 'settings',
+                  title: 'Platform Branding & Policy',
+                  description:
+                    'Update ZetaHub Acad tagline, global banner, registration mode, and default curriculum.',
+                  icon: Settings,
+                  iconBox:
+                    'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C]',
+                },
+                {
+                  id: 'audit',
+                  title: 'Security & Activity Audit',
+                  description:
+                    'Inspect governance actions, account changes, and administrative logs.',
+                  icon: Activity,
+                  iconBox:
+                    'bg-slate-100 dark:bg-white/10 text-[#172033] dark:text-slate-200',
+                },
+              ] as Array<{
+                id: OwnerTab;
+                title: string;
+                description: string;
+                icon: typeof BarChart3;
+                iconBox: string;
+              }>
+            ).map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`group text-left ${ELEVATED_CARD_CLASS} p-5 hover:border-[#6D28D9]/40 transition-all flex items-start justify-between gap-3`}
+                >
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${item.iconBox}`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#172033] dark:text-white group-hover:text-[#6D28D9] dark:group-hover:text-[#C4B5FD]">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                        {item.description}
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#6D28D9] dark:group-hover:text-[#C4B5FD] shrink-0 mt-1" />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Recent Governance Activity */}
+          <div className={`${CARD_CLASS} overflow-hidden`}>
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-[#F97316]" />
+                <h2 className="text-base font-bold text-[#172033] dark:text-white">
+                  Recent Governance Activity
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab('audit')}
+                className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
+              >
+                Open full audit log
+              </button>
+            </div>
+            {auditLogs.length === 0 ? (
+              <div className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                Recent administrative actions will appear here.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {auditLogs.slice(0, 5).map((log) => (
+                  <div
+                    key={log.id}
+                    className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#172033] dark:text-slate-100">
+                        {log.summary}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {log.actorEmail} · {log.action}
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono text-slate-400 dark:text-slate-500 shrink-0">
+                      {log.createdAt?.toDate ? log.createdAt.toDate().toLocaleString() : 'Recent'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 1. Platform-Wide Statistics */}
       {tab === 'overview' && (

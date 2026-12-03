@@ -20,7 +20,6 @@ import {
   formatLessonStatusLabel,
   getEffectiveHomeworkStatus,
   isScheduledLessonStatus,
-  LessonPlanStatus,
   PlatformRole,
   type ApprovedAiReport,
   type Homework,
@@ -32,7 +31,6 @@ import {
   type PlatformAnnouncement,
   type PlatformUser,
   type Student,
-  type StudentCurriculum,
   type StudentEnrollment,
   type StudentResource,
 } from '../../types/teaching';
@@ -67,9 +65,16 @@ interface LearnerDashboardViewProps {
   announcements: PlatformAnnouncement[];
   linkRequests: LearnerLinkRequest[];
   enrollments?: StudentEnrollment[];
-  curricula?: StudentCurriculum[];
   loading: boolean;
   onNavigate: (tab: LearnerNavTab) => void;
+  onSelectStudentId?: (studentId: string) => void;
+}
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
 export function LearnerDashboardView({
@@ -78,16 +83,14 @@ export function LearnerDashboardView({
   linkedStudents,
   lessonPlans,
   homework,
-  resources,
-  integrationResources,
   aiReports,
   monthlyReports,
   announcements,
   linkRequests,
   enrollments = [],
-  curricula = [],
   loading,
   onNavigate,
+  onSelectStudentId,
 }: LearnerDashboardViewProps) {
   const [inviteCode, setInviteCode] = useState('');
   const [studentNameReq, setStudentNameReq] = useState('');
@@ -97,19 +100,11 @@ export function LearnerDashboardView({
 
   const isParent = platformUser.role === PlatformRole.PARENT;
   const today = todayIsoDate();
+  const firstName = platformUser.displayName.trim().split(/\s+/)[0] || 'Learner';
 
   const upcomingLessons = lessonPlans
     .filter((p) => isScheduledLessonStatus(p.status) && p.scheduledDate >= today)
     .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
-  const completedLessonsCount = lessonPlans.filter(
-    (p) => p.status === LessonPlanStatus.COMPLETED
-  ).length;
-  const cancelledLessonsCount = lessonPlans.filter(
-    (p) => p.status === LessonPlanStatus.CANCELLED
-  ).length;
-  const attendanceTotal = completedLessonsCount + cancelledLessonsCount;
-  const attendanceRate =
-    attendanceTotal > 0 ? Math.round((completedLessonsCount / attendanceTotal) * 100) : null;
 
   const pendingHomework = homework
     .filter((h) => {
@@ -117,16 +112,6 @@ export function LearnerDashboardView({
       return eff === 'assigned' || eff === 'overdue';
     })
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-
-  const approvedReportsCount = monthlyReports.length + aiReports.length;
-  const totalResourcesCount = resources.length + integrationResources.length;
-
-  const avgCourseProgress =
-    enrollments.length > 0
-      ? Math.round(
-          enrollments.reduce((sum, e) => sum + e.progressPercent, 0) / enrollments.length
-        )
-      : 0;
 
   const handleClaimCode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,12 +149,73 @@ export function LearnerDashboardView({
     }
   };
 
+  const openChildSection = (childId: string, tab: LearnerNavTab) => {
+    onSelectStudentId?.(childId);
+    onNavigate(tab);
+  };
+
+  const portalFeatures: Array<{
+    tab: LearnerNavTab;
+    title: string;
+    description: string;
+    icon: typeof CalendarClock;
+    iconWrapClass: string;
+  }> = [
+    {
+      tab: 'schedule',
+      title: 'Class Schedule',
+      description: 'View upcoming sessions, times, and lesson history',
+      icon: CalendarClock,
+      iconWrapClass:
+        'bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#6D28D9] dark:text-[#C4B5FD]',
+    },
+    {
+      tab: 'homework',
+      title: 'Homework & Tasks',
+      description: 'Check assigned exercises, due dates, and feedback',
+      icon: CheckSquare,
+      iconWrapClass:
+        'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C]',
+    },
+    {
+      tab: 'curriculum',
+      title: 'Courses & Schemes',
+      description: 'Explore enrolled courses and weekly learning topics',
+      icon: Layers,
+      iconWrapClass:
+        'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300',
+    },
+    {
+      tab: 'reports',
+      title: 'Approved Reports',
+      description: 'Read approved class summaries and monthly PDF reports',
+      icon: FileBarChart2,
+      iconWrapClass:
+        'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
+    },
+    {
+      tab: 'resources',
+      title: 'Learning Resources',
+      description: 'Open worksheets, guides, and shared study boards',
+      icon: FolderOpen,
+      iconWrapClass: 'bg-[#172033] dark:bg-white/10 text-white',
+    },
+    {
+      tab: 'achievements',
+      title: 'History & Milestones',
+      description: 'Review completed learning milestones and achievements',
+      icon: Award,
+      iconWrapClass:
+        'bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#4C1D95] dark:text-[#DDD6FE]',
+    },
+  ];
+
   if (loading) {
     return (
       <div className="space-y-6">
         <div className="h-36 rounded-2xl bg-white dark:bg-[#14192B] border border-[#6D28D9]/10 dark:border-white/10 animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[0, 1, 2, 3].map((i) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[0, 1, 2].map((i) => (
             <div
               key={i}
               className="h-28 rounded-2xl bg-white dark:bg-[#14192B] border border-[#6D28D9]/10 dark:border-white/10 animate-pulse"
@@ -200,17 +246,17 @@ export function LearnerDashboardView({
                 {isParent ? 'Parent & Guardian Portal' : 'Student Learning Studio'}
               </p>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Welcome back, {platformUser.displayName}
+                {getGreeting()}, {firstName}
               </h1>
               <p className="text-sm text-slate-200 max-w-2xl leading-relaxed">
                 {linkedStudents.length > 0
                   ? isParent
-                    ? `Monitoring academic progress, session attendance, homework completion, and approved reports for ${linkedStudents
+                    ? `Welcome back to ZetaHub Acad. Stay up to date with upcoming classes, homework tasks, announcements, and approved progress reports for ${linkedStudents
                         .map((s) => s.fullName)
                         .join(', ')}.`
-                    : `Connected to ${linkedStudents
+                    : `Welcome back to your learning studio, ${linkedStudents
                         .map((s) => s.fullName)
-                        .join(', ')}. Review your enrolled courses, upcoming sessions, homework, and approved academic reports.`
+                        .join(', ')}. Review your upcoming classes, stay on top of homework, and open your courses and study materials.`
                   : 'Link your student profile with an instructor access code or request teacher approval to unlock schedules, coursework, and progress reports.'}
               </p>
             </div>
@@ -223,7 +269,7 @@ export function LearnerDashboardView({
                   className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl shadow-sm transition-colors whitespace-nowrap"
                 >
                   <CheckSquare className="w-4 h-4" />
-                  Homework ({pendingHomework.length})
+                  Open Homework
                 </button>
                 <button
                   type="button"
@@ -231,7 +277,7 @@ export function LearnerDashboardView({
                   className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap"
                 >
                   <Layers className="w-4 h-4" />
-                  Courses ({enrollments.length})
+                  Courses &amp; Schemes
                 </button>
                 <button
                   type="button"
@@ -256,115 +302,74 @@ export function LearnerDashboardView({
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover object-center"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#172033]/75 via-transparent to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#172033]/80 via-transparent to-transparent" />
               <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-semibold text-white">
-                <span>
-                  {enrollments.length > 0
-                    ? `${avgCourseProgress}% Course Progress`
-                    : `${completedLessonsCount} Completed Classes`}
+                <span className="truncate">
+                  {isParent ? 'Family Academic Space' : 'Personal Learning Studio'}
                 </span>
-                {attendanceRate !== null && (
-                  <span className="font-mono tabular-nums text-[#FDBA74]">
-                    {attendanceRate}% Attendance
-                  </span>
-                )}
+                <span className="text-[#FDBA74] shrink-0">ZetaHub Acad</span>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Parent Multi-Child Academic Summary Strip (shown for Parents with linked children) */}
+      {/* Parent Authorized Children Quick Access (No numeric counts or percentages) */}
       {isParent && linkedStudents.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
             <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300">
-              Authorized Children Overview
+              Authorized Children
             </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {linkedStudents.map((child) => {
-              const childEnrollments = enrollments.filter((e) => e.studentId === child.id);
-              const childDoneClasses = lessonPlans.filter(
-                (p) => p.studentId === child.id && p.status === LessonPlanStatus.COMPLETED
-              ).length;
-              const childPendingHw = pendingHomework.filter(
-                (h) => h.studentId === child.id
-              ).length;
-              const childReports =
-                monthlyReports.filter((r) => r.studentId === child.id).length +
-                aiReports.filter((r) => r.studentId === child.id).length;
-              const childProgress =
-                childEnrollments.length > 0
-                  ? Math.round(
-                      childEnrollments.reduce((s, e) => s + e.progressPercent, 0) /
-                        childEnrollments.length
-                    )
-                  : 0;
-
-              return (
-                <div key={child.id} className={`${ELEVATED_CARD_CLASS} p-5 space-y-3`}>
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getStudentAvatarGradient(
-                        child.fullName
-                      )} text-white text-xs font-bold flex items-center justify-center shrink-0`}
-                    >
-                      {getStudentInitials(child.fullName)}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#172033] dark:text-white truncate">
-                        {child.fullName}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                        {child.grade ? `${child.grade} · ` : ''}
-                        {child.subjects.join(', ')}
-                      </p>
-                    </div>
+            {linkedStudents.map((child) => (
+              <div key={child.id} className={`${ELEVATED_CARD_CLASS} p-5 space-y-4`}>
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getStudentAvatarGradient(
+                      child.fullName
+                    )} text-white text-xs font-bold flex items-center justify-center shrink-0`}
+                  >
+                    {getStudentInitials(child.fullName)}
                   </div>
-                  <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                    <div className={`${SUBTLE_SURFACE_CLASS} py-2 px-1`}>
-                      <p className="text-xs font-bold font-mono tabular-nums text-[#172033] dark:text-white">
-                        {childDoneClasses}
-                      </p>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400">Classes</p>
-                    </div>
-                    <div className={`${SUBTLE_SURFACE_CLASS} py-2 px-1`}>
-                      <p className="text-xs font-bold font-mono tabular-nums text-[#F97316]">
-                        {childPendingHw}
-                      </p>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400">Pending HW</p>
-                    </div>
-                    <div className={`${SUBTLE_SURFACE_CLASS} py-2 px-1`}>
-                      <p className="text-xs font-bold font-mono tabular-nums text-[#6D28D9] dark:text-[#C4B5FD]">
-                        {childReports}
-                      </p>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400">Reports</p>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                      {child.fullName}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      {child.grade ? `${child.grade} · ` : ''}
+                      {child.subjects.join(', ')}
+                    </p>
                   </div>
-                  {childEnrollments.length > 0 && (
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-600 dark:text-slate-300 font-medium">
-                          {childEnrollments.length} enrolled{' '}
-                          {childEnrollments.length === 1 ? 'course' : 'courses'}
-                        </span>
-                        <span className="font-mono tabular-nums font-bold text-[#6D28D9] dark:text-[#C4B5FD]">
-                          {childProgress}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-[#F3E8FF] dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#6D28D9] to-[#F97316]"
-                          style={{ width: `${childProgress}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
                 </div>
-              );
-            })}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#6D28D9]/10 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => openChildSection(child.id, 'schedule')}
+                    className="px-2.5 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg transition-colors"
+                  >
+                    Schedule
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openChildSection(child.id, 'homework')}
+                    className="px-2.5 py-1.5 text-xs font-semibold text-[#C2410C] dark:text-[#FDBA74] bg-[#FFF7ED] dark:bg-[#F97316]/20 hover:bg-orange-100 rounded-lg transition-colors"
+                  >
+                    Homework
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openChildSection(child.id, 'reports')}
+                    className="px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/20 hover:bg-emerald-100 rounded-lg transition-colors"
+                  >
+                    Reports
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       )}
@@ -488,92 +493,48 @@ export function LearnerDashboardView({
         </div>
       )}
 
-      {/* KPI Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <button
-          type="button"
-          onClick={() => onNavigate('schedule')}
-          className={`${ELEVATED_CARD_CLASS} p-5 text-left hover:border-[#6D28D9]/40 transition-colors`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
-              Schedule &amp; Attendance
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
-              <CalendarClock className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-3xl font-bold font-mono tabular-nums text-[#172033] dark:text-white">
-            {upcomingLessons.length}
-          </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums">
-            {completedLessonsCount} completed{attendanceRate !== null ? ` · ${attendanceRate}% rate` : ''}
-          </p>
-        </button>
+      {/* Feature Navigation Cards (No sensitive statistics or percentages on welcome screen) */}
+      <section aria-label="Portal sections" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300">
+            Explore Your Learning Portal
+          </h2>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Detailed progress &amp; metrics are available inside each section
+          </span>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('homework')}
-          className={`${CARD_CLASS} p-5 text-left hover:border-[#F97316]/40 transition-colors`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
-              Pending Homework
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center">
-              <CheckSquare className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-3xl font-bold font-mono tabular-nums text-[#172033] dark:text-white">
-            {pendingHomework.length}
-          </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums">
-            {homework.length} total assigned
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('reports')}
-          className={`${CARD_CLASS} p-5 text-left hover:border-emerald-400/50 transition-colors`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
-              Approved Reports
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
-              <FileBarChart2 className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-3xl font-bold font-mono tabular-nums text-[#172033] dark:text-white">
-            {approvedReportsCount}
-          </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums">
-            {monthlyReports.length} monthly · {aiReports.length} class
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('resources')}
-          className={`${CARD_CLASS} p-5 text-left hover:border-[#6D28D9]/35 transition-colors`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
-              Learning Resources
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-[#172033] dark:bg-white/10 text-white flex items-center justify-center">
-              <FolderOpen className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-3xl font-bold font-mono tabular-nums text-[#172033] dark:text-white">
-            {totalResourcesCount}
-          </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-            Worksheets &amp; study boards
-          </p>
-        </button>
-      </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {portalFeatures.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.tab}
+                type="button"
+                onClick={() => onNavigate(item.tab)}
+                className={`group text-left ${ELEVATED_CARD_CLASS} p-4 sm:p-5 hover:border-[#6D28D9]/40 transition-all flex items-start justify-between gap-3`}
+              >
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${item.iconWrapClass}`}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#172033] dark:text-white group-hover:text-[#6D28D9] dark:group-hover:text-[#C4B5FD] transition-colors">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#6D28D9] dark:group-hover:text-[#C4B5FD] shrink-0 mt-1 transition-colors" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Main Content Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -690,7 +651,7 @@ export function LearnerDashboardView({
               <div className="flex items-center gap-2">
                 <Bell className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
                 <h2 className="text-base font-bold text-[#172033] dark:text-white">
-                  Announcements
+                  Announcements &amp; Reminders
                 </h2>
               </div>
               <button
@@ -731,7 +692,7 @@ export function LearnerDashboardView({
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <h2 className="text-base font-bold text-[#172033] dark:text-white">
-                  Latest Approved Progress
+                  Recent Feedback &amp; Reports
                 </h2>
               </div>
               <button
@@ -796,7 +757,7 @@ export function LearnerDashboardView({
                 <div className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
                   <h2 className="text-base font-bold text-[#172033] dark:text-white">
-                    Enrolled Courses &amp; Progress
+                    Enrolled Courses
                   </h2>
                 </div>
                 <button
@@ -809,31 +770,24 @@ export function LearnerDashboardView({
                 </button>
               </div>
               <div className="divide-y divide-[#6D28D9]/8 dark:divide-white/8">
-                {enrollments.slice(0, 4).map((enr) => {
-                  const cur = curricula.find((c) => c.enrollmentId === enr.id);
-                  return (
-                    <div key={enr.id} className="p-4 sm:px-5 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-[#172033] dark:text-white truncate">
-                          {enr.courseTitle}
-                        </p>
-                        <span className="text-xs font-mono tabular-nums font-bold text-[#6D28D9] dark:text-[#C4B5FD]">
-                          {enr.progressPercent}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-[#F3E8FF] dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#6D28D9] to-[#F97316]"
-                          style={{ width: `${enr.progressPercent}%` }}
-                        />
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {enr.gradeOrLevel} · {enr.completedTopicsCount}/{enr.totalTopicsCount} topics
-                        {cur ? ` · ${cur.paceStatus.replace('_', ' ')}` : ''}
+                {enrollments.slice(0, 4).map((enr) => (
+                  <button
+                    key={enr.id}
+                    type="button"
+                    onClick={() => onNavigate('curriculum')}
+                    className="w-full text-left p-4 sm:px-5 flex items-center justify-between gap-3 hover:bg-[#F8F7FC] dark:hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#172033] dark:text-white truncate">
+                        {enr.courseTitle}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        {enr.studentName} · {enr.gradeOrLevel}
                       </p>
                     </div>
-                  );
-                })}
+                    <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                ))}
               </div>
             </div>
           )}

@@ -127,7 +127,7 @@ export function LearnerPortalShell({
                     className="px-3 py-1.5 text-xs font-semibold bg-[#F3E8FF]/60 dark:bg-[#171E35] border border-[#6D28D9]/20 dark:border-white/15 rounded-xl text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#6D28D9]"
                   >
                     {linkedStudents.length > 1 && (
-                      <option value="all">All Linked Students ({linkedStudents.length})</option>
+                      <option value="all">All Linked Students</option>
                     )}
                     {linkedStudents.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -233,7 +233,7 @@ export function LearnerPortalShell({
                   className="w-full min-h-[42px] px-3 py-2 text-xs font-semibold bg-[#F8F7FC] dark:bg-[#171E35] border border-[#6D28D9]/20 dark:border-white/15 rounded-xl"
                 >
                   {linkedStudents.length > 1 && (
-                    <option value="all">All Linked Students ({linkedStudents.length})</option>
+                    <option value="all">All Linked Students</option>
                   )}
                   {linkedStudents.map((s) => (
                     <option key={s.id} value={s.id}>
