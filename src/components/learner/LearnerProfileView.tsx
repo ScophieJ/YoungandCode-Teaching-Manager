@@ -18,6 +18,8 @@ import {
   getStudentInitials,
   getSubjectBadgeClass,
   INPUT_CLASS,
+  PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
 } from '../../lib/uiTokens';
 
 interface LearnerProfileViewProps {
@@ -146,8 +148,8 @@ export function LearnerProfileView({
         {/* Account Settings Form */}
         <form onSubmit={handleSaveProfile} className={`lg:col-span-7 ${CARD_CLASS} p-6 space-y-4`}>
           <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <UserIcon className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <UserIcon className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
+            <h2 className="text-base font-bold text-[#172033] dark:text-white">
               Account Details
             </h2>
           </div>
@@ -234,7 +236,7 @@ export function LearnerProfileView({
                 type="checkbox"
                 checked={homeworkAlerts}
                 onChange={(e) => setHomeworkAlerts(e.target.checked)}
-                className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                className="rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
               />
               Homework reminders and feedback alerts
             </label>
@@ -243,7 +245,7 @@ export function LearnerProfileView({
                 type="checkbox"
                 checked={reportAlerts}
                 onChange={(e) => setReportAlerts(e.target.checked)}
-                className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                className="rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
               />
               Approved class &amp; monthly report notifications
             </label>
@@ -252,7 +254,7 @@ export function LearnerProfileView({
                 type="checkbox"
                 checked={announcementAlerts}
                 onChange={(e) => setAnnouncementAlerts(e.target.checked)}
-                className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                className="rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
               />
               Instructor announcements &amp; schedule changes
             </label>
@@ -262,7 +264,7 @@ export function LearnerProfileView({
             <button
               type="submit"
               disabled={savingProfile}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-sky-600 to-emerald-600 hover:from-sky-700 hover:to-emerald-700 rounded-xl disabled:opacity-60 transition-all"
+              className={PRIMARY_BTN_CLASS}
             >
               <Save className="w-4 h-4" />
               {savingProfile ? 'Saving...' : 'Save Settings'}
@@ -328,8 +330,8 @@ export function LearnerProfileView({
 
           <div className={`${CARD_CLASS} p-6 space-y-4`}>
             <div className="flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              <KeyRound className="w-4 h-4 text-[#F97316]" />
+              <h2 className="text-base font-bold text-[#172033] dark:text-white">
                 Link Another Student
               </h2>
             </div>
@@ -355,13 +357,13 @@ export function LearnerProfileView({
                   required
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                  placeholder="YC-STUDENT-1234"
+                  placeholder="ZH-STUDENT-1234"
                   className={`${INPUT_CLASS} font-mono uppercase`}
                 />
                 <button
                   type="submit"
                   disabled={linking}
-                  className="px-3.5 py-2 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg shrink-0"
+                  className={PRIMARY_BTN_CLASS}
                 >
                   Claim
                 </button>
@@ -387,7 +389,7 @@ export function LearnerProfileView({
                 <button
                   type="submit"
                   disabled={linking}
-                  className="px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg shrink-0"
+                  className={SECONDARY_BTN_CLASS}
                 >
                   Request
                 </button>
@@ -407,7 +409,7 @@ export function LearnerProfileView({
                     <span className="text-slate-700 dark:text-slate-200">
                       {req.requestedStudentName}
                     </span>
-                    <span className="capitalize font-semibold text-sky-700 dark:text-sky-300">
+                    <span className="capitalize font-semibold text-[#6D28D9] dark:text-[#C4B5FD]">
                       {req.status}
                     </span>
                   </div>

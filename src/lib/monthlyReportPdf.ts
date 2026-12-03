@@ -20,7 +20,7 @@ export function getMonthlyReportPdfFilename(report: {
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
   const safeMonth = report.monthKey.replace(/[^0-9\-]/g, '');
-  return `YoungAndCode_Progress_Report_${safeName || 'student'}_${safeMonth || 'month'}.pdf`;
+  return `ZetaHub_Acad_Progress_Report_${safeName || 'student'}_${safeMonth || 'month'}.pdf`;
 }
 
 export function buildMonthlyReportPdfDocument(
@@ -51,20 +51,20 @@ export function buildMonthlyReportPdfDocument(
 
   const drawBrandHeader = () => {
     // Deep navy header banner
-    doc.setFillColor(15, 23, 42); // #0F172A
+    doc.setFillColor(23, 32, 51); // #172033
     doc.rect(0, 0, pageW, 30, 'F');
-    // Electric blue bottom accent bar
-    doc.setFillColor(37, 99, 235); // #2563EB
+    // Royal purple bottom accent bar
+    doc.setFillColor(109, 40, 217); // #6D28D9
     doc.rect(0, 30, pageW, 1.8, 'F');
 
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(16);
-    doc.text('YoungAndCode', marginX, 13);
+    doc.text('ZetaHub Acad', marginX, 13);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
-    doc.setTextColor(191, 219, 254); // soft blue
+    doc.setTextColor(221, 214, 254); // soft lavender
     doc.text('MONTHLY ACADEMIC PROGRESS REPORT · MATHEMATICS & TECHNOLOGY', marginX, 20.5);
 
     // Right reporting period pill
@@ -88,15 +88,15 @@ export function buildMonthlyReportPdfDocument(
     if (y + neededMm <= bottomLimit) return;
     doc.addPage();
     // Subtle continuation bar on pages 2+
-    doc.setFillColor(15, 23, 42);
+    doc.setFillColor(23, 32, 51);
     doc.rect(0, 0, pageW, 11, 'F');
-    doc.setFillColor(37, 99, 235);
+    doc.setFillColor(109, 40, 217);
     doc.rect(0, 11, pageW, 0.8, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(255, 255, 255);
     doc.text(
-      `YoungAndCode · ${report.studentName} · ${report.reportingMonthLabel}`,
+      `ZetaHub Acad · ${report.studentName} · ${report.reportingMonthLabel}`,
       marginX,
       7.2
     );
@@ -352,7 +352,7 @@ export function buildMonthlyReportPdfDocument(
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      'YoungAndCode Teaching Manager · Confidential Monthly Academic Progress Report',
+      'ZetaHub Acad · Confidential Monthly Academic Progress Report',
       marginX,
       pageH - 8.5
     );

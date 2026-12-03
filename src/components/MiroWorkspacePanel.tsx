@@ -50,6 +50,7 @@ import {
   FILTER_INPUT_CLASS,
   getSubjectBadgeClass,
   INPUT_CLASS,
+  PRIMARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -622,7 +623,7 @@ export function MiroWorkspacePanel({
 
       {/* 1. Miro OAuth Connection & Configuration Card */}
       <section className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-gradient-to-r from-amber-50/70 via-white to-blue-50/40 dark:from-amber-500/10 dark:via-[#131D33] dark:to-blue-500/10">
+        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-gradient-to-r from-amber-50/70 via-white to-[#F3E8FF]/60 dark:from-[#F97316]/12 dark:via-[#14192B] dark:to-[#6D28D9]/15">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center shrink-0">
               <Layers className="w-6 h-6" />
@@ -661,7 +662,7 @@ export function MiroWorkspacePanel({
                   type="button"
                   onClick={() => void handleConnectMiro()}
                   disabled={connecting}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-xl transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-xl transition-colors"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Reconnect
@@ -681,7 +682,7 @@ export function MiroWorkspacePanel({
                 type="button"
                 onClick={() => void handleConnectMiro()}
                 disabled={connecting}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all disabled:opacity-60"
+                className={PRIMARY_BTN_CLASS}
               >
                 <KeyRound className="w-4 h-4" />
                 {connecting
@@ -720,7 +721,7 @@ export function MiroWorkspacePanel({
                   {miroStatus.scopes.length > 0 ? miroStatus.scopes.join(', ') : 'boards:read'}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Read-only access — YoungAndCode never modifies your Miro boards.
+                  Read-only access — ZetaHub Acad never modifies your Miro boards.
                 </p>
               </div>
 
@@ -729,7 +730,7 @@ export function MiroWorkspacePanel({
                   Token Storage &amp; Privacy
                 </p>
                 <p className="text-xs text-slate-700 dark:text-slate-200 mt-1 flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <Lock className="w-3.5 h-3.5 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0" />
                   Access tokens stay encrypted on the backend server only.
                 </p>
               </div>
@@ -746,20 +747,20 @@ export function MiroWorkspacePanel({
                     Miro OAuth Credentials Required for Automatic Board Import &amp; Sync
                   </h3>
                   <p className="text-xs text-slate-700 dark:text-slate-300 mt-1 leading-relaxed">
-                    YoungAndCode never simulates an OAuth connection or blocks your teaching workspace. All other features and Direct Link Miro boards work right now. When you are ready to enable official Miro API v2 board import and content retrieval:
+                    ZetaHub Acad never simulates an OAuth connection or blocks your teaching workspace. All other features and Direct Link Miro boards work right now. When you are ready to enable official Miro API v2 board import and content retrieval:
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                <div className="p-3.5 rounded-xl bg-white dark:bg-[#131D33] border border-amber-200/70 dark:border-slate-700 space-y-2">
+                <div className="p-3.5 rounded-xl bg-white dark:bg-[#14192B] border border-amber-200/70 dark:border-slate-700 space-y-2">
                   <p className="font-semibold text-slate-900 dark:text-white">
                     1. Create a Miro Developer App
                   </p>
                   <ol className="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-300">
                     <li>Open Miro Developer Portal (developers.miro.com) and create an app.</li>
                     <li>
-                      Enable only the read-only permission: <code className="font-mono font-semibold text-blue-700 dark:text-blue-300">boards:read</code>.
+                      Enable only the read-only permission: <code className="font-mono font-semibold text-[#6D28D9] dark:text-[#C4B5FD]">boards:read</code>.
                     </li>
                     <li>Register the exact Redirect URI below in Miro app settings.</li>
                   </ol>
@@ -778,7 +779,7 @@ export function MiroWorkspacePanel({
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-white dark:bg-[#131D33] border border-amber-200/70 dark:border-slate-700 space-y-2">
+                <div className="p-3.5 rounded-xl bg-white dark:bg-[#14192B] border border-amber-200/70 dark:border-slate-700 space-y-2">
                   <p className="font-semibold text-slate-900 dark:text-white">
                     2. Add Backend Server Secrets
                   </p>
@@ -803,7 +804,7 @@ export function MiroWorkspacePanel({
 
           {/* Honest API Limitations Disclosure */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200/80 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
-            <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <Info className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p className="font-semibold text-slate-800 dark:text-slate-100">
                 What Miro API v2 Captures &amp; Known Limitations
@@ -848,7 +849,7 @@ export function MiroWorkspacePanel({
                 type="button"
                 onClick={() => void loadBoards(boardQuery)}
                 disabled={loadingBoards}
-                className="px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+                className="px-3.5 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl transition-colors"
               >
                 {loadingBoards ? 'Searching...' : 'Search'}
               </button>
@@ -898,7 +899,7 @@ export function MiroWorkspacePanel({
                     <button
                       type="button"
                       onClick={() => beginImportBoard(b)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Import &amp; Attach to Student
@@ -1000,7 +1001,7 @@ export function MiroWorkspacePanel({
                 <button
                   type="submit"
                   disabled={savingImport}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl disabled:opacity-60"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl disabled:opacity-60"
                 >
                   {savingImport ? 'Importing...' : 'Save Attached Board'}
                 </button>
@@ -1144,7 +1145,7 @@ export function MiroWorkspacePanel({
               <button
                 type="submit"
                 disabled={savingManual}
-                className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl disabled:opacity-60"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl disabled:opacity-60"
               >
                 {savingManual ? 'Attaching...' : 'Attach Miro Board'}
               </button>
@@ -1224,7 +1225,7 @@ export function MiroWorkspacePanel({
                       <button
                         type="button"
                         onClick={() => openBoardWithAssociation(resItem)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-lg transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         Open &amp; Associate Lesson
@@ -1270,7 +1271,7 @@ export function MiroWorkspacePanel({
                   </div>
 
                   {snap && isExpanded && (
-                    <div className="p-3.5 rounded-xl bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-700 space-y-2">
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-700 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-semibold text-slate-800 dark:text-slate-100">
                           Retrieved Miro Content ({snap.items.length} items)
@@ -1299,9 +1300,9 @@ export function MiroWorkspacePanel({
           aria-modal="true"
           aria-labelledby="miro-assoc-title"
         >
-          <div className="w-full max-w-lg bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-6 space-y-4">
+          <div className="w-full max-w-lg bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-6 space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
@@ -1398,7 +1399,7 @@ export function MiroWorkspacePanel({
                 type="button"
                 disabled={savingAssoc}
                 onClick={() => void handleSaveAssociation(false)}
-                className="px-3.5 py-2 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 rounded-xl"
+                className="px-3.5 py-2 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 rounded-xl"
               >
                 Save Association
               </button>
@@ -1407,7 +1408,7 @@ export function MiroWorkspacePanel({
                   type="button"
                   disabled={savingAssoc}
                   onClick={() => void handleSaveAssociation(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl"
                 >
                   <ClipboardCheck className="w-3.5 h-3.5" />
                   Save &amp; Start Class Documentation
@@ -1421,7 +1422,7 @@ export function MiroWorkspacePanel({
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Remove Attached Miro Board"
-        description={`Remove "${deleteTarget?.title ?? 'this board'}" from YoungAndCode? Your original board in Miro will not be modified or deleted.`}
+        description={`Remove "${deleteTarget?.title ?? 'this board'}" from ZetaHub Acad? Your original board in Miro will not be modified or deleted.`}
         confirmLabel="Remove Link"
         busy={deleting}
         onCancel={() => setDeleteTarget(null)}

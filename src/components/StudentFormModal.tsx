@@ -2,16 +2,23 @@ import { useEffect, useState } from 'react';
 import { UserPlus, X } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
+  CurriculumFrameworkId,
   Subject,
+  type PlatformSettings,
   type Student,
+  type StudentEnrollment,
 } from '../types/teaching';
+import { ACADEMIC_GRADES, CURRICULUM_FRAMEWORKS, inferNormalizedGrade } from '../lib/courseCatalogueData';
+import { flagStudentEnrollmentsForGradeChange } from '../lib/curriculumService';
 import { createStudent, updateStudent } from '../lib/firestoreService';
-import { INPUT_CLASS } from '../lib/uiTokens';
+import { INPUT_CLASS, PRIMARY_BTN_CLASS, SECONDARY_BTN_CLASS } from '../lib/uiTokens';
 
 interface StudentFormModalProps {
   open: boolean;
   teacherId: string;
   student: Student | null;
+  platformSettings?: PlatformSettings;
+  studentEnrollments?: StudentEnrollment[];
   onClose: () => void;
 }
 
@@ -19,6 +26,8 @@ interface StudentFormState {
   fullName: string;
   age: string;
   grade: string;
+  educationLevel: string;
+  curriculumFrameworkId: CurriculumFrameworkId | '';
   school: string;
   subjects: Subject[];
   guardianName: string;
@@ -29,6 +38,8 @@ const EMPTY_FORM: StudentFormState = {
   fullName: '',
   age: '',
   grade: '',
+  educationLevel: '',
+  curriculumFrameworkId: '',
   school: '',
   subjects: [Subject.TECHNOLOGY],
   guardianName: '',
@@ -39,6 +50,8 @@ export function StudentFormModal({
   open,
   teacherId,
   student,
+  platformSettings,
+  studentEnrollments = [],
   onClose,
 }: StudentFormModalProps) {
   const [form, setForm] = useState<StudentFormState>(EMPTY_FORM);
@@ -52,6 +65,8 @@ export function StudentFormModal({
         fullName: student.fullName,
         age: student.age ?? '',
         grade: student.grade ?? '',
+        educationLevel: student.educationLevel ?? inferNormalizedGrade(student.grade),
+        curriculumFrameworkId: student.curriculumFrameworkId ?? '',
         school: student.school ?? '',
         subjects: [...student.subjects],
         guardianName: student.guardianName ?? '',
@@ -95,23 +110,46 @@ export function StudentFormModal({
       return;
     }
 
+    const resolvedEducationLevel =
+      form.educationLevel.trim() || inferNormalizedGrade(form.grade) || '';
+    const resolvedFramework = form.curriculumFrameworkId || undefined;
+
     setSaving(true);
     try {
       if (student) {
+        const previousGradeOrLevel =
+          student.educationLevel || inferNormalizedGrade(student.grade) || student.grade || '';
+        const gradeChanged =
+          (student.grade ?? '').trim() !== form.grade.trim() ||
+          (student.educationLevel ?? '').trim() !== resolvedEducationLevel ||
+          (student.curriculumFrameworkId ?? '') !== (form.curriculumFrameworkId ?? '');
+
         await updateStudent(student.id, {
           fullName: form.fullName,
           age: form.age,
           grade: form.grade,
+          educationLevel: resolvedEducationLevel,
+          ...(resolvedFramework ? { curriculumFrameworkId: resolvedFramework } : {}),
           school: form.school,
           subjects: form.subjects,
           guardianName: form.guardianName,
           teachingNotes: form.teachingNotes,
         });
+
+        if (gradeChanged && studentEnrollments.length > 0) {
+          await flagStudentEnrollmentsForGradeChange({
+            studentId: student.id,
+            previousGradeOrLevel,
+            enrollments: studentEnrollments,
+          });
+        }
       } else {
         await createStudent(teacherId, {
           fullName: form.fullName,
           age: form.age,
           grade: form.grade,
+          educationLevel: resolvedEducationLevel,
+          ...(resolvedFramework ? { curriculumFrameworkId: resolvedFramework } : {}),
           school: form.school,
           subjects: form.subjects,
           guardianName: form.guardianName,
@@ -133,15 +171,15 @@ export function StudentFormModal({
       aria-modal="true"
       aria-labelledby="student-modal-title"
     >
-      <div className="w-full max-w-lg bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl my-8">
+      <div className="w-full max-w-lg bg-white dark:bg-[#14192B] border border-[#6D28D9]/15 dark:border-white/10 rounded-2xl p-6 shadow-xl my-8">
         <div className="flex items-center justify-between gap-4 mb-5">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
               <UserPlus className="w-4 h-4" />
             </div>
             <h2
               id="student-modal-title"
-              className="text-lg font-semibold text-slate-900 dark:text-white"
+              className="text-lg font-semibold text-[#172033] dark:text-white"
             >
               {student ? `Edit ${student.fullName}` : 'Add New Student'}
             </h2>
@@ -210,7 +248,7 @@ export function StudentFormModal({
                 htmlFor="student-grade"
                 className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
-                Grade
+                Grade / Class Label
               </label>
               <input
                 id="student-grade"
@@ -218,9 +256,75 @@ export function StudentFormModal({
                 maxLength={BLUEPRINT_LIMITS.student.gradeMax}
                 value={form.grade}
                 onChange={(e) => setForm({ ...form, grade: e.target.value })}
-                placeholder="e.g., Grade 5"
+                placeholder="e.g., Primary 5 or Grade 5"
                 className={INPUT_CLASS}
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="student-education-level"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
+                Standardized Grade Stage (for Curriculum)
+              </label>
+              <select
+                id="student-education-level"
+                value={form.educationLevel}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    educationLevel: val,
+                    grade: prev.grade.trim() ? prev.grade : val,
+                  }));
+                }}
+                className={INPUT_CLASS}
+              >
+                <option value="">Auto-detect from Grade ({inferNormalizedGrade(form.grade) || 'None'})</option>
+                {ACADEMIC_GRADES.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="student-framework"
+                className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
+                Curriculum Framework
+              </label>
+              <select
+                id="student-framework"
+                value={form.curriculumFrameworkId}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    curriculumFrameworkId: e.target.value as CurriculumFrameworkId | '',
+                  })
+                }
+                className={INPUT_CLASS}
+              >
+                <option value="">
+                  Use Platform Default (
+                  {
+                    CURRICULUM_FRAMEWORKS[
+                      platformSettings?.defaultCurriculumFrameworkId ??
+                        CurriculumFrameworkId.NG_NERDC
+                    ]?.shortLabel
+                  }
+                  )
+                </option>
+                {Object.values(CURRICULUM_FRAMEWORKS).map((fw) => (
+                  <option key={fw.id} value={fw.id}>
+                    {fw.shortLabel}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -275,16 +379,16 @@ export function StudentFormModal({
                     className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-xl border cursor-pointer transition-colors ${
                       checked
                         ? isMath
-                          ? 'bg-blue-50 dark:bg-blue-500/15 border-blue-300 dark:border-blue-500/40 text-blue-800 dark:text-blue-300'
-                          : 'bg-teal-50 dark:bg-teal-500/15 border-teal-300 dark:border-teal-500/40 text-teal-800 dark:text-teal-300'
-                        : 'bg-white dark:bg-[#0E1629] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          ? 'bg-[#F3E8FF] dark:bg-[#6D28D9]/20 border-[#6D28D9]/35 text-[#4C1D95] dark:text-[#DDD6FE]'
+                          : 'bg-[#FFF7ED] dark:bg-[#F97316]/18 border-[#F97316]/35 text-[#C2410C] dark:text-[#FDBA74]'
+                        : 'bg-white dark:bg-[#0F1526] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-[#F8F7FC] dark:hover:bg-slate-800'
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleSubject(subj)}
-                      className="accent-blue-600"
+                      className="accent-[#6D28D9]"
                     />
                     {subj}
                   </label>
@@ -316,14 +420,14 @@ export function StudentFormModal({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
+              className={SECONDARY_BTN_CLASS}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl transition-colors disabled:opacity-60"
+              className={PRIMARY_BTN_CLASS}
             >
               {saving ? 'Saving...' : student ? 'Save Changes' : 'Create Student'}
             </button>

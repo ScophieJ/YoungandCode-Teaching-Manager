@@ -159,8 +159,8 @@ export function LearnerAchievementsView({
       <div className={`${CARD_CLASS} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <Sparkles className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
+            <h2 className="text-base font-bold text-[#172033] dark:text-white">
               Recorded Learning Timeline
             </h2>
           </div>

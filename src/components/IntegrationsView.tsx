@@ -60,10 +60,13 @@ import {
 } from '../lib/integrationService';
 import {
   CARD_CLASS,
+  ELEVATED_CARD_CLASS,
   FILTER_INPUT_CLASS,
   getIntegrationMethodBadgeClass,
   getIntegrationStatusClass,
   INPUT_CLASS,
+  PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import { ConfirmDialog } from './ConfirmDialog';
 import { IntegrationIcon } from './IntegrationIcon';
@@ -600,7 +603,7 @@ export function IntegrationsView({
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-600/25">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#6D28D9] to-[#4C1D95] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6D28D9]/25">
             <Plug className="w-5 h-5" />
           </div>
           <div>
@@ -625,7 +628,7 @@ export function IntegrationsView({
           <button
             type="button"
             onClick={openAddCustom}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all whitespace-nowrap"
+            className={`${PRIMARY_BTN_CLASS} inline-flex items-center gap-2 px-4 py-2.5 text-sm whitespace-nowrap`}
           >
             <Plus className="w-4 h-4" />
             Add Custom App
@@ -634,7 +637,7 @@ export function IntegrationsView({
       </div>
 
       {/* Sub-navigation tabs */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#131D33] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-x-auto shadow-xs">
+      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-x-auto shadow-xs">
         {(
           [
             {
@@ -663,7 +666,7 @@ export function IntegrationsView({
               onClick={() => setSubTab(item.id)}
               className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-xl transition-all whitespace-nowrap shrink-0 ${
                 active
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs'
+                  ? 'bg-[#6D28D9] text-white shadow-xs shadow-[#6D28D9]/25'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -706,7 +709,7 @@ export function IntegrationsView({
         <div className="space-y-6">
           {/* Summary KPI Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div className={`${CARD_CLASS} p-4`}>
+            <div className={`${ELEVATED_CARD_CLASS} p-4`}>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Connected Tools
               </p>
@@ -714,15 +717,15 @@ export function IntegrationsView({
                 {connectedCount}
               </p>
             </div>
-            <div className={`${CARD_CLASS} p-4`}>
+            <div className={`${ELEVATED_CARD_CLASS} p-4`}>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Pinned Quick Launch
               </p>
-              <p className="text-2xl font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400 mt-1">
+              <p className="text-2xl font-bold font-mono tabular-nums text-[#6D28D9] dark:text-[#C4B5FD] mt-1">
                 {pinnedCount}
               </p>
             </div>
-            <div className={`${CARD_CLASS} p-4`}>
+            <div className={`${ELEVATED_CARD_CLASS} p-4`}>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Custom Applications
               </p>
@@ -730,11 +733,11 @@ export function IntegrationsView({
                 {customIntegrations.length}
               </p>
             </div>
-            <div className={`${CARD_CLASS} p-4`}>
+            <div className={`${ELEVATED_CARD_CLASS} p-4`}>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Linked Student Boards
               </p>
-              <p className="text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-1">
+              <p className="text-2xl font-bold font-mono tabular-nums text-[#F97316] dark:text-[#FDBA74] mt-1">
                 {integrationResources.length}
               </p>
             </div>
@@ -814,7 +817,7 @@ export function IntegrationsView({
                   return (
                     <div
                       key={item.id}
-                      className={`${CARD_CLASS} p-5 flex flex-col justify-between gap-4 hover:border-blue-300 dark:hover:border-blue-500/40 transition-all`}
+                      className={`${ELEVATED_CARD_CLASS} p-5 flex flex-col justify-between gap-4 hover:border-[#6D28D9]/40 dark:hover:border-[#A78BFA]/40 transition-all`}
                     >
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-3">
@@ -856,7 +859,7 @@ export function IntegrationsView({
                             {formatIntegrationMethodLabel(item.integrationMethod)}
                           </span>
                           {item.pinnedToQuickLaunch && (
-                            <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-500/30">
+                            <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#DDD6FE] border border-[#6D28D9]/25 dark:border-[#A78BFA]/30">
                               Quick Launch
                             </span>
                           )}
@@ -869,7 +872,7 @@ export function IntegrationsView({
                             href={launchUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors"
                           >
                             Open
                             <ExternalLink className="w-3 h-3" />
@@ -878,7 +881,7 @@ export function IntegrationsView({
                         <button
                           type="button"
                           onClick={() => void handleTogglePin(item)}
-                          className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 border border-slate-200 dark:border-slate-700 rounded-lg"
+                          className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] border border-slate-200 dark:border-slate-700 rounded-lg"
                           title={
                             item.pinnedToQuickLaunch
                               ? 'Unpin from Quick Launch'
@@ -940,7 +943,7 @@ export function IntegrationsView({
                 <button
                   type="button"
                   onClick={openAddCustom}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl"
+                  className={`${PRIMARY_BTN_CLASS} inline-flex items-center gap-2 px-4 py-2 text-sm`}
                 >
                   <Plus className="w-4 h-4" />
                   Add Custom Application
@@ -1002,7 +1005,7 @@ export function IntegrationsView({
                   return (
                     <div
                       key={def.catalogId}
-                      className={`${CARD_CLASS} p-5 flex flex-col justify-between gap-4 hover:border-blue-300 dark:hover:border-blue-500/40 transition-all`}
+                      className={`${ELEVATED_CARD_CLASS} p-5 flex flex-col justify-between gap-4 hover:border-[#6D28D9]/40 dark:hover:border-[#A78BFA]/40 transition-all`}
                     >
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-3">
@@ -1048,7 +1051,7 @@ export function IntegrationsView({
                           )}
                           {existing?.pinnedToQuickLaunch &&
                             existing.status === IntegrationConnectionStatus.CONNECTED && (
-                              <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-500/30">
+                              <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#DDD6FE] border border-[#6D28D9]/25 dark:border-[#A78BFA]/30">
                                 Quick Launch
                               </span>
                             )}
@@ -1094,7 +1097,7 @@ export function IntegrationsView({
                               className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
                                 isLiveConnected
                                   ? 'text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
-                                  : 'text-white bg-blue-600 hover:bg-blue-700'
+                                  : 'text-white bg-[#6D28D9] hover:bg-[#5B21B6]'
                               }`}
                             >
                               <Link2 className="w-3.5 h-3.5" />
@@ -1106,7 +1109,7 @@ export function IntegrationsView({
                                 href={launchUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#6D28D9] dark:text-[#DDD6FE] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#EDE9FE] dark:hover:bg-[#6D28D9]/30 rounded-lg"
                               >
                                 Open
                                 <ExternalLink className="w-3 h-3" />
@@ -1119,7 +1122,7 @@ export function IntegrationsView({
                                   <button
                                     type="button"
                                     onClick={() => void handleTogglePin(existing)}
-                                    className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 border border-slate-200 dark:border-slate-700 rounded-lg"
+                                    className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] border border-slate-200 dark:border-slate-700 rounded-lg"
                                     title={
                                       existing.pinnedToQuickLaunch
                                         ? 'Unpin from Quick Launch'
@@ -1171,7 +1174,7 @@ export function IntegrationsView({
           <div className={`${CARD_CLASS} p-6 space-y-4`}>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
@@ -1267,7 +1270,7 @@ export function IntegrationsView({
                         {cap.captureCapabilities.map((c) => (
                           <span
                             key={c}
-                            className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-500/25"
+                            className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-[#F3E8FF] dark:bg-[#6D28D9]/15 text-[#6D28D9] dark:text-[#DDD6FE] border border-[#6D28D9]/20 dark:border-[#A78BFA]/25"
                           >
                             {formatCaptureCapLabel(c)}
                           </span>
@@ -1340,7 +1343,7 @@ export function IntegrationsView({
                       <button
                         type="button"
                         onClick={() => setSubTab('miro')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#DDD6FE] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#EDE9FE] dark:hover:bg-[#6D28D9]/30 rounded-lg"
                       >
                         <KeyRound className="w-3.5 h-3.5" />
                         Open Miro Connection Page
@@ -1361,7 +1364,7 @@ export function IntegrationsView({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
+          <div className="w-full max-w-lg bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <IntegrationIcon
@@ -1464,7 +1467,7 @@ export function IntegrationsView({
                   type="checkbox"
                   checked={cfgPinned}
                   onChange={(e) => setCfgPinned(e.target.checked)}
-                  className="accent-blue-600"
+                  className="accent-[#6D28D9]"
                 />
                 Pin to Quick Launch bar in Lesson Planning &amp; Homework
               </label>
@@ -1480,14 +1483,14 @@ export function IntegrationsView({
                 <button
                   type="button"
                   onClick={() => setConfigTarget(null)}
-                  className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  className={`${SECONDARY_BTN_CLASS} px-4 py-2 text-xs`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingCfg}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl disabled:opacity-60"
+                  className={`${PRIMARY_BTN_CLASS} px-4 py-2 text-xs disabled:opacity-60`}
                 >
                   {savingCfg ? 'Saving...' : 'Save Connection'}
                 </button>
@@ -1504,7 +1507,7 @@ export function IntegrationsView({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-xl bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
+          <div className="w-full max-w-xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -1716,7 +1719,7 @@ export function IntegrationsView({
                       pinnedToQuickLaunch: e.target.checked,
                     })
                   }
-                  className="accent-blue-600"
+                  className="accent-[#6D28D9]"
                 />
                 Pin to Quick Launch bar
               </label>
@@ -1725,14 +1728,14 @@ export function IntegrationsView({
                 <button
                   type="button"
                   onClick={() => setCustomModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  className={`${SECONDARY_BTN_CLASS} px-4 py-2 text-xs`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingCustom}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl disabled:opacity-60"
+                  className={`${PRIMARY_BTN_CLASS} px-4 py-2 text-xs disabled:opacity-60`}
                 >
                   {savingCustom
                     ? 'Saving...'

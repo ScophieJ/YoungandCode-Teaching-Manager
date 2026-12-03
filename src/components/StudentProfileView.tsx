@@ -32,20 +32,26 @@ import {
   HomeworkStatus,
   isScheduledLessonStatus,
   MonthlyReportStatus,
+  PlatformRole,
   ResourceSyncStatus,
   ResourceType,
   StudentStatus,
   Subject,
   UnderstandingLevel,
   type ApprovedAiReport,
+  type CatalogCourse,
   type ClassReport,
+  type CurriculumTemplate,
   type Homework,
   type IntegrationResource,
   type LearnerLinkRequest,
   type LessonPlan,
   type MonthlyReport,
+  type PlatformSettings,
   type PlatformUser,
   type Student,
+  type StudentCurriculum,
+  type StudentEnrollment,
   type StudentInvite,
   type StudentResource,
   type TeacherIntegration,
@@ -62,7 +68,9 @@ import {
 } from '../lib/firestoreService';
 import { downloadMonthlyReportPdf } from '../lib/monthlyReportPdf';
 import {
+  ACCENT_BTN_CLASS,
   CARD_CLASS,
+  ELEVATED_CARD_CLASS,
   getHomeworkStatusClass,
   getLessonStatusClass,
   getMonthlyReportStatusClass,
@@ -71,17 +79,21 @@ import {
   getSubjectBadgeClass,
   getUnderstandingBadgeClass,
   INPUT_CLASS,
+  PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import { ConfirmDialog } from './ConfirmDialog';
 import { HomeworkDetailModal } from './HomeworkDetailModal';
 import { HomeworkFormModal } from './HomeworkFormModal';
 import { HomeworkLinkBadges } from './HomeworkLinkListEditor';
 import { StudentAccessPanel } from './StudentAccessPanel';
+import { StudentCurriculumPanel } from './StudentCurriculumPanel';
 import { StudentFormModal } from './StudentFormModal';
 import { formatStudentAgeGrade } from './StudentsView';
 
 type ProfileTab =
   | 'overview'
+  | 'courses'
   | 'history'
   | 'progress'
   | 'homework'
@@ -112,6 +124,12 @@ interface StudentProfileViewProps {
   platformUser?: PlatformUser;
   studentInvites?: StudentInvite[];
   linkRequests?: LearnerLinkRequest[];
+  courses?: CatalogCourse[];
+  templates?: CurriculumTemplate[];
+  enrollments?: StudentEnrollment[];
+  curricula?: StudentCurriculum[];
+  platformSettings?: PlatformSettings;
+  onOpenCoursesCatalogue?: () => void;
 }
 
 export function StudentProfileView({
@@ -137,6 +155,12 @@ export function StudentProfileView({
   platformUser,
   studentInvites = [],
   linkRequests = [],
+  courses = [],
+  templates = [],
+  enrollments = [],
+  curricula = [],
+  platformSettings,
+  onOpenCoursesCatalogue,
 }: StudentProfileViewProps) {
   const [tab, setTab] = useState<ProfileTab>('overview');
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -221,6 +245,7 @@ export function StudentProfileView({
   const approvedMonthlyCount = studentMonthlyReports.filter(
     (r) => r.status === MonthlyReportStatus.APPROVED
   ).length;
+  const studentEnrollments = enrollments.filter((e) => e.studentId === student.id);
 
   const upcomingStudentPlansCount = studentPlans.filter((p) =>
     isScheduledLessonStatus(p.status)
@@ -427,8 +452,8 @@ export function StudentProfileView({
           Back to Students
         </button>
 
-        <div className={`${CARD_CLASS} overflow-hidden`}>
-          <div className="h-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-teal-500" />
+        <div className={`${ELEVATED_CARD_CLASS} overflow-hidden`}>
+          <div className="h-3 bg-gradient-to-r from-[#172033] via-[#6D28D9] to-[#F97316]" />
           <div className="p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
             <div className="flex items-start sm:items-center gap-4">
               <div
@@ -518,7 +543,7 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => onStartClass(student)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all whitespace-nowrap"
+                className={ACCENT_BTN_CLASS}
               >
                 <ClipboardCheck className="w-4 h-4" />
                 Start Class
@@ -538,10 +563,17 @@ export function StudentProfileView({
       )}
 
       {/* Profile Tabs */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#131D33] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-x-auto shadow-xs">
+      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-x-auto shadow-xs">
         {(
           [
             { id: 'overview', label: 'Overview' },
+            {
+              id: 'courses',
+              label:
+                studentEnrollments.length > 0
+                  ? `Courses & Curriculum (${studentEnrollments.length})`
+                  : 'Courses & Curriculum',
+            },
             { id: 'history', label: 'Lesson History' },
             { id: 'progress', label: 'Learning Progress' },
             { id: 'homework', label: 'Homework' },
@@ -567,7 +599,7 @@ export function StudentProfileView({
             onClick={() => setTab(t.id)}
             className={`px-4 py-2 text-sm font-medium rounded-xl transition-all whitespace-nowrap shrink-0 ${
               tab === t.id
-                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs'
+                ? 'bg-[#6D28D9] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -587,7 +619,7 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => setEditModalOpen(true)}
-                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
               >
                 Edit details
               </button>
@@ -720,8 +752,8 @@ export function StudentProfileView({
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-500/10 border border-blue-200/70 dark:border-blue-500/20">
-                <p className="text-xs font-medium text-blue-700 dark:text-blue-300">
+              <div className="p-3.5 rounded-xl bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/15 border border-[#6D28D9]/20 dark:border-[#8B5CF6]/25">
+                <p className="text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD]">
                   Resources
                 </p>
                 <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
@@ -742,7 +774,7 @@ export function StudentProfileView({
               </div>
               <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-blue-600 to-teal-500 transition-all"
+                  className="h-full rounded-full bg-gradient-to-r from-[#6D28D9] to-[#F97316] transition-all"
                   style={{ width: `${hwCompletionRate}%` }}
                 />
               </div>
@@ -768,8 +800,47 @@ export function StudentProfileView({
                 {studentMonthlyReports.length === 0 ? 'Create' : 'View'}
               </button>
             </div>
+
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0" />
+                  Courses &amp; Schemes of Work
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  {studentEnrollments.length === 0
+                    ? 'No courses enrolled yet'
+                    : `${studentEnrollments.length} enrolled · ${
+                        studentEnrollments.filter((e) => e.needsTemplateAttention).length > 0
+                          ? 'Template review needed'
+                          : 'Schemes tracked'
+                      }`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab('courses')}
+                className="px-2.5 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                {studentEnrollments.length === 0 ? 'Enroll' : 'Open'}
+              </button>
+            </div>
           </div>
         </div>
+      )}
+
+      {tab === 'courses' && (
+        <StudentCurriculumPanel
+          staffUid={teacherId}
+          isOwner={platformUser?.role === PlatformRole.OWNER}
+          student={student}
+          courses={courses}
+          templates={templates}
+          enrollments={enrollments}
+          curricula={curricula}
+          platformSettings={platformSettings}
+          onOpenCatalogue={onOpenCoursesCatalogue}
+        />
       )}
 
       {tab === 'history' && (
@@ -798,7 +869,7 @@ export function StudentProfileView({
                 <button
                   type="button"
                   onClick={() => onStartClass(student)}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+                  className={PRIMARY_BTN_CLASS}
                 >
                   <ClipboardCheck className="w-4 h-4" />
                   Start First Class
@@ -824,7 +895,7 @@ export function StudentProfileView({
                           <button
                             type="button"
                             onClick={() => setViewingReport(rep)}
-                            className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                            className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] transition-colors"
                           >
                             {rep.topic}
                           </button>
@@ -852,7 +923,7 @@ export function StudentProfileView({
                           </p>
                         )}
                         {nextStep && (
-                          <p className="text-xs font-medium text-blue-700 dark:text-blue-300 line-clamp-1 pt-0.5">
+                          <p className="text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD] line-clamp-1 pt-0.5">
                             Next focus: {nextStep}
                           </p>
                         )}
@@ -876,7 +947,7 @@ export function StudentProfileView({
                         <button
                           type="button"
                           onClick={() => setViewingReport(rep)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           Open Record
@@ -919,7 +990,7 @@ export function StudentProfileView({
                       <button
                         type="button"
                         onClick={() => setViewingAiReport(aiRep)}
-                        className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                        className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] transition-colors"
                       >
                         {aiRep.lessonTopic}
                       </button>
@@ -961,7 +1032,7 @@ export function StudentProfileView({
           <div className={`${CARD_CLASS} overflow-hidden`}>
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
                   <CalendarClock className="w-4 h-4" />
                 </div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1010,7 +1081,7 @@ export function StudentProfileView({
                       <button
                         type="button"
                         onClick={() => onOpenLessonPlan(plan)}
-                        className="px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start"
+                        className="px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start"
                       >
                         Open Plan
                       </button>
@@ -1030,7 +1101,7 @@ export function StudentProfileView({
             className={`lg:col-span-7 ${CARD_CLASS} p-6 space-y-4`}
           >
             <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
                 <TrendingUp className="w-4 h-4" />
               </div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1051,8 +1122,8 @@ export function StudentProfileView({
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-3.5 rounded-xl bg-blue-50/50 dark:bg-blue-500/10 border border-blue-200/70 dark:border-blue-500/20">
-                <label className="block text-sm font-semibold text-blue-800 dark:text-blue-300 mb-1.5">
+              <div className="p-3.5 rounded-xl bg-[#F3E8FF]/60 dark:bg-[#6D28D9]/15 border border-[#6D28D9]/20 dark:border-[#8B5CF6]/25">
+                <label className="block text-sm font-semibold text-[#6D28D9] dark:text-[#DDD6FE] mb-1.5">
                   Mathematics Level
                 </label>
                 <input
@@ -1064,8 +1135,8 @@ export function StudentProfileView({
                   className={INPUT_CLASS}
                 />
               </div>
-              <div className="p-3.5 rounded-xl bg-teal-50/50 dark:bg-teal-500/10 border border-teal-200/70 dark:border-teal-500/20">
-                <label className="block text-sm font-semibold text-teal-800 dark:text-teal-300 mb-1.5">
+              <div className="p-3.5 rounded-xl bg-[#F97316]/10 dark:bg-[#F97316]/12 border border-[#F97316]/25 dark:border-[#FB923C]/25">
+                <label className="block text-sm font-semibold text-[#C2410C] dark:text-[#FDBA74] mb-1.5">
                   Technology Level
                 </label>
                 <input
@@ -1110,7 +1181,7 @@ export function StudentProfileView({
               <button
                 type="submit"
                 disabled={savingProgress}
-                className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl transition-colors disabled:opacity-60"
+                className={PRIMARY_BTN_CLASS}
               >
                 {savingProgress ? 'Saving...' : 'Save Progress'}
               </button>
@@ -1201,7 +1272,7 @@ export function StudentProfileView({
               </p>
             </div>
             <div className={`${CARD_CLASS} p-4`}>
-              <p className="text-xs font-medium text-blue-600 dark:text-blue-400">
+              <p className="text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD]">
                 Pending
               </p>
               <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
@@ -1228,7 +1299,7 @@ export function StudentProfileView({
           <div className={`${CARD_CLASS} overflow-hidden`}>
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#F97316]/12 dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center">
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1241,7 +1312,7 @@ export function StudentProfileView({
                   setEditingHomework(null);
                   setHwModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl transition-colors whitespace-nowrap"
+                className={PRIMARY_BTN_CLASS}
               >
                 <Plus className="w-4 h-4" />
                 Assign Homework
@@ -1266,7 +1337,7 @@ export function StudentProfileView({
                           <button
                             type="button"
                             onClick={() => setDetailHomeworkId(item.id)}
-                            className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                            className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] transition-colors"
                           >
                             {item.title}
                           </button>
@@ -1329,7 +1400,7 @@ export function StudentProfileView({
                           <HomeworkLinkBadges links={item.supportingLinks} compact />
                         )}
                         {item.feedback?.trim() && (
-                          <p className="text-xs font-medium text-blue-700 dark:text-blue-300">
+                          <p className="text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD]">
                             Feedback: {item.feedback}
                           </p>
                         )}
@@ -1345,7 +1416,7 @@ export function StudentProfileView({
                             )
                           }
                           aria-label={`Update status for ${item.title}`}
-                          className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-blue-500"
+                          className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#6D28D9]"
                         >
                           <option value={HomeworkStatus.ASSIGNED}>Assigned</option>
                           <option value={HomeworkStatus.SUBMITTED}>Submitted</option>
@@ -1356,7 +1427,7 @@ export function StudentProfileView({
                         <button
                           type="button"
                           onClick={() => setDetailHomeworkId(item.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
                         >
                           <FileCheck className="w-3.5 h-3.5" />
                           Assess
@@ -1392,7 +1463,7 @@ export function StudentProfileView({
           <div className={`${CARD_CLASS} overflow-hidden`}>
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
                   <MessageSquare className="w-4 h-4" />
                 </div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1419,7 +1490,7 @@ export function StudentProfileView({
                       <button
                         type="button"
                         onClick={() => setDetailHomeworkId(item.id)}
-                        className="text-sm font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400"
+                        className="text-sm font-semibold text-slate-900 dark:text-white hover:text-[#6D28D9] dark:hover:text-[#C4B5FD]"
                       >
                         {item.title}
                       </button>
@@ -1472,7 +1543,7 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => onGenerateMonthlyReport(student)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl transition-colors whitespace-nowrap self-start sm:self-auto"
+                className={`${PRIMARY_BTN_CLASS} self-start sm:self-auto`}
               >
                 <Sparkles className="w-4 h-4" />
                 Generate Monthly Report
@@ -1489,7 +1560,7 @@ export function StudentProfileView({
                 <button
                   type="button"
                   onClick={() => onGenerateMonthlyReport(student)}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl transition-colors"
+                  className={PRIMARY_BTN_CLASS}
                 >
                   <Sparkles className="w-4 h-4" />
                   Create First Monthly Report
@@ -1509,7 +1580,7 @@ export function StudentProfileView({
                         <button
                           type="button"
                           onClick={() => onOpenMonthlyReport(rep)}
-                          className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                          className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] transition-colors"
                         >
                           {rep.reportingMonthLabel} Progress Report
                         </button>
@@ -1556,7 +1627,7 @@ export function StudentProfileView({
                       <button
                         type="button"
                         onClick={() => onOpenMonthlyReport(rep)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
                       >
                         {rep.status === MonthlyReportStatus.DRAFT ? (
                           <>
@@ -1701,7 +1772,7 @@ export function StudentProfileView({
                           href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
                         >
                           Open Board
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -1730,7 +1801,7 @@ export function StudentProfileView({
                 setResError(null);
                 setResModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl transition-colors whitespace-nowrap"
+              className={PRIMARY_BTN_CLASS}
             >
               <Plus className="w-4 h-4" />
               Add Resource
@@ -1775,7 +1846,7 @@ export function StudentProfileView({
                         href={res.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
                       >
                         Open Link
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -1812,6 +1883,8 @@ export function StudentProfileView({
         open={editModalOpen}
         teacherId={teacherId}
         student={student}
+        platformSettings={platformSettings}
+        studentEnrollments={studentEnrollments}
         onClose={() => setEditModalOpen(false)}
       />
 
@@ -1848,7 +1921,7 @@ export function StudentProfileView({
       {/* Add Resource Modal */}
       {resModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl">
+          <div className="w-full max-w-md bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 Add Learning Resource
@@ -1943,14 +2016,14 @@ export function StudentProfileView({
                 <button
                   type="button"
                   onClick={() => setResModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  className={SECONDARY_BTN_CLASS}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingRes}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl disabled:opacity-60"
+                  className={PRIMARY_BTN_CLASS}
                 >
                   {savingRes ? 'Saving...' : 'Save Resource'}
                 </button>
@@ -1993,14 +2066,14 @@ export function StudentProfileView({
       {/* Full Class Record Review Modal */}
       {viewingReport && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
+          <div className="w-full max-w-2xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
                   {viewingReport.topic}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2">
-                  <span className="font-medium text-blue-700 dark:text-blue-300">
+                  <span className="font-medium text-[#6D28D9] dark:text-[#C4B5FD]">
                     {viewingReport.subject}
                   </span>
                   <span aria-hidden="true">·</span>
@@ -2086,7 +2159,7 @@ export function StudentProfileView({
                     setViewingReport(null);
                     onOpenClassReport(target);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-500/30 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                  className={SECONDARY_BTN_CLASS}
                 >
                   <Edit3 className="w-4 h-4" />
                   Open in Class Documentation
@@ -2095,7 +2168,7 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => setViewingReport(null)}
-                className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+                className={PRIMARY_BTN_CLASS}
               >
                 Close
               </button>
@@ -2107,27 +2180,27 @@ export function StudentProfileView({
       {/* Full Approved AI Report Viewer Modal */}
       {viewingAiReport && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
-            <div className="px-6 py-4 bg-gradient-to-r from-violet-50/70 to-blue-50/70 dark:from-violet-500/15 dark:to-blue-500/15 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-4">
+          <div className="w-full max-w-2xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
+            <div className="px-6 py-4 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white border-b border-white/10 flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
-                  <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  <Sparkles className="w-4 h-4 text-[#FB923C] shrink-0" />
+                  <h3 className="text-lg font-semibold text-white">
                     {viewingAiReport.lessonTopic}
                   </h3>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2">
-                  <span className="font-medium text-slate-700 dark:text-slate-200">
+                <p className="text-xs text-slate-200 mt-1 flex flex-wrap items-center gap-x-2">
+                  <span className="font-medium text-white">
                     {viewingAiReport.studentName}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-medium text-blue-700 dark:text-blue-300">
+                  <span className="font-medium text-[#DDD6FE]">
                     {viewingAiReport.subject}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{viewingAiReport.dateAndDuration}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="font-semibold text-emerald-300">
                     Approved Report
                   </span>
                 </p>
@@ -2135,7 +2208,7 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => setViewingAiReport(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0"
+                className="p-1 text-white/75 hover:text-white shrink-0"
                 aria-label="Close approved AI report"
               >
                 <X className="w-5 h-5" />
@@ -2204,7 +2277,7 @@ export function StudentProfileView({
                     setViewingAiReport(null);
                     onOpenAiReport(target);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-500/30 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                  className={SECONDARY_BTN_CLASS}
                 >
                   <Edit3 className="w-4 h-4" />
                   Edit in Class Documentation
@@ -2213,7 +2286,7 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => setViewingAiReport(null)}
-                className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+                className={PRIMARY_BTN_CLASS}
               >
                 Close
               </button>

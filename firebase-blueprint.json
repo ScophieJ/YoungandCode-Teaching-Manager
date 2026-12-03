@@ -63,6 +63,14 @@
           "type": "string",
           "maxLength": 60
         },
+        "educationLevel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "curriculumFrameworkId": {
+          "type": "string",
+          "enum": ["ng_nerdc", "uk_cambridge", "us_k12", "international_stem"]
+        },
         "school": {
           "type": "string",
           "maxLength": 160
@@ -1497,6 +1505,11 @@
         "registrationMode": { "type": "string", "enum": ["open_learner_signup", "invite_only"] },
         "globalBanner": { "type": "string", "maxLength": 500 },
         "defaultSubjects": { "type": "array" },
+        "defaultCountry": { "type": "string", "maxLength": 80 },
+        "defaultCurriculumFrameworkId": {
+          "type": "string",
+          "enum": ["ng_nerdc", "uk_cambridge", "us_k12", "international_stem"]
+        },
         "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -1518,6 +1531,144 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["actorUid", "actorEmail", "actorRole", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "CatalogCourse": {
+      "title": "Catalogue Course",
+      "description": "Admin-managed Technology or Academic course in the ZetaHub Acad course catalogue.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "division": { "type": "string", "enum": ["technology", "academic"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "applicableLevels": { "type": "array", "maxItems": 16 },
+        "applicableFrameworks": { "type": "array", "maxItems": 10 },
+        "defaultDurationWeeks": { "type": "number" },
+        "legacySubject": { "type": "string", "enum": ["Mathematics", "Technology"] },
+        "isActive": { "type": "boolean" },
+        "isSystemCourse": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["catalog"] },
+        "sortOrder": { "type": "number" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code", "title", "division", "category", "description", "applicableLevels",
+        "applicableFrameworks", "defaultDurationWeeks", "legacySubject", "isActive",
+        "isSystemCourse", "visibility", "sortOrder", "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "CurriculumTemplate": {
+      "title": "Curriculum Template",
+      "description": "Structured scheme of work template aligned to a course, grade/skill level, and curriculum framework.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "division": { "type": "string", "enum": ["technology", "academic"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "gradeOrLevel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "frameworkId": { "type": "string", "enum": ["ng_nerdc", "uk_cambridge", "us_k12", "international_stem", "universal"] },
+        "termOrDuration": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "learningObjectives": { "type": "string", "maxLength": 3000 },
+        "expectedOutcomes": { "type": "string", "maxLength": 3000 },
+        "modules": { "type": "array", "maxItems": 20 },
+        "topics": { "type": "array", "maxItems": 60 },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "version": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["catalog"] },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "courseId", "courseTitle", "division", "category", "gradeOrLevel", "frameworkId",
+        "termOrDuration", "learningObjectives", "expectedOutcomes", "modules", "topics",
+        "status", "version", "visibility", "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "StudentEnrollment": {
+      "title": "Student Course Enrollment",
+      "description": "Independent course enrollment tracking grade/level, framework, template status, and progress summary for a student.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedTeacherIds": { "type": "array", "maxItems": 5 },
+        "learnerAccessUids": { "type": "array", "maxItems": 6 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "division": { "type": "string", "enum": ["technology", "academic"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "gradeOrLevel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "frameworkId": { "type": "string", "enum": ["ng_nerdc", "uk_cambridge", "us_k12", "international_stem"] },
+        "curriculumId": { "type": "string", "maxLength": 128 },
+        "hasMatchingTemplate": { "type": "boolean" },
+        "needsTemplateAttention": { "type": "boolean" },
+        "templateMatchNote": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["active", "completed", "paused", "archived"] },
+        "enrolledDateIso": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "completedTopicsCount": { "type": "number" },
+        "totalTopicsCount": { "type": "number" },
+        "progressPercent": { "type": "number" },
+        "customizedManually": { "type": "boolean" },
+        "reviewPendingGradeChange": { "type": "boolean" },
+        "previousGradeOrLevel": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teacherId", "studentId", "studentName", "courseId", "courseTitle", "division", "category",
+        "gradeOrLevel", "frameworkId", "hasMatchingTemplate", "needsTemplateAttention", "status",
+        "enrolledDateIso", "completedTopicsCount", "totalTopicsCount", "progressPercent",
+        "customizedManually", "createdAt", "updatedAt"
+      ]
+    },
+    "StudentCurriculum": {
+      "title": "Student Scheme of Work",
+      "description": "Independent course-specific curriculum and topic progress record assigned to a student.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedTeacherIds": { "type": "array", "maxItems": 5 },
+        "learnerAccessUids": { "type": "array", "maxItems": 6 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "enrollmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "division": { "type": "string", "enum": ["technology", "academic"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "gradeOrLevel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "frameworkId": { "type": "string", "enum": ["ng_nerdc", "uk_cambridge", "us_k12", "international_stem"] },
+        "templateId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "templateVersion": { "type": "number" },
+        "termOrDuration": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "learningObjectives": { "type": "string", "maxLength": 3000 },
+        "expectedOutcomes": { "type": "string", "maxLength": 3000 },
+        "paceStatus": { "type": "string", "enum": ["on_track", "accelerated", "needs_reinforcement"] },
+        "paceAdjustmentNotes": { "type": "string", "maxLength": 1500 },
+        "customizedManually": { "type": "boolean" },
+        "reviewPendingGradeChange": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "completed", "archived"] },
+        "modules": { "type": "array", "maxItems": 20 },
+        "topics": { "type": "array", "maxItems": 60 },
+        "completedTopicsCount": { "type": "number" },
+        "totalTopicsCount": { "type": "number" },
+        "progressPercent": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teacherId", "studentId", "studentName", "enrollmentId", "courseId", "courseTitle",
+        "division", "category", "gradeOrLevel", "frameworkId", "templateId", "templateVersion",
+        "termOrDuration", "learningObjectives", "expectedOutcomes", "paceStatus",
+        "customizedManually", "status", "modules", "topics", "completedTopicsCount",
+        "totalTopicsCount", "progressPercent", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1596,6 +1747,22 @@
     "/auditLogs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "Security and activity audit logs readable by the Owner."
+    },
+    "/courseCatalogue/{courseId}": {
+      "schema": { "$ref": "#/entities/CatalogCourse" },
+      "description": "Structured Technology and Academic courses available for assignment and curriculum alignment."
+    },
+    "/curriculumTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/CurriculumTemplate" },
+      "description": "Master scheme-of-work curriculum templates indexed by course, grade/level, and curriculum framework."
+    },
+    "/studentEnrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/StudentEnrollment" },
+      "description": "Per-student course enrollments with grade/framework metadata and template match status."
+    },
+    "/studentCurricula/{curriculumId}": {
+      "schema": { "$ref": "#/entities/StudentCurriculum" },
+      "description": "Independent student schemes of work with per-topic progress and pace adjustments."
     }
   }
 }

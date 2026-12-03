@@ -6,6 +6,7 @@ import {
   CheckSquare,
   FileBarChart2,
   FolderOpen,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -43,6 +44,7 @@ const LEARNER_NAV: Array<{
   icon: typeof LayoutDashboard;
 }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'curriculum', label: 'Courses & Schemes', icon: Layers },
   { id: 'schedule', label: 'Schedule', icon: CalendarClock },
   { id: 'homework', label: 'Homework', icon: CheckSquare },
   { id: 'resources', label: 'Resources', icon: FolderOpen },
@@ -82,25 +84,33 @@ export function LearnerPortalShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F8FB] dark:bg-[#09111E] text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-150">
+    <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] text-[#172033] dark:text-slate-100 flex flex-col transition-colors duration-150">
       {platformSettings.globalBanner?.trim() && (
-        <div className="no-print bg-gradient-to-r from-sky-600 to-emerald-600 text-white text-xs sm:text-sm font-medium px-4 py-2 text-center">
+        <div className="no-print bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#F97316] text-white text-xs sm:text-sm font-medium px-4 py-2 text-center">
           {platformSettings.globalBanner}
         </div>
       )}
 
       {/* Top Portal Header */}
-      <header className="no-print sticky top-0 z-30 bg-white/95 dark:bg-[#0E1829]/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800">
+      <header className="no-print sticky top-0 z-30 bg-white/95 dark:bg-[#111629]/95 backdrop-blur-md border-b border-[#6D28D9]/10 dark:border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="h-16 flex items-center justify-between gap-4">
-            {/* Brand */}
-            <ZetaHubLogo
-              size="md"
-              subtitle={`Learner Portal · ${roleLabel}`}
-              customBrandName={platformSettings.platformName}
-            />
+            <button
+              type="button"
+              onClick={() => {
+                onSelectTab('dashboard');
+                setMobileOpen(false);
+              }}
+              aria-label="Go to Learner Dashboard"
+              className="min-w-0 text-left rounded-xl transition-opacity hover:opacity-90"
+            >
+              <ZetaHubLogo
+                size="md"
+                subtitle={`Learner Portal · ${roleLabel}`}
+                customBrandName={platformSettings.platformName}
+              />
+            </button>
 
-            {/* Child / Student Context Switcher when linked to multiple */}
             <div className="flex items-center gap-2.5 shrink-0">
               {linkedStudents.length > 0 && (
                 <div className="hidden sm:flex items-center gap-2">
@@ -114,7 +124,7 @@ export function LearnerPortalShell({
                     id="learner-student-switcher"
                     value={selectedStudentId}
                     onChange={(e) => onSelectStudentId(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-[#131F36] border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    className="px-3 py-1.5 text-xs font-semibold bg-[#F3E8FF]/60 dark:bg-[#171E35] border border-[#6D28D9]/20 dark:border-white/15 rounded-xl text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#6D28D9]"
                   >
                     {linkedStudents.length > 1 && (
                       <option value="all">All Linked Students ({linkedStudents.length})</option>
@@ -130,11 +140,11 @@ export function LearnerPortalShell({
 
               <ThemeToggle variant="compact" />
 
-              <div className="hidden md:flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-600 to-emerald-600 text-white text-xs font-bold flex items-center justify-center">
+              <div className="hidden md:flex items-center gap-2 pl-2.5 border-l border-[#6D28D9]/12 dark:border-white/10">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#6D28D9] to-[#F97316] text-white text-xs font-bold flex items-center justify-center">
                   {initials}
                 </div>
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 max-w-32 truncate">
+                <span className="text-xs font-semibold text-[#172033] dark:text-slate-200 max-w-32 truncate">
                   {platformUser.displayName}
                 </span>
               </div>
@@ -143,7 +153,7 @@ export function LearnerPortalShell({
                 type="button"
                 onClick={() => void handleSignOut()}
                 disabled={signingOut}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white bg-[#F8F7FC] dark:bg-[#171E35] hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/25 rounded-xl border border-[#6D28D9]/12 dark:border-white/10 transition-colors whitespace-nowrap"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 {signingOut ? 'Signing out...' : 'Sign out'}
@@ -152,7 +162,7 @@ export function LearnerPortalShell({
               <button
                 type="button"
                 onClick={() => setMobileOpen(!mobileOpen)}
-                className="lg:hidden p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700"
+                className="lg:hidden min-w-[44px] min-h-[44px] p-2 text-[#172033] dark:text-slate-200 hover:bg-[#F3E8FF]/60 dark:hover:bg-white/10 rounded-xl border border-[#6D28D9]/15 dark:border-white/15 flex items-center justify-center"
                 aria-label="Toggle navigation"
               >
                 {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -162,7 +172,7 @@ export function LearnerPortalShell({
 
           {/* Desktop Horizontal Sub-Nav */}
           <nav
-            className="hidden lg:flex items-center gap-1 pb-2.5 overflow-x-auto"
+            className="hidden lg:flex items-center gap-1.5 pb-3 overflow-x-auto"
             aria-label="Learner portal navigation"
           >
             {LEARNER_NAV.map((item) => {
@@ -175,18 +185,18 @@ export function LearnerPortalShell({
                   onClick={() => onSelectTab(item.id)}
                   className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${
                     active
-                      ? 'bg-gradient-to-r from-sky-600 to-emerald-600 text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[#6D28D9] text-white shadow-sm shadow-[#6D28D9]/25'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-[#F3E8FF]/70 dark:hover:bg-white/8 hover:text-[#4C1D95] dark:hover:text-white'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{item.label}</span>
                   {item.id === 'homework' && pendingHomeworkCount > 0 && (
                     <span
-                      className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded ${
+                      className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded-md ${
                         active
-                          ? 'bg-white/20 text-white'
-                          : 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                          ? 'bg-[#F97316] text-white'
+                          : 'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#EA580C] dark:text-[#FDBA74]'
                       }`}
                     >
                       {pendingHomeworkCount}
@@ -194,10 +204,10 @@ export function LearnerPortalShell({
                   )}
                   {item.id === 'notifications' && alertCount > 0 && (
                     <span
-                      className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded ${
+                      className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded-md ${
                         active
                           ? 'bg-white/20 text-white'
-                          : 'bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300'
+                          : 'bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#6D28D9] dark:text-[#DDD6FE]'
                       }`}
                     >
                       {alertCount}
@@ -211,16 +221,16 @@ export function LearnerPortalShell({
 
         {/* Mobile Drawer Menu */}
         {mobileOpen && (
-          <div className="lg:hidden border-t border-slate-200 dark:border-slate-800 px-4 py-3 space-y-2 bg-white dark:bg-[#0E1829]">
+          <div className="lg:hidden border-t border-[#6D28D9]/10 dark:border-white/10 px-4 py-3.5 space-y-3 bg-white dark:bg-[#111629] shadow-xl">
             {linkedStudents.length > 0 && (
-              <div className="pb-2">
+              <div>
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                   Viewing Student
                 </label>
                 <select
                   value={selectedStudentId}
                   onChange={(e) => onSelectStudentId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 dark:bg-[#131F36] border border-slate-200 dark:border-slate-700 rounded-lg"
+                  className="w-full min-h-[42px] px-3 py-2 text-xs font-semibold bg-[#F8F7FC] dark:bg-[#171E35] border border-[#6D28D9]/20 dark:border-white/15 rounded-xl"
                 >
                   {linkedStudents.length > 1 && (
                     <option value="all">All Linked Students ({linkedStudents.length})</option>
@@ -233,7 +243,7 @@ export function LearnerPortalShell({
                 </select>
               </div>
             )}
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {LEARNER_NAV.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -245,14 +255,21 @@ export function LearnerPortalShell({
                       onSelectTab(item.id);
                       setMobileOpen(false);
                     }}
-                    className={`flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-xl text-left ${
+                    className={`min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold rounded-xl text-left ${
                       active
-                        ? 'bg-gradient-to-r from-sky-600 to-emerald-600 text-white'
-                        : 'text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/60'
+                        ? 'bg-[#6D28D9] text-white'
+                        : 'text-[#172033] dark:text-slate-200 bg-[#F8F7FC] dark:bg-[#171E35]'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.id === 'homework' && pendingHomeworkCount > 0 && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded bg-[#F97316] text-white shrink-0">
+                        {pendingHomeworkCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -260,7 +277,7 @@ export function LearnerPortalShell({
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl"
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 border border-[#6D28D9]/15 dark:border-white/15 rounded-xl"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign out

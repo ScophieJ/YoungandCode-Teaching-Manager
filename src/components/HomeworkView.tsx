@@ -35,11 +35,14 @@ import {
 } from '../lib/firestoreService';
 import {
   CARD_CLASS,
+  ELEVATED_CARD_CLASS,
   FILTER_INPUT_CLASS,
   getHomeworkStatusClass,
   getStudentAvatarGradient,
   getStudentInitials,
   getSubjectBadgeClass,
+  PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import { ConfirmDialog } from './ConfirmDialog';
 import { HomeworkDetailModal } from './HomeworkDetailModal';
@@ -307,7 +310,7 @@ export function HomeworkView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-orange-500/20">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#F97316] to-[#6D28D9] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#F97316]/20">
             <CheckSquare className="w-5 h-5" />
           </div>
           <div>
@@ -327,7 +330,7 @@ export function HomeworkView({
             setFormOpen(true);
           }}
           disabled={students.length === 0}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0 self-start sm:self-auto disabled:opacity-50"
+          className={`${PRIMARY_BTN_CLASS} self-start sm:self-auto`}
         >
           <Plus className="w-4 h-4" />
           Assign Homework
@@ -350,8 +353,8 @@ export function HomeworkView({
           onClick={() => setStatusFilter('all')}
           className={`text-left p-4 rounded-2xl border transition-all ${
             statusFilter === 'all'
-              ? 'bg-white dark:bg-[#131D33] border-blue-400 dark:border-blue-500/60 ring-2 ring-blue-500/15'
-              : 'bg-white dark:bg-[#131D33] border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+              ? 'bg-white dark:bg-[#14192B] border-[#6D28D9] dark:border-[#8B5CF6] ring-2 ring-[#6D28D9]/15'
+              : `${ELEVATED_CARD_CLASS} hover:border-slate-300 dark:hover:border-slate-700`
           }`}
         >
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total</p>
@@ -365,11 +368,11 @@ export function HomeworkView({
           onClick={() => setStatusFilter('assigned')}
           className={`text-left p-4 rounded-2xl border transition-all ${
             statusFilter === 'assigned'
-              ? 'bg-white dark:bg-[#131D33] border-blue-400 dark:border-blue-500/60 ring-2 ring-blue-500/15'
-              : 'bg-white dark:bg-[#131D33] border-slate-200/90 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-500/40'
+              ? 'bg-white dark:bg-[#14192B] border-[#6D28D9] dark:border-[#8B5CF6] ring-2 ring-[#6D28D9]/15'
+              : `${ELEVATED_CARD_CLASS} hover:border-[#6D28D9]/40`
           }`}
         >
-          <p className="text-xs font-medium text-blue-600 dark:text-blue-400">Assigned</p>
+          <p className="text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD]">Assigned</p>
           <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
             {assignedCount}
           </p>
@@ -380,11 +383,11 @@ export function HomeworkView({
           onClick={() => setStatusFilter('submitted')}
           className={`text-left p-4 rounded-2xl border transition-all ${
             statusFilter === 'submitted' || statusFilter === 'under_review'
-              ? 'bg-white dark:bg-[#131D33] border-violet-400 dark:border-violet-500/60 ring-2 ring-violet-500/15'
-              : 'bg-white dark:bg-[#131D33] border-slate-200/90 dark:border-slate-800 hover:border-violet-300 dark:hover:border-violet-500/40'
+              ? 'bg-white dark:bg-[#14192B] border-[#F97316] dark:border-[#FB923C] ring-2 ring-[#F97316]/15'
+              : `${ELEVATED_CARD_CLASS} hover:border-[#F97316]/40`
           }`}
         >
-          <p className="text-xs font-medium text-violet-600 dark:text-violet-400">
+          <p className="text-xs font-medium text-[#EA580C] dark:text-[#FB923C]">
             Submitted / Review
           </p>
           <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
@@ -397,8 +400,8 @@ export function HomeworkView({
           onClick={() => setStatusFilter('completed')}
           className={`text-left p-4 rounded-2xl border transition-all ${
             statusFilter === 'completed'
-              ? 'bg-white dark:bg-[#131D33] border-emerald-400 dark:border-emerald-500/60 ring-2 ring-emerald-500/15'
-              : 'bg-white dark:bg-[#131D33] border-slate-200/90 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-500/40'
+              ? 'bg-white dark:bg-[#14192B] border-emerald-500 dark:border-emerald-500/60 ring-2 ring-emerald-500/15'
+              : `${ELEVATED_CARD_CLASS} hover:border-emerald-300 dark:hover:border-emerald-500/40`
           }`}
         >
           <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
@@ -417,7 +420,7 @@ export function HomeworkView({
               ? 'bg-red-50/60 dark:bg-red-950/30 border-red-400 dark:border-red-500/60 ring-2 ring-red-500/15'
               : overdueCount > 0
                 ? 'bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 hover:border-red-300'
-                : 'bg-white dark:bg-[#131D33] border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                : `${ELEVATED_CARD_CLASS} hover:border-slate-300 dark:hover:border-slate-700`
           }`}
         >
           <p className="text-xs font-medium text-red-600 dark:text-red-400">Overdue</p>
@@ -569,7 +572,7 @@ export function HomeworkView({
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  className={SECONDARY_BTN_CLASS}
                 >
                   Reset Filters
                 </button>
@@ -581,7 +584,7 @@ export function HomeworkView({
                   setFormOpen(true);
                 }}
                 disabled={students.length === 0}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+                className={PRIMARY_BTN_CLASS}
               >
                 <Plus className="w-4 h-4" />
                 Assign Homework
@@ -618,7 +621,7 @@ export function HomeworkView({
                         <button
                           type="button"
                           onClick={() => setDetailItemId(item.id)}
-                          className="text-left text-base font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                          className="text-left text-base font-semibold text-slate-900 dark:text-white hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] transition-colors"
                         >
                           {item.title}
                         </button>
@@ -642,7 +645,7 @@ export function HomeworkView({
                           <button
                             type="button"
                             onClick={() => onOpenStudent(item.studentId)}
-                            className="font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
+                            className="font-semibold text-slate-700 dark:text-slate-200 hover:text-[#6D28D9] dark:hover:text-[#C4B5FD]"
                           >
                             {item.studentName}
                           </button>
@@ -707,7 +710,7 @@ export function HomeworkView({
                       )}
 
                       {item.feedback?.trim() && (
-                        <p className="text-xs font-medium text-blue-700 dark:text-blue-300 line-clamp-1">
+                        <p className="text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD] line-clamp-1">
                           Teacher feedback: {item.feedback}
                         </p>
                       )}
@@ -725,7 +728,7 @@ export function HomeworkView({
                         )
                       }
                       aria-label={`Update status for ${item.title}`}
-                      className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#6D28D9]"
                     >
                       <option value={HomeworkStatus.ASSIGNED}>Assigned</option>
                       <option value={HomeworkStatus.SUBMITTED}>Submitted</option>
@@ -737,7 +740,7 @@ export function HomeworkView({
                     <button
                       type="button"
                       onClick={() => setDetailItemId(item.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200/70 dark:border-blue-500/30 rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 border border-[#6D28D9]/20 dark:border-[#8B5CF6]/30 rounded-lg transition-colors whitespace-nowrap"
                     >
                       <FileCheck className="w-3.5 h-3.5" />
                       Open &amp; Assess

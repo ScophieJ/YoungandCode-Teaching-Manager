@@ -107,7 +107,7 @@ export const INTEGRATION_METHOD_META: Record<IntegrationMethod, IntegrationMetho
   [IntegrationMethod.DIRECT_LINK]: {
     id: IntegrationMethod.DIRECT_LINK,
     label: 'Direct Link',
-    shortDescription: 'Save and launch workspace or meeting URLs directly from YoungAndCode.',
+    shortDescription: 'Save and launch workspace or meeting URLs directly from ZetaHub Acad.',
     honestNote:
       'Works immediately with no external API keys or OAuth setup. Does not exchange student data automatically.',
   },
@@ -199,7 +199,7 @@ export const INTEGRATION_CATALOG: IntegrationProviderDefinition[] = [
     defaultMethod: IntegrationMethod.DIRECT_LINK,
     supportedMethods: [IntegrationMethod.DIRECT_LINK, IntegrationMethod.OAUTH, IntegrationMethod.API],
     capabilities: [
-      'Open Google Classroom course URLs directly from YoungAndCode',
+      'Open Google Classroom course URLs directly from ZetaHub Acad',
       'Attach classwork links to homework assignments',
       'Architecture ready for Google Workspace OAuth coursework reads',
     ],
@@ -406,7 +406,7 @@ export const INTEGRATION_CATALOG: IntegrationProviderDefinition[] = [
     providerVendor: 'Microsoft',
     shortTagline: 'Structured math & coding class notebooks',
     description:
-      'Link digital class notebooks with handwritten math workings, diagrams, and topic tabs directly to YoungAndCode.',
+      'Link digital class notebooks with handwritten math workings, diagrams, and topic tabs directly to ZetaHub Acad.',
     category: IntegrationCategory.DOCUMENTS_STORAGE,
     iconKey: 'ms_onenote',
     accentColor: 'violet',

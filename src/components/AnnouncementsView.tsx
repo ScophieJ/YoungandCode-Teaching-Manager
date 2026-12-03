@@ -14,7 +14,7 @@ import {
   type Student,
 } from '../types/teaching';
 import { createAnnouncement, deleteAnnouncement } from '../lib/platformService';
-import { CARD_CLASS, INPUT_CLASS } from '../lib/uiTokens';
+import { CARD_CLASS, INPUT_CLASS, PRIMARY_BTN_CLASS } from '../lib/uiTokens';
 
 interface AnnouncementsViewProps {
   platformUser: PlatformUser;
@@ -112,10 +112,10 @@ export function AnnouncementsView({
           className={`lg:col-span-5 ${CARD_CLASS} p-6 space-y-4 self-start`}
         >
           <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/18 text-[#EA580C] dark:text-[#FDBA74] flex items-center justify-center">
               <Megaphone className="w-4 h-4" />
             </div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            <h2 className="text-base font-semibold text-[#172033] dark:text-white">
               Publish Announcement
             </h2>
           </div>
@@ -224,7 +224,7 @@ export function AnnouncementsView({
           <button
             type="submit"
             disabled={publishing}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl disabled:opacity-60 transition-all"
+            className={`w-full ${PRIMARY_BTN_CLASS}`}
           >
             <Send className="w-4 h-4" />
             {publishing ? 'Publishing...' : 'Publish Announcement'}
@@ -233,7 +233,7 @@ export function AnnouncementsView({
 
         <div className={`lg:col-span-7 ${CARD_CLASS} overflow-hidden`}>
           <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            <h2 className="text-base font-semibold text-[#172033] dark:text-white">
               Published Announcements
             </h2>
             <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
@@ -257,7 +257,7 @@ export function AnnouncementsView({
                           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                             {ann.title}
                           </h3>
-                          <span className="px-2 py-0.5 text-[11px] font-medium capitalize rounded-md bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30">
+                          <span className="px-2 py-0.5 text-[11px] font-medium capitalize rounded-md bg-[#F3E8FF] text-[#4C1D95] border border-[#6D28D9]/20 dark:bg-[#6D28D9]/20 dark:text-[#DDD6FE] dark:border-[#A78BFA]/30">
                             {ann.category}
                           </span>
                           <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">

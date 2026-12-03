@@ -24,7 +24,7 @@ import {
   todayIsoDate,
   updateHomework,
 } from '../lib/firestoreService';
-import { INPUT_CLASS } from '../lib/uiTokens';
+import { INPUT_CLASS, PRIMARY_BTN_CLASS, SECONDARY_BTN_CLASS } from '../lib/uiTokens';
 import { HomeworkLinkListEditor } from './HomeworkLinkListEditor';
 
 interface HomeworkFormModalProps {
@@ -251,10 +251,10 @@ export function HomeworkFormModal({
       aria-modal="true"
       aria-labelledby="homework-form-modal-title"
     >
-      <div className="w-full max-w-2xl bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
+      <div className="w-full max-w-2xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#F97316]/12 dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center">
               <BookOpen className="w-4 h-4" />
             </div>
             <div>
@@ -530,14 +530,14 @@ export function HomeworkFormModal({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
+              className={SECONDARY_BTN_CLASS}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all disabled:opacity-60"
+              className={PRIMARY_BTN_CLASS}
             >
               {saving
                 ? 'Saving...'

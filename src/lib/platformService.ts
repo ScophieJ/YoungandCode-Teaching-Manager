@@ -19,6 +19,7 @@ import { db, handleFirestoreError, OperationType } from './firebase';
 import { sanitizeHttpUrl, todayIsoDate } from './firestoreService';
 import {
   BLUEPRINT_LIMITS,
+  CurriculumFrameworkId,
   DEFAULT_TEACHER_PERMISSIONS,
   HomeworkLinkKind,
   HomeworkStatus,
@@ -44,6 +45,8 @@ import {
   type PlatformSettings,
   type PlatformUser,
   type Student,
+  type StudentCurriculum,
+  type StudentEnrollment,
   type StudentInvite,
   type StudentResource,
   type TeacherInvite,
@@ -58,12 +61,14 @@ export function isBootstrapOwnerEmail(email: string | null | undefined): boolean
 
 export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   id: 'global',
-  platformName: 'YoungAndCode',
-  tagline: 'Personalized Mathematics & Technology Mentorship for Curious Learners',
+  platformName: 'ZetaHub Acad',
+  tagline: 'Personalized Academic & Technology Mentorship for Curious Learners',
   supportEmail: 'scophiej2@gmail.com',
   registrationMode: 'open_learner_signup',
   globalBanner: '',
   defaultSubjects: [Subject.MATHEMATICS, Subject.TECHNOLOGY],
+  defaultCountry: 'Nigeria',
+  defaultCurriculumFrameworkId: CurriculumFrameworkId.NG_NERDC,
   updatedByUid: '',
 };
 
@@ -377,6 +382,8 @@ export async function savePlatformSettings(
     registrationMode: 'open_learner_signup' | 'invite_only';
     globalBanner: string;
     defaultSubjects: Subject[];
+    defaultCountry?: string;
+    defaultCurriculumFrameworkId?: CurriculumFrameworkId;
   }
 ): Promise<void> {
   const platformName = clampStr(input.platformName, BLUEPRINT_LIMITS.platformSettings.platformNameMax);
@@ -389,13 +396,16 @@ export async function savePlatformSettings(
   const ref = doc(db, 'platformSettings', 'global');
   try {
     const existing = await getDoc(ref);
-    const shared = {
+    const shared: Record<string, unknown> = {
       platformName,
       tagline: clampStr(input.tagline, BLUEPRINT_LIMITS.platformSettings.taglineMax),
       supportEmail: clampStr(input.supportEmail, BLUEPRINT_LIMITS.platformSettings.supportEmailMax),
       registrationMode: input.registrationMode,
       globalBanner: clampStr(input.globalBanner, BLUEPRINT_LIMITS.platformSettings.globalBannerMax),
       defaultSubjects,
+      defaultCountry: clampStr(input.defaultCountry || 'Nigeria', 80),
+      defaultCurriculumFrameworkId:
+        input.defaultCurriculumFrameworkId || CurriculumFrameworkId.NG_NERDC,
       updatedByUid: ownerUid,
       updatedAt: serverTimestamp(),
     };
@@ -415,7 +425,9 @@ export async function savePlatformSettings(
       action: 'platform_settings_updated',
       targetType: 'platformSettings',
       targetId: 'global',
-      summary: `Updated platform settings (${platformName}, mode: ${input.registrationMode}).`,
+      summary: `Updated platform settings (${platformName}, framework: ${String(
+        shared.defaultCurriculumFrameworkId
+      )}).`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'platformSettings/global');
@@ -677,6 +689,8 @@ const STUDENT_CHILD_COLLECTIONS = [
   'resources',
   'monthlyReports',
   'integrationResources',
+  'studentEnrollments',
+  'studentCurricula',
 ] as const;
 
 export async function syncStudentAccessAcrossCollections(
@@ -779,6 +793,8 @@ export async function reconcileStudentLearnerAccess(students: Student[]): Promis
     'resources',
     'monthlyReports',
     'integrationResources',
+    'studentEnrollments',
+    'studentCurricula',
   ] as const;
 
   const ops: Array<{ ref: ReturnType<typeof doc>; learnerAccessUids: string[] }> = [];
@@ -908,6 +924,8 @@ export interface LearnerWorkspaceCallbacks {
   onAiReports: (reports: ApprovedAiReport[]) => void;
   onMonthlyReports: (reports: MonthlyReport[]) => void;
   onAnnouncements: (announcements: PlatformAnnouncement[]) => void;
+  onEnrollments?: (enrollments: StudentEnrollment[]) => void;
+  onCurricula?: (curricula: StudentCurriculum[]) => void;
   onError: (msg: string) => void;
 }
 
@@ -1051,6 +1069,38 @@ export function subscribeLearnerWorkspace(
     () => emitAnnouncements()
   );
 
+  const unsubEnrollments = callbacks.onEnrollments
+    ? onSnapshot(
+        query(
+          collection(db, 'studentEnrollments'),
+          where('learnerAccessUids', 'array-contains', learnerUid)
+        ),
+        (snap) => {
+          const list = snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<StudentEnrollment, 'id'>) }))
+            .sort((a, b) => a.courseTitle.localeCompare(b.courseTitle));
+          callbacks.onEnrollments?.(list);
+        },
+        () => callbacks.onEnrollments?.([])
+      )
+    : undefined;
+
+  const unsubCurricula = callbacks.onCurricula
+    ? onSnapshot(
+        query(
+          collection(db, 'studentCurricula'),
+          where('learnerAccessUids', 'array-contains', learnerUid)
+        ),
+        (snap) => {
+          const list = snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<StudentCurriculum, 'id'>) }))
+            .sort((a, b) => a.courseTitle.localeCompare(b.courseTitle));
+          callbacks.onCurricula?.(list);
+        },
+        () => callbacks.onCurricula?.([])
+      )
+    : undefined;
+
   return () => {
     unsubStudents();
     unsubPlans();
@@ -1061,6 +1111,8 @@ export function subscribeLearnerWorkspace(
     unsubMonthlyReports();
     unsubAnnAll();
     unsubAnnTargeted();
+    unsubEnrollments?.();
+    unsubCurricula?.();
   };
 }
 
@@ -1267,6 +1319,8 @@ export interface OwnerGovernanceData {
   allHomework: Homework[];
   allAiReports: ApprovedAiReport[];
   allMonthlyReports: MonthlyReport[];
+  allEnrollments: StudentEnrollment[];
+  allCurricula: StudentCurriculum[];
   auditLogs: ActivityAuditLog[];
 }
 
@@ -1281,6 +1335,8 @@ export function subscribeOwnerGovernance(
     onAllHomework: (homework: Homework[]) => void;
     onAllAiReports: (aiReports: ApprovedAiReport[]) => void;
     onAllMonthlyReports: (reports: MonthlyReport[]) => void;
+    onAllEnrollments?: (enrollments: StudentEnrollment[]) => void;
+    onAllCurricula?: (curricula: StudentCurriculum[]) => void;
     onAuditLogs: (logs: ActivityAuditLog[]) => void;
   }
 ): () => void {
@@ -1383,6 +1439,30 @@ export function subscribeOwnerGovernance(
     () => callbacks.onAuditLogs([])
   );
 
+  const uEnrollments = callbacks.onAllEnrollments
+    ? onSnapshot(
+        query(collection(db, 'studentEnrollments')),
+        (snap) => {
+          callbacks.onAllEnrollments?.(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudentEnrollment, 'id'>) }))
+          );
+        },
+        () => callbacks.onAllEnrollments?.([])
+      )
+    : undefined;
+
+  const uCurricula = callbacks.onAllCurricula
+    ? onSnapshot(
+        query(collection(db, 'studentCurricula')),
+        (snap) => {
+          callbacks.onAllCurricula?.(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudentCurriculum, 'id'>) }))
+          );
+        },
+        () => callbacks.onAllCurricula?.([])
+      )
+    : undefined;
+
   return () => {
     uUsers();
     uInvites();
@@ -1393,6 +1473,8 @@ export function subscribeOwnerGovernance(
     uAi();
     uMonthly();
     uLogs();
+    uEnrollments?.();
+    uCurricula?.();
   };
 }
 

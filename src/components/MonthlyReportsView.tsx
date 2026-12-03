@@ -41,11 +41,13 @@ import {
 import { downloadMonthlyReportPdf } from '../lib/monthlyReportPdf';
 import {
   CARD_CLASS,
+  ELEVATED_CARD_CLASS,
   FILTER_INPUT_CLASS,
   getMonthlyReportStatusClass,
   getStudentAvatarGradient,
   getStudentInitials,
   INPUT_CLASS,
+  PRIMARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MonthlyReportEditor } from './MonthlyReportEditor';
@@ -331,7 +333,7 @@ export function MonthlyReportsView({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-xs">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#6D28D9] to-[#4C1D95] text-white flex items-center justify-center shadow-sm shadow-[#6D28D9]/20">
               <FileBarChart2 className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
@@ -344,13 +346,13 @@ export function MonthlyReportsView({
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <div className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 text-xs">
+          <div className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 text-xs">
             <span className="text-slate-500 dark:text-slate-400">Saved: </span>
             <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
               {approvedCount} approved
             </span>
             <span className="text-slate-300 dark:text-slate-600 mx-1.5">·</span>
-            <span className="font-mono tabular-nums font-semibold text-amber-600 dark:text-amber-400">
+            <span className="font-mono tabular-nums font-semibold text-[#F97316] dark:text-[#FB923C]">
               {draftCount} {draftCount === 1 ? 'draft' : 'drafts'}
             </span>
           </div>
@@ -359,7 +361,7 @@ export function MonthlyReportsView({
 
       {/* Generator Studio Card */}
       <section className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="px-6 py-4 bg-gradient-to-r from-blue-50/80 via-indigo-50/70 to-violet-50/50 dark:from-blue-500/15 dark:via-indigo-500/10 dark:to-violet-500/10 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="px-6 py-4 bg-gradient-to-r from-[#F3E8FF]/90 via-purple-50/60 to-orange-50/40 dark:from-[#6D28D9]/20 dark:via-[#4C1D95]/15 dark:to-[#F97316]/10 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               1. Generate Individual Monthly Report
@@ -458,7 +460,7 @@ export function MonthlyReportsView({
                     onClick={() =>
                       selectedStudent && void runGenerate(selectedStudent, selectedYear, selectedMonth)
                     }
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 hover:from-blue-700 hover:via-indigo-700 hover:to-violet-700 rounded-xl shadow-xs transition-all whitespace-nowrap disabled:opacity-60"
+                    className={`w-full ${PRIMARY_BTN_CLASS}`}
                   >
                     {generating ? (
                       <>
@@ -494,8 +496,8 @@ export function MonthlyReportsView({
                         }}
                         className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${
                           isSelected
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : 'bg-slate-50 dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-400'
+                            ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                            : 'bg-slate-50 dark:bg-[#0B0F1C] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#6D28D9]/50'
                         }`}
                       >
                         {m.label} ({m.completedClassesCount}c · {m.homeworkCount}hw)
@@ -507,7 +509,7 @@ export function MonthlyReportsView({
 
               {/* Compiled Source Preview Strip */}
               {compiledPreview && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0E1629] p-4 space-y-3">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F8F7FC] dark:bg-[#0B0F1C] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                       Compiled Records Preview · {compiledPreview.student.fullName} ·{' '}
@@ -519,7 +521,7 @@ export function MonthlyReportsView({
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="p-3 rounded-lg bg-white dark:bg-[#131D33] border border-slate-200/80 dark:border-slate-800">
+                    <div className={`p-3 rounded-lg ${ELEVATED_CARD_CLASS}`}>
                       <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         Completed Classes
                       </p>
@@ -527,7 +529,7 @@ export function MonthlyReportsView({
                         {compiledPreview.stats.completedClassesCount}
                       </p>
                     </div>
-                    <div className="p-3 rounded-lg bg-white dark:bg-[#131D33] border border-slate-200/80 dark:border-slate-800">
+                    <div className={`p-3 rounded-lg ${ELEVATED_CARD_CLASS}`}>
                       <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         Approved AI Class Reports
                       </p>
@@ -535,7 +537,7 @@ export function MonthlyReportsView({
                         {compiledPreview.stats.approvedAiReportsCount}
                       </p>
                     </div>
-                    <div className="p-3 rounded-lg bg-white dark:bg-[#131D33] border border-slate-200/80 dark:border-slate-800">
+                    <div className={`p-3 rounded-lg ${ELEVATED_CARD_CLASS}`}>
                       <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         Instruction Time
                       </p>
@@ -543,7 +545,7 @@ export function MonthlyReportsView({
                         {compiledPreview.stats.totalInstructionMinutes} min
                       </p>
                     </div>
-                    <div className="p-3 rounded-lg bg-white dark:bg-[#131D33] border border-slate-200/80 dark:border-slate-800">
+                    <div className={`p-3 rounded-lg ${ELEVATED_CARD_CLASS}`}>
                       <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         Homework Records
                       </p>
@@ -580,7 +582,7 @@ export function MonthlyReportsView({
                   )}
 
                   {existingForSelection && (
-                    <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-xs text-blue-800 dark:text-blue-200 flex flex-wrap items-center justify-between gap-2">
+                    <div className="p-3.5 rounded-lg bg-[#F3E8FF]/80 dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 text-xs text-[#4C1D95] dark:text-[#DDD6FE] flex flex-wrap items-center justify-between gap-2">
                       <span>
                         A{' '}
                         <strong>
@@ -594,7 +596,7 @@ export function MonthlyReportsView({
                       <button
                         type="button"
                         onClick={() => handleOpenSaved(existingForSelection)}
-                        className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+                        className="px-3 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors"
                       >
                         {existingForSelection.status === MonthlyReportStatus.APPROVED
                           ? 'Open Approved Report'
@@ -804,7 +806,7 @@ export function MonthlyReportsView({
                         <button
                           type="button"
                           onClick={() => handleOpenSaved(rep)}
-                          className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                          className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] transition-colors"
                         >
                           {rep.studentName} · {rep.reportingMonthLabel}
                         </button>
@@ -855,7 +857,7 @@ export function MonthlyReportsView({
                     <button
                       type="button"
                       onClick={() => handleOpenSaved(rep)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
                     >
                       {isApproved ? (
                         <>
@@ -875,7 +877,7 @@ export function MonthlyReportsView({
                         <button
                           type="button"
                           onClick={() => downloadMonthlyReportPdf(rep, teacherName)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-lg transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors whitespace-nowrap"
                         >
                           <Download className="w-3.5 h-3.5" />
                           Download PDF

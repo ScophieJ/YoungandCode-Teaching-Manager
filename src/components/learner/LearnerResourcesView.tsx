@@ -55,8 +55,8 @@ export function LearnerResourcesView({
       <div className={`${CARD_CLASS} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <FolderOpen className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <FolderOpen className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
+            <h2 className="text-base font-bold text-[#172033] dark:text-white">
               Worksheets, Guides &amp; Links
             </h2>
           </div>
@@ -105,7 +105,7 @@ export function LearnerResourcesView({
                       href={safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 rounded-lg transition-colors shrink-0 self-start sm:self-center"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-xl transition-colors shrink-0 self-start sm:self-center"
                     >
                       Open Resource
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -122,8 +122,8 @@ export function LearnerResourcesView({
       <div className={`${CARD_CLASS} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <Layers className="w-4 h-4 text-[#F97316]" />
+            <h2 className="text-base font-bold text-[#172033] dark:text-white">
               Interactive Boards &amp; Class Materials
             </h2>
           </div>
@@ -174,7 +174,7 @@ export function LearnerResourcesView({
                       href={safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 rounded-lg transition-colors shrink-0 self-start sm:self-center"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-xl transition-colors shrink-0 self-start sm:self-center"
                     >
                       Open {item.providerId}
                       <ExternalLink className="w-3.5 h-3.5" />

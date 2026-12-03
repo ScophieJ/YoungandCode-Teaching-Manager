@@ -16,14 +16,17 @@ import {
 } from 'lucide-react';
 import {
   ClassReportStatus,
+  CurriculumFrameworkId,
   DEFAULT_TEACHER_PERMISSIONS,
   isHomeworkCompleted,
   LearnerLinkRequestStatus,
+  LessonPlanStatus,
   MonthlyReportStatus,
   PlatformAccountStatus,
   PlatformRole,
   Subject,
   TeacherInviteStatus,
+  UnderstandingLevel,
   type ActivityAuditLog,
   type ApprovedAiReport,
   type ClassReport,
@@ -34,9 +37,12 @@ import {
   type PlatformSettings,
   type PlatformUser,
   type Student,
+  type StudentCurriculum,
+  type StudentEnrollment,
   type TeacherInvite,
   type TeacherPermissions,
 } from '../types/teaching';
+import { CURRICULUM_FRAMEWORKS } from '../lib/courseCatalogueData';
 import {
   createTeacherInvite,
   isBootstrapOwnerEmail,
@@ -46,7 +52,18 @@ import {
   updatePlatformUserAdmin,
   updateTeacherInvitePermissionsOrStatus,
 } from '../lib/platformService';
-import { CARD_CLASS, FILTER_INPUT_CLASS, INPUT_CLASS } from '../lib/uiTokens';
+import {
+  ACCENT_BTN_CLASS,
+  CARD_CLASS,
+  ELEVATED_CARD_CLASS,
+  FILTER_INPUT_CLASS,
+  INPUT_CLASS,
+  LAVENDER_PANEL_CLASS,
+  NAVY_PANEL_CLASS,
+  PRIMARY_BTN_CLASS,
+  SUBTLE_SURFACE_CLASS,
+} from '../lib/uiTokens';
+import { VISUAL_ASSETS } from '../lib/visualAssets';
 
 type OwnerTab =
   | 'overview'
@@ -67,6 +84,9 @@ interface OwnerAdminViewProps {
   allHomework: Homework[];
   allAiReports: ApprovedAiReport[];
   allMonthlyReports: MonthlyReport[];
+  allEnrollments?: StudentEnrollment[];
+  allCurricula?: StudentCurriculum[];
+  allCoursesCount?: number;
   linkRequests: LearnerLinkRequest[];
   auditLogs: ActivityAuditLog[];
 }
@@ -92,6 +112,9 @@ export function OwnerAdminView({
   allHomework,
   allAiReports,
   allMonthlyReports,
+  allEnrollments = [],
+  allCurricula = [],
+  allCoursesCount = 0,
   linkRequests,
   auditLogs,
 }: OwnerAdminViewProps) {
@@ -136,6 +159,13 @@ export function OwnerAdminView({
   const [defaultSubjects, setDefaultSubjects] = useState<Subject[]>(
     platformSettings.defaultSubjects
   );
+  const [defaultCountry, setDefaultCountry] = useState(
+    platformSettings.defaultCountry ?? 'Nigeria'
+  );
+  const [defaultCurriculumFrameworkId, setDefaultCurriculumFrameworkId] =
+    useState<CurriculumFrameworkId>(
+      platformSettings.defaultCurriculumFrameworkId ?? CurriculumFrameworkId.NG_NERDC
+    );
   const [savingSettings, setSavingSettings] = useState(false);
 
   // Audit search
@@ -148,6 +178,10 @@ export function OwnerAdminView({
     setRegistrationMode(platformSettings.registrationMode);
     setGlobalBanner(platformSettings.globalBanner);
     setDefaultSubjects(platformSettings.defaultSubjects);
+    setDefaultCountry(platformSettings.defaultCountry ?? 'Nigeria');
+    setDefaultCurriculumFrameworkId(
+      platformSettings.defaultCurriculumFrameworkId ?? CurriculumFrameworkId.NG_NERDC
+    );
   }, [platformSettings]);
 
   const staffAccounts = users.filter(
@@ -163,6 +197,29 @@ export function OwnerAdminView({
   const completedClassesCount = allClassReports.filter(
     (r) => r.status === ClassReportStatus.COMPLETED
   ).length;
+  const completedLessonPlansCount = allLessonPlans.filter(
+    (p) => p.status === LessonPlanStatus.COMPLETED
+  ).length;
+  const cancelledLessonPlansCount = allLessonPlans.filter(
+    (p) => p.status === LessonPlanStatus.CANCELLED
+  ).length;
+  const finalizedSessionsCount = completedLessonPlansCount + cancelledLessonPlansCount;
+  const sessionAttendanceRate =
+    finalizedSessionsCount > 0
+      ? Math.round((completedLessonPlansCount / finalizedSessionsCount) * 100)
+      : allLessonPlans.length > 0 && completedClassesCount > 0
+      ? Math.min(100, Math.round((completedClassesCount / allLessonPlans.length) * 100))
+      : 0;
+
+  const progressPool = allCurricula.length > 0 ? allCurricula : allEnrollments;
+  const avgCurriculumProgress =
+    progressPool.length > 0
+      ? Math.round(
+          progressPool.reduce((sum, item) => sum + (item.progressPercent ?? 0), 0) /
+            progressPool.length
+        )
+      : 0;
+
   const completedHwCount = allHomework.filter((h) => isHomeworkCompleted(h)).length;
   const hwRate =
     allHomework.length > 0
@@ -174,6 +231,21 @@ export function OwnerAdminView({
   const pendingLinkRequests = linkRequests.filter(
     (r) => r.status === LearnerLinkRequestStatus.PENDING
   );
+
+  const understandingSummary = {
+    mastered: allClassReports.filter(
+      (r) => r.understandingLevel === UnderstandingLevel.MASTERED
+    ).length,
+    strong: allClassReports.filter(
+      (r) => r.understandingLevel === UnderstandingLevel.STRONG
+    ).length,
+    steady: allClassReports.filter(
+      (r) => r.understandingLevel === UnderstandingLevel.STEADY
+    ).length,
+    developing: allClassReports.filter(
+      (r) => r.understandingLevel === UnderstandingLevel.DEVELOPING
+    ).length,
+  };
 
   const handleInviteTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -324,6 +396,8 @@ export function OwnerAdminView({
         registrationMode,
         globalBanner,
         defaultSubjects,
+        defaultCountry,
+        defaultCurriculumFrameworkId,
       });
       setBannerMsg('Platform settings updated.');
     } catch (err) {
@@ -361,18 +435,40 @@ export function OwnerAdminView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Crown className="w-5 h-5 text-amber-500" />
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-              Owner &amp; Platform Console
+      <div className={`${NAVY_PANEL_CLASS} overflow-hidden relative`}>
+        <div
+          className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(109,40,217,0.38),transparent_58%)] pointer-events-none"
+          aria-hidden="true"
+        />
+        <div className="relative p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#FDBA74]">
+              <Crown className="w-4 h-4 text-[#F97316]" />
+              <span>Executive Platform Governance</span>
+            </div>
+            <h1 className="text-2xl font-bold text-white tracking-tight">
+              Owner &amp; Institution Console
             </h1>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Monitor institution-wide enrollment, teacher workloads, academic progress,
+              learner access requests, and platform audit trails.
+            </p>
           </div>
-          <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
-            Manage teachers, granular permissions, student assignments, learner access requests,
-            settings, and platform audit trails.
-          </p>
+
+          <div
+            className={`hidden sm:block w-52 h-28 rounded-xl overflow-hidden border border-white/15 shrink-0 bg-gradient-to-br ${VISUAL_ASSETS.educatorAnalytics.fallbackGradient} relative`}
+          >
+            <img
+              src={VISUAL_ASSETS.educatorAnalytics.src}
+              alt={VISUAL_ASSETS.educatorAnalytics.alt}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#172033]/85 via-transparent to-transparent" />
+            <span className="absolute bottom-2 left-2.5 right-2.5 text-[11px] font-semibold text-white truncate">
+              {platformSettings.platformName || 'ZetaHub Acad'}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -392,7 +488,7 @@ export function OwnerAdminView({
       )}
 
       {/* Owner Navigation Tabs */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#131D33] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-x-auto shadow-xs">
+      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-[#6D28D9]/12 dark:border-white/10 rounded-2xl overflow-x-auto shadow-xs">
         {(
           [
             { id: 'overview', label: 'Platform Stats', icon: BarChart3 },
@@ -417,10 +513,10 @@ export function OwnerAdminView({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl transition-all whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
                 active
-                  ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-[#6D28D9] text-white shadow-sm shadow-[#6D28D9]/25'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-[#F3E8FF]/60 dark:hover:bg-white/[0.06] hover:text-[#172033] dark:hover:text-white'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -433,85 +529,163 @@ export function OwnerAdminView({
       {/* 1. Platform-Wide Statistics */}
       {tab === 'overview' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className={`${CARD_CLASS} p-5`}>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Registered Platform Users
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className={`${ELEVATED_CARD_CLASS} p-5`}>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Registered Users
               </p>
-              <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
+              <p className="text-2xl font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-1.5">
                 {users.length}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                 {teacherUsersCount} teachers · {learnerUsersCount} students/parents
               </p>
             </div>
-            <div className={`${CARD_CLASS} p-5`}>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Students on Platform
+            <div className={`${ELEVATED_CARD_CLASS} p-5`}>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Students &amp; Enrollments
               </p>
-              <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
+              <p className="text-2xl font-bold font-mono tabular-nums text-[#6D28D9] dark:text-[#C4B5FD] mt-1.5">
                 {allStudents.length}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {allLessonPlans.length} lesson plans scheduled/logged
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 tabular-nums">
+                {allEnrollments.length} enrollments across {allCoursesCount} courses
               </p>
             </div>
-            <div className={`${CARD_CLASS} p-5`}>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Completed Classes &amp; AI Reports
+            <div className={`${ELEVATED_CARD_CLASS} p-5`}>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Sessions &amp; Completion
               </p>
-              <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
+              <p className="text-2xl font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-1.5">
                 {completedClassesCount}
+                <span className="text-sm font-semibold text-[#F97316] ml-2">
+                  ({sessionAttendanceRate}%)
+                </span>
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {allAiReports.length} approved session reports
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                {allLessonPlans.length} lesson plans · {allAiReports.length} AI reports
               </p>
             </div>
-            <div className={`${CARD_CLASS} p-5`}>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Homework &amp; Monthly Reports
+            <div className={`${ELEVATED_CARD_CLASS} p-5`}>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Avg Curriculum Mastery
               </p>
-              <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
-                {hwRate}%
+              <p className="text-2xl font-bold font-mono tabular-nums text-[#F97316] mt-1.5">
+                {avgCurriculumProgress}%
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {completedHwCount}/{allHomework.length} HW · {approvedMonthlyCount} approved
-                monthly
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 tabular-nums">
+                {allCurricula.length} schemes ·{' '}
+                {allEnrollments.filter((e) => e.needsTemplateAttention).length} need templates
               </p>
             </div>
           </div>
 
-          <div className={`${CARD_CLASS} p-6 space-y-3`}>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Teacher Roster Snapshot
-            </h2>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {staffAccounts.map((staff) => {
-                const primaryCount = allStudents.filter(
-                  (s) => s.teacherId === staff.uid
-                ).length;
-                const sharedCount = allStudents.filter((s) =>
-                  (s.assignedTeacherIds ?? []).includes(staff.uid)
-                ).length;
-                return (
-                  <div
-                    key={staff.uid}
-                    className="py-3 flex flex-wrap items-center justify-between gap-2"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {staff.displayName}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {staff.email} · {staff.role === PlatformRole.OWNER ? 'Owner' : 'Teacher'}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className={`lg:col-span-5 ${LAVENDER_PANEL_CLASS} p-6 space-y-4`}>
+              <div>
+                <h2 className="text-base font-bold text-[#172033] dark:text-white">
+                  Academic Performance &amp; Assessments
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                  Institution homework completion, understanding levels, and approved parent reports.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className={`${SUBTLE_SURFACE_CLASS} p-3.5`}>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Homework Rate
+                  </p>
+                  <p className="text-xl font-bold font-mono tabular-nums text-[#6D28D9] dark:text-[#C4B5FD] mt-0.5">
+                    {hwRate}%
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    {completedHwCount}/{allHomework.length} finished
+                  </p>
+                </div>
+                <div className={`${SUBTLE_SURFACE_CLASS} p-3.5`}>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Monthly Reports
+                  </p>
+                  <p className="text-xl font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                    {approvedMonthlyCount}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    of {allMonthlyReports.length} approved
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <p className="text-xs font-semibold text-[#172033] dark:text-slate-200">
+                  Class Understanding Distribution
+                </p>
+                {[
+                  { label: 'Mastered', count: understandingSummary.mastered, bar: 'bg-emerald-500' },
+                  { label: 'Strong', count: understandingSummary.strong, bar: 'bg-[#6D28D9]' },
+                  { label: 'Steady', count: understandingSummary.steady, bar: 'bg-indigo-500' },
+                  { label: 'Developing', count: understandingSummary.developing, bar: 'bg-[#F97316]' },
+                ].map((row) => {
+                  const pct =
+                    allClassReports.length > 0
+                      ? Math.round((row.count / allClassReports.length) * 100)
+                      : 0;
+                  return (
+                    <div key={row.label} className="space-y-1">
+                      <div className="flex justify-between text-xs tabular-nums">
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          {row.label}
+                        </span>
+                        <span className="font-mono text-slate-600 dark:text-slate-400">
+                          {row.count} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-white/80 dark:bg-slate-800 overflow-hidden">
+                        <div className={`h-full rounded-full ${row.bar}`} style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className={`lg:col-span-7 ${CARD_CLASS} p-6 space-y-3`}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[#172033] dark:text-white">
+                  Teacher Roster Snapshot
+                </h2>
+                <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  {staffAccounts.length} active staff
+                </span>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {staffAccounts.map((staff) => {
+                  const primaryCount = allStudents.filter(
+                    (s) => s.teacherId === staff.uid
+                  ).length;
+                  const sharedCount = allStudents.filter((s) =>
+                    (s.assignedTeacherIds ?? []).includes(staff.uid)
+                  ).length;
+                  return (
+                    <div
+                      key={staff.uid}
+                      className="py-3 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#172033] dark:text-white truncate">
+                          {staff.displayName}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {staff.email} · {staff.role === PlatformRole.OWNER ? 'Owner' : 'Teacher'}
+                        </p>
+                      </div>
+                      <p className="text-xs font-mono tabular-nums text-[#6D28D9] dark:text-[#C4B5FD] font-semibold">
+                        {primaryCount} primary · {sharedCount} co-assigned
                       </p>
                     </div>
-                    <p className="text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                      {primaryCount} primary · {sharedCount} co-assigned students
-                    </p>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -526,11 +700,11 @@ export function OwnerAdminView({
               className={`lg:col-span-5 ${CARD_CLASS} p-6 space-y-4 self-start`}
             >
               <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
                   <UserPlus className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                  <h2 className="text-base font-semibold text-[#172033] dark:text-white">
                     Invite Teacher Account
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -586,7 +760,7 @@ export function OwnerAdminView({
                             [pf.key]: e.target.checked,
                           }))
                         }
-                        className="rounded border-slate-300 text-blue-600"
+                        className="rounded border-slate-300 text-[#6D28D9]"
                       />
                       <span>{pf.label}</span>
                     </label>
@@ -597,7 +771,7 @@ export function OwnerAdminView({
               <button
                 type="submit"
                 disabled={inviting}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl disabled:opacity-60 transition-all"
+                className={`w-full ${PRIMARY_BTN_CLASS}`}
               >
                 <Plus className="w-4 h-4" />
                 {inviting ? 'Sending Invite...' : 'Authorize Teacher Email'}
@@ -736,7 +910,7 @@ export function OwnerAdminView({
                                   setEditUserPerms({ ...u.permissions });
                                 }
                               }}
-                              className="px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors"
+                              className="px-3 py-1.5 min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
                             >
                               {isEditingPerms ? 'Close Permissions' : 'Edit Permissions'}
                             </button>
@@ -744,7 +918,7 @@ export function OwnerAdminView({
                           <button
                             type="button"
                             onClick={() => void handleToggleUserStatus(u)}
-                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                            className={`px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                               u.status === PlatformAccountStatus.SUSPENDED
                                 ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15'
                                 : 'text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15'
@@ -759,7 +933,7 @@ export function OwnerAdminView({
                     </div>
 
                     {isEditingPerms && (
-                      <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800 space-y-3">
+                      <div className="p-4 rounded-xl bg-[#F8F7FC] dark:bg-[#0F1526] border border-[#6D28D9]/15 dark:border-white/10 space-y-3">
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                           {PERMISSION_FIELDS.map((pf) => (
                             <label
@@ -775,7 +949,7 @@ export function OwnerAdminView({
                                     [pf.key]: e.target.checked,
                                   }))
                                 }
-                                className="rounded border-slate-300 text-blue-600"
+                                className="rounded border-slate-300 text-[#6D28D9]"
                               />
                               <span>{pf.label}</span>
                             </label>
@@ -786,7 +960,7 @@ export function OwnerAdminView({
                             type="button"
                             disabled={savingUser}
                             onClick={() => void handleSaveEditedPerms(u)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-60"
+                            className={PRIMARY_BTN_CLASS}
                           >
                             <Save className="w-3.5 h-3.5" />
                             {savingUser ? 'Saving...' : 'Save Permissions'}
@@ -873,7 +1047,7 @@ export function OwnerAdminView({
                           type="button"
                           disabled={savingStudentId === student.id}
                           onClick={() => void handleSaveStudentAssignment(student)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl disabled:opacity-60"
+                          className={PRIMARY_BTN_CLASS}
                         >
                           <Save className="w-3.5 h-3.5" />
                           {savingStudentId === student.id ? 'Syncing...' : 'Save Assignment'}
@@ -910,7 +1084,7 @@ export function OwnerAdminView({
                                     },
                                   }));
                                 }}
-                                className="rounded border-slate-300 text-blue-600"
+                                className="rounded border-slate-300 text-[#6D28D9]"
                               />
                               <span>{co.displayName}</span>
                             </label>
@@ -1129,7 +1303,7 @@ export function OwnerAdminView({
                       type="checkbox"
                       checked={defaultSubjects.includes(subj)}
                       onChange={() => toggleDefaultSubject(subj)}
-                      className="rounded border-slate-300 text-blue-600"
+                      className="rounded border-slate-300 text-[#6D28D9]"
                     />
                     <span>{subj}</span>
                   </label>
@@ -1138,11 +1312,44 @@ export function OwnerAdminView({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Default Country / Academic Region
+              </label>
+              <input
+                type="text"
+                value={defaultCountry}
+                onChange={(e) => setDefaultCountry(e.target.value)}
+                placeholder="Nigeria"
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Default Academic Curriculum Framework
+              </label>
+              <select
+                value={defaultCurriculumFrameworkId}
+                onChange={(e) =>
+                  setDefaultCurriculumFrameworkId(e.target.value as CurriculumFrameworkId)
+                }
+                className={INPUT_CLASS}
+              >
+                {Object.values(CURRICULUM_FRAMEWORKS).map((fw) => (
+                  <option key={fw.id} value={fw.id}>
+                    {fw.shortLabel} — {fw.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           <div className="flex justify-end">
             <button
               type="submit"
               disabled={savingSettings}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 rounded-xl disabled:opacity-60 transition-all"
+              className={ACCENT_BTN_CLASS}
             >
               <Save className="w-4 h-4" />
               {savingSettings ? 'Saving Settings...' : 'Save Platform Settings'}
@@ -1156,8 +1363,8 @@ export function OwnerAdminView({
         <div className={`${CARD_CLASS} overflow-hidden`}>
           <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              <ShieldAlert className="w-4 h-4 text-[#F97316]" />
+              <h2 className="text-base font-semibold text-[#172033] dark:text-white">
                 Platform Activity &amp; Access Audit Log
               </h2>
             </div>

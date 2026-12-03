@@ -23,6 +23,13 @@ import {
   subscribeStudentInvites,
 } from './lib/platformService';
 import {
+  ensureCatalogueAndTemplatesSeeded,
+  subscribeCourseCatalogue,
+  subscribeCurriculumTemplates,
+  subscribeTeacherCurricula,
+  subscribeTeacherEnrollments,
+} from './lib/curriculumService';
+import {
   ClassReportStatus,
   getEffectiveHomeworkStatus,
   HomeworkStatus,
@@ -37,7 +44,9 @@ import {
   type CanonicalHomeworkStatus,
   type CapturedActivity,
   type CaptureSession,
+  type CatalogCourse,
   type ClassReport,
+  type CurriculumTemplate,
   type Homework,
   type IntegrationResource,
   type LearnerLinkRequest,
@@ -49,6 +58,8 @@ import {
   type PlatformSettings,
   type PlatformUser,
   type Student,
+  type StudentCurriculum,
+  type StudentEnrollment,
   type StudentInvite,
   type StudentResource,
   type TeacherIntegration,
@@ -59,6 +70,7 @@ import {
   ClassDocumentationView,
   type StartClassPrefill,
 } from './components/ClassDocumentationView';
+import { CourseCatalogueView } from './components/CourseCatalogueView';
 import { DashboardView } from './components/DashboardView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeworkView, type HomeworkDueDateFilter } from './components/HomeworkView';
@@ -72,6 +84,7 @@ import { StudentProfileView } from './components/StudentProfileView';
 import { StudentsView } from './components/StudentsView';
 import { TeacherProfileView } from './components/TeacherProfileView';
 import { LearnerAchievementsView } from './components/learner/LearnerAchievementsView';
+import { LearnerCurriculumView } from './components/learner/LearnerCurriculumView';
 import { LearnerDashboardView } from './components/learner/LearnerDashboardView';
 import { LearnerHomeworkView } from './components/learner/LearnerHomeworkView';
 import { LearnerNotificationsView } from './components/learner/LearnerNotificationsView';
@@ -98,6 +111,8 @@ function isStaffTabPermitted(tab: NavTab, user: PlatformUser): boolean {
   switch (tab) {
     case 'students':
       return user.permissions.canManageStudents;
+    case 'courses':
+      return user.permissions.canManageStudents || user.permissions.canManageLessonPlans;
     case 'lesson-plans':
       return user.permissions.canManageLessonPlans;
     case 'class-sessions':
@@ -162,6 +177,10 @@ function WorkspaceApp() {
   const [studentInvites, setStudentInvites] = useState<StudentInvite[]>([]);
   const [staffAnnouncements, setStaffAnnouncements] = useState<PlatformAnnouncement[]>([]);
   const [linkRequests, setLinkRequests] = useState<LearnerLinkRequest[]>([]);
+  const [catalogCourses, setCatalogCourses] = useState<CatalogCourse[]>([]);
+  const [curriculumTemplates, setCurriculumTemplates] = useState<CurriculumTemplate[]>([]);
+  const [enrollments, setEnrollments] = useState<StudentEnrollment[]>([]);
+  const [curricula, setCurricula] = useState<StudentCurriculum[]>([]);
 
   // Owner Console State
   const [ownerUsers, setOwnerUsers] = useState<PlatformUser[]>([]);
@@ -172,6 +191,8 @@ function WorkspaceApp() {
   const [ownerHomework, setOwnerHomework] = useState<Homework[]>([]);
   const [ownerAiReports, setOwnerAiReports] = useState<ApprovedAiReport[]>([]);
   const [ownerMonthlyReports, setOwnerMonthlyReports] = useState<MonthlyReport[]>([]);
+  const [ownerEnrollments, setOwnerEnrollments] = useState<StudentEnrollment[]>([]);
+  const [ownerCurricula, setOwnerCurricula] = useState<StudentCurriculum[]>([]);
   const [auditLogs, setAuditLogs] = useState<ActivityAuditLog[]>([]);
 
   // Learner Portal State
@@ -186,6 +207,8 @@ function WorkspaceApp() {
   const [learnerMonthlyReports, setLearnerMonthlyReports] = useState<MonthlyReport[]>([]);
   const [learnerAnnouncements, setLearnerAnnouncements] = useState<PlatformAnnouncement[]>([]);
   const [learnerLinkRequests, setLearnerLinkRequests] = useState<LearnerLinkRequest[]>([]);
+  const [learnerEnrollments, setLearnerEnrollments] = useState<StudentEnrollment[]>([]);
+  const [learnerCurricula, setLearnerCurricula] = useState<StudentCurriculum[]>([]);
 
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
@@ -223,6 +246,10 @@ function WorkspaceApp() {
     setStudentInvites([]);
     setStaffAnnouncements([]);
     setLinkRequests([]);
+    setCatalogCourses([]);
+    setCurriculumTemplates([]);
+    setEnrollments([]);
+    setCurricula([]);
     setOwnerUsers([]);
     setOwnerTeacherInvites([]);
     setOwnerStudents([]);
@@ -231,6 +258,8 @@ function WorkspaceApp() {
     setOwnerHomework([]);
     setOwnerAiReports([]);
     setOwnerMonthlyReports([]);
+    setOwnerEnrollments([]);
+    setOwnerCurricula([]);
     setAuditLogs([]);
     setLearnerStudents([]);
     setLearnerPlans([]);
@@ -241,6 +270,8 @@ function WorkspaceApp() {
     setLearnerMonthlyReports([]);
     setLearnerAnnouncements([]);
     setLearnerLinkRequests([]);
+    setLearnerEnrollments([]);
+    setLearnerCurricula([]);
     setSelectedStudentId(null);
     setSelectedHomeworkId(null);
     setSelectedMonthlyReportId(null);
@@ -356,6 +387,8 @@ function WorkspaceApp() {
         onAiReports: (list) => !cancelled && setLearnerAiReports(list),
         onMonthlyReports: (list) => !cancelled && setLearnerMonthlyReports(list),
         onAnnouncements: (list) => !cancelled && setLearnerAnnouncements(list),
+        onEnrollments: (list) => !cancelled && setLearnerEnrollments(list),
+        onCurricula: (list) => !cancelled && setLearnerCurricula(list),
         onError: (msg) => {
           if (cancelled) return;
           setWorkspaceError(msg);
@@ -385,10 +418,20 @@ function WorkspaceApp() {
     let unsubReq: (() => void) | undefined;
     let unsubStaffAnn: (() => void) | undefined;
     let unsubOwner: (() => void) | undefined;
+    let unsubCatalogue: (() => void) | undefined;
+    let unsubTemplates: (() => void) | undefined;
+    let unsubEnrollments: (() => void) | undefined;
+    let unsubCurricula: (() => void) | undefined;
 
     ensureTeacherAndPreloadedStudents(user, { isBootstrapOwner })
       .then(() => {
         if (cancelled) return;
+
+        void ensureCatalogueAndTemplatesSeeded(user.uid);
+        unsubCatalogue = subscribeCourseCatalogue(setCatalogCourses);
+        unsubTemplates = subscribeCurriculumTemplates(setCurriculumTemplates);
+        unsubEnrollments = subscribeTeacherEnrollments(user.uid, setEnrollments);
+        unsubCurricula = subscribeTeacherCurricula(user.uid, setCurricula);
 
         unsubWorkspace = subscribeTeacherWorkspace(user.uid, {
           onStudents: (list) => {
@@ -438,6 +481,8 @@ function WorkspaceApp() {
             onAllHomework: setOwnerHomework,
             onAllAiReports: setOwnerAiReports,
             onAllMonthlyReports: setOwnerMonthlyReports,
+            onAllEnrollments: setOwnerEnrollments,
+            onAllCurricula: setOwnerCurricula,
             onAuditLogs: setAuditLogs,
           });
         }
@@ -459,6 +504,10 @@ function WorkspaceApp() {
       unsubReq?.();
       unsubStaffAnn?.();
       unsubOwner?.();
+      unsubCatalogue?.();
+      unsubTemplates?.();
+      unsubEnrollments?.();
+      unsubCurricula?.();
     };
   }, [authReady, user, platformUser?.uid, platformUser?.role, platformUser?.status]);
 
@@ -551,14 +600,24 @@ function WorkspaceApp() {
     );
   }, [learnerAnnouncements, selectedLearnerStudentId]);
 
+  const scopedLearnerEnrollments = useMemo(() => {
+    if (selectedLearnerStudentId === 'all') return learnerEnrollments;
+    return learnerEnrollments.filter((e) => e.studentId === selectedLearnerStudentId);
+  }, [learnerEnrollments, selectedLearnerStudentId]);
+
+  const scopedLearnerCurricula = useMemo(() => {
+    if (selectedLearnerStudentId === 'all') return learnerCurricula;
+    return learnerCurricula.filter((c) => c.studentId === selectedLearnerStudentId);
+  }, [learnerCurricula, selectedLearnerStudentId]);
+
   const handleSignOut = async () => {
     await signOut(auth);
   };
 
   if (!authReady || (user && platformResolving && !platformUser)) {
     return (
-      <div className="min-h-screen bg-[#F6F8FC] dark:bg-[#0A1020] flex items-center justify-center p-6">
-        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
+      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-6">
+        <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
           Loading {platformSettings.platformName}...
         </div>
       </div>
@@ -644,8 +703,18 @@ function WorkspaceApp() {
             monthlyReports={scopedLearnerMonthlyReports}
             announcements={scopedLearnerAnnouncements}
             linkRequests={learnerLinkRequests}
+            enrollments={scopedLearnerEnrollments}
+            curricula={scopedLearnerCurricula}
             loading={workspaceLoading}
             onNavigate={setLearnerTab}
+          />
+        )}
+
+        {learnerTab === 'curriculum' && (
+          <LearnerCurriculumView
+            linkedStudents={scopedLearnerStudents}
+            enrollments={scopedLearnerEnrollments}
+            curricula={scopedLearnerCurricula}
           />
         )}
 
@@ -842,7 +911,7 @@ function WorkspaceApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] dark:bg-[#0A1020] text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row transition-colors duration-150">
+    <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] text-[#172033] dark:text-slate-100 flex flex-col lg:flex-row transition-colors duration-150">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
@@ -859,7 +928,7 @@ function WorkspaceApp() {
           {workspaceError && (
             <div
               role="alert"
-              className="no-print mb-6 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-sm text-red-700 dark:text-red-300 flex items-start gap-3"
+              className="no-print mb-6 p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-sm text-rose-700 dark:text-rose-300 flex items-start gap-3"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{workspaceError}</span>
@@ -869,10 +938,13 @@ function WorkspaceApp() {
           {activeTab === 'dashboard' && (
             <DashboardView
               teacherName={teacherName}
+              isOwner={platformUser.role === PlatformRole.OWNER}
               students={students}
               lessonPlans={lessonPlans}
               classReports={classReports}
               homework={homework}
+              enrollments={enrollments}
+              curricula={curricula}
               loading={workspaceLoading}
               onNavigate={handleSelectTab}
               onOpenStudent={handleOpenStudent}
@@ -892,6 +964,8 @@ function WorkspaceApp() {
                 classReports={classReports}
                 homework={homework}
                 loading={workspaceLoading}
+                platformSettings={platformSettings}
+                enrollments={enrollments}
                 onOpenProfile={handleOpenStudent}
               />
             )}
@@ -922,6 +996,39 @@ function WorkspaceApp() {
                 platformUser={platformUser}
                 studentInvites={studentInvites}
                 linkRequests={linkRequests}
+                courses={catalogCourses}
+                templates={curriculumTemplates}
+                enrollments={enrollments}
+                curricula={curricula}
+                platformSettings={platformSettings}
+                onOpenCoursesCatalogue={() => handleSelectTab('courses')}
+              />
+            )}
+
+          {activeTab === 'courses' &&
+            isStaffTabPermitted('courses', platformUser) && (
+              <CourseCatalogueView
+                staffUid={user.uid}
+                isOwner={platformUser.role === PlatformRole.OWNER}
+                courses={catalogCourses}
+                templates={curriculumTemplates}
+                enrollments={
+                  platformUser.role === PlatformRole.OWNER && ownerEnrollments.length > 0
+                    ? ownerEnrollments
+                    : enrollments
+                }
+                curricula={
+                  platformUser.role === PlatformRole.OWNER && ownerCurricula.length > 0
+                    ? ownerCurricula
+                    : curricula
+                }
+                students={
+                  platformUser.role === PlatformRole.OWNER && ownerStudents.length > 0
+                    ? ownerStudents
+                    : students
+                }
+                platformSettings={platformSettings}
+                onOpenStudent={handleOpenStudent}
               />
             )}
 
@@ -1068,6 +1175,13 @@ function WorkspaceApp() {
                     ? ownerMonthlyReports
                     : monthlyReports
                 }
+                allEnrollments={
+                  ownerEnrollments.length > 0 ? ownerEnrollments : enrollments
+                }
+                allCurricula={
+                  ownerCurricula.length > 0 ? ownerCurricula : curricula
+                }
+                allCoursesCount={catalogCourses.length}
                 linkRequests={linkRequests}
                 auditLogs={auditLogs}
               />

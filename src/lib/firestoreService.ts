@@ -22,6 +22,7 @@ import {
   CapturePhase,
   CaptureSessionStatus,
   ClassReportStatus,
+  CurriculumFrameworkId,
   HomeworkLinkKind,
   HomeworkStatus,
   IntegrationCategory,
@@ -515,6 +516,8 @@ export interface StudentInput {
   subjects: Subject[];
   age?: string;
   grade?: string;
+  educationLevel?: string;
+  curriculumFrameworkId?: CurriculumFrameworkId;
   school?: string;
   ageGroup?: string;
   guardianName?: string;
@@ -572,6 +575,12 @@ export async function createStudent(teacherId: string, input: StudentInput): Pro
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
+    if (input.educationLevel !== undefined) {
+      payload.educationLevel = clampString(input.educationLevel, BLUEPRINT_LIMITS.student.gradeMax);
+    }
+    if (input.curriculumFrameworkId) {
+      payload.curriculumFrameworkId = input.curriculumFrameworkId;
+    }
     if (studentEmail) payload.studentEmail = studentEmail;
     if (guardianEmails.length > 0) payload.guardianEmails = guardianEmails;
     if (authorizedEmails.length > 0) payload.authorizedEmails = authorizedEmails;
@@ -608,6 +617,12 @@ export async function updateStudent(
   }
   if (input.grade !== undefined) {
     payload.grade = clampString(input.grade, BLUEPRINT_LIMITS.student.gradeMax);
+  }
+  if (input.educationLevel !== undefined) {
+    payload.educationLevel = clampString(input.educationLevel, BLUEPRINT_LIMITS.student.gradeMax);
+  }
+  if (input.curriculumFrameworkId !== undefined) {
+    payload.curriculumFrameworkId = input.curriculumFrameworkId;
   }
   if (input.school !== undefined) {
     payload.school = clampString(input.school, BLUEPRINT_LIMITS.student.schoolMax);

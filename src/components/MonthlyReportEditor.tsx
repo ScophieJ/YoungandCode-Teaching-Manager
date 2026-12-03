@@ -243,7 +243,7 @@ export function MonthlyReportEditor({
             <button
               type="button"
               onClick={() => onOpenStudent(studentId)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
             >
               <UserCheck className="w-3.5 h-3.5" />
               Open {form.studentName} Profile
@@ -367,7 +367,7 @@ export function MonthlyReportEditor({
                 <button
                   type="button"
                   onClick={handleDownloadPdf}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl shadow-xs transition-all whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download PDF
@@ -441,7 +441,7 @@ export function MonthlyReportEditor({
           {/* Section A: Student Information */}
           <section className={`${CARD_CLASS} p-6 space-y-4`}>
             <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
-              <span className="w-7 h-7 rounded-lg bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-7 h-7 rounded-lg bg-[#6D28D9] text-white text-xs font-bold flex items-center justify-center shrink-0">
                 A
               </span>
               <div>

@@ -51,17 +51,17 @@ export function MonthlyReportDocumentView({
     : undefined;
 
   return (
-    <article className="print-sheet bg-white dark:bg-[#131D33] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+    <article className="print-sheet bg-white dark:bg-[#14192B] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
       {/* Branded Document Header */}
-      <div className="bg-gradient-to-r from-[#0F172A] via-[#172554] to-[#1E3A8A] text-white px-6 sm:px-8 py-6 border-b-4 border-blue-500">
+      <div className="bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white px-6 sm:px-8 py-6 border-b-4 border-[#F97316]">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
-              <BookOpen className="w-5 h-5 text-blue-200" />
+              <BookOpen className="w-5 h-5 text-[#DDD6FE]" />
             </div>
             <div className="min-w-0">
-              <p className="text-lg font-bold tracking-tight text-white">YoungAndCode</p>
-              <p className="text-xs text-blue-200 tracking-wide uppercase">
+              <p className="text-lg font-bold tracking-tight text-white">ZetaHub Acad</p>
+              <p className="text-xs text-[#DDD6FE] tracking-wide uppercase">
                 Monthly Academic Progress Report · Mathematics &amp; Technology
               </p>
             </div>
@@ -69,7 +69,7 @@ export function MonthlyReportDocumentView({
 
           <div className="sm:text-right shrink-0 space-y-1">
             <p className="text-base font-bold text-white">{report.reportingMonthLabel}</p>
-            <div className="inline-flex items-center gap-1.5 text-xs text-blue-100">
+            <div className="inline-flex items-center gap-1.5 text-xs text-[#EDE9FE]">
               {isApproved ? (
                 <>
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
@@ -90,7 +90,7 @@ export function MonthlyReportDocumentView({
         <section className="space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
             <div className="flex items-center gap-2.5">
-              <span className="w-7 h-7 rounded-lg bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-7 h-7 rounded-lg bg-[#6D28D9] text-white text-xs font-bold flex items-center justify-center shrink-0">
                 A
               </span>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -170,7 +170,7 @@ export function MonthlyReportDocumentView({
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                <Clock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <Clock className="w-3.5 h-3.5 text-[#6D28D9] dark:text-[#C4B5FD]" />
                 <span>Instruction Time</span>
               </div>
               <p className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
@@ -470,7 +470,7 @@ export function MonthlyReportDocumentView({
         </section>
 
         <footer className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span>YoungAndCode Teaching Manager · Official Student Progress Report</span>
+          <span>ZetaHub Acad · Official Student Progress Report</span>
           <span>Prepared by {teacherName}</span>
         </footer>
       </div>

@@ -43,6 +43,7 @@ import {
   getSubjectBadgeClass,
   getUnderstandingBadgeClass,
   INPUT_CLASS,
+  PRIMARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import { AiReportPanel } from './AiReportPanel';
 import { LessonActivityCapturePanel } from './LessonActivityCapturePanel';
@@ -513,7 +514,7 @@ export function ClassReportEditorView({
                   setError(null);
                   setMode('edit');
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl transition-colors whitespace-nowrap"
+                className={PRIMARY_BTN_CLASS}
               >
                 <Edit3 className="w-4 h-4" />
                 Edit Documentation
@@ -656,8 +657,8 @@ export function ClassReportEditorView({
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             {report.status === ClassReportStatus.IN_PROGRESS && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 rounded-xl text-blue-800 dark:text-blue-300">
-                <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-[#F3E8FF] dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 rounded-xl text-[#4C1D95] dark:text-[#DDD6FE]">
+                <Clock className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
                 <span className="font-mono tabular-nums text-sm font-semibold">
                   {formatTimer(elapsedSeconds)}
                 </span>
@@ -701,7 +702,7 @@ export function ClassReportEditorView({
         <section className={`${CARD_CLASS} p-6 space-y-4`}>
           <div className="border-b border-slate-100 dark:border-slate-800 pb-3.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
                 <ClipboardCheck className="w-4 h-4" />
               </div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1183,7 +1184,7 @@ export function ClassReportEditorView({
             <button
               type="submit"
               disabled={savingDraft || savingComplete}
-              className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition-colors disabled:opacity-60"
+              className={PRIMARY_BTN_CLASS}
             >
               <CheckCircle2 className="w-4 h-4" />
               {savingComplete

@@ -42,6 +42,7 @@ import {
   getSubjectBadgeClass,
   getUnderstandingBadgeClass,
   INPUT_CLASS,
+  PRIMARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import {
   ClassReportEditorView,
@@ -442,7 +443,7 @@ export function ClassDocumentationView({
   return (
     <div className="space-y-6">
       <div className="flex items-start gap-3.5">
-        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-500 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-teal-500/20">
+        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#6D28D9] to-[#4C1D95] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6D28D9]/20">
           <ClipboardCheck className="w-5 h-5" />
         </div>
         <div>
@@ -467,7 +468,7 @@ export function ClassDocumentationView({
       {/* 1. Start a Class */}
       <section className={`${CARD_CLASS} p-6`}>
         <div className="flex items-center gap-2.5 mb-4">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
             <Play className="w-4 h-4" />
           </div>
           <div>
@@ -625,7 +626,7 @@ export function ClassDocumentationView({
               <button
                 type="submit"
                 disabled={starting}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all disabled:opacity-60"
+                className={PRIMARY_BTN_CLASS}
               >
                 <Play className="w-4 h-4" />
                 {starting ? 'Starting Documentation...' : 'Start Documentation'}
@@ -637,8 +638,8 @@ export function ClassDocumentationView({
 
       {/* 2. Ongoing Classes & Saved Drafts */}
       {ongoingReports.length > 0 && (
-        <section className="bg-white dark:bg-[#131D33] border border-blue-200 dark:border-blue-500/30 rounded-2xl shadow-xs overflow-hidden">
-          <div className="px-5 py-4 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 dark:from-blue-500/15 dark:to-indigo-500/10 border-b border-blue-100 dark:border-blue-500/20 flex items-center justify-between">
+        <section className="bg-white dark:bg-[#14192B] border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 rounded-2xl shadow-xs overflow-hidden">
+          <div className="px-5 py-4 bg-gradient-to-r from-[#F3E8FF]/90 to-orange-50/40 dark:from-[#6D28D9]/20 dark:to-[#F97316]/10 border-b border-[#6D28D9]/15 dark:border-[#8B5CF6]/20 flex items-center justify-between">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Active Sessions &amp; Saved Drafts
@@ -647,7 +648,7 @@ export function ClassDocumentationView({
                 Continue documenting unfinished classes or mark them completed.
               </p>
             </div>
-            <span className="px-2.5 py-0.5 text-xs font-semibold rounded-md bg-blue-600 text-white tabular-nums">
+            <span className="px-2.5 py-0.5 text-xs font-semibold rounded-md bg-[#6D28D9] text-white tabular-nums">
               {ongoingReports.length} open
             </span>
           </div>
@@ -707,7 +708,7 @@ export function ClassDocumentationView({
                   <button
                     type="button"
                     onClick={() => openReport(rep, 'edit')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors whitespace-nowrap"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     Continue Documentation
@@ -821,7 +822,7 @@ export function ClassDocumentationView({
                       <button
                         type="button"
                         onClick={() => openReport(report, 'view')}
-                        className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                        className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] transition-colors"
                       >
                         {report.topic}
                       </button>

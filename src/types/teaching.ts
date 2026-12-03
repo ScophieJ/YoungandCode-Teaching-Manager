@@ -284,6 +284,7 @@ export enum CapturePhase {
 export type NavTab =
   | 'dashboard'
   | 'students'
+  | 'courses'
   | 'lesson-plans'
   | 'class-sessions'
   | 'homework'
@@ -295,6 +296,7 @@ export type NavTab =
 
 export type LearnerNavTab =
   | 'dashboard'
+  | 'curriculum'
   | 'schedule'
   | 'homework'
   | 'resources'
@@ -459,6 +461,8 @@ export interface PlatformSettings {
   registrationMode: 'open_learner_signup' | 'invite_only';
   globalBanner: string;
   defaultSubjects: Subject[];
+  defaultCountry?: string;
+  defaultCurriculumFrameworkId?: CurriculumFrameworkId;
   updatedByUid: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
@@ -498,6 +502,8 @@ export interface Student {
   subjects: Subject[];
   age?: string;
   grade?: string;
+  educationLevel?: string;
+  curriculumFrameworkId?: CurriculumFrameworkId;
   school?: string;
   ageGroup?: string;
   guardianName?: string;
@@ -810,6 +816,197 @@ export interface GeneratedLessonDraftFromCapture {
     | 'undetermined';
 }
 
+// --- Course Catalogue & Automatic Curriculum Assignment System ---
+
+export type CourseDivision = 'technology' | 'academic';
+
+export enum TechCategory {
+  PROGRAMMING_SOFTWARE = 'Programming and Software Development',
+  CYBERSECURITY = 'Cybersecurity',
+  NETWORKING_IT_SUPPORT = 'Networking and IT Support',
+  GRAPHICS_DIGITAL_MEDIA = 'Graphics Design and Digital Media',
+  DATA_AI = 'Data and Artificial Intelligence',
+  EMERGING_TECH = 'Emerging Technologies',
+}
+
+export enum CurriculumFrameworkId {
+  NG_NERDC = 'ng_nerdc',
+  UK_CAMBRIDGE = 'uk_cambridge',
+  US_K12 = 'us_k12',
+  INTERNATIONAL_STEM = 'international_stem',
+}
+
+export type AcademicGradeLevel =
+  | 'Primary 1'
+  | 'Primary 2'
+  | 'Primary 3'
+  | 'Primary 4'
+  | 'Primary 5'
+  | 'Primary 6'
+  | 'JSS 1'
+  | 'JSS 2'
+  | 'JSS 3'
+  | 'SS 1'
+  | 'SS 2'
+  | 'SS 3';
+
+export type TechSkillLevel = 'Beginner' | 'Intermediate' | 'Advanced';
+
+export type CurriculumFrameworkScope = CurriculumFrameworkId | 'universal';
+
+export interface CurriculumFrameworkConfig {
+  id: CurriculumFrameworkId;
+  country: string;
+  name: string;
+  shortLabel: string;
+  description: string;
+  gradeAliases: Record<string, string>;
+}
+
+export interface CatalogCourse {
+  id: string;
+  code: string;
+  title: string;
+  division: CourseDivision;
+  category: string;
+  description: string;
+  applicableLevels: string[];
+  applicableFrameworks: string[];
+  defaultDurationWeeks: number;
+  legacySubject: Subject;
+  isActive: boolean;
+  isSystemCourse: boolean;
+  visibility: 'catalog';
+  sortOrder: number;
+  createdByUid: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface CurriculumModuleSummary {
+  moduleId: string;
+  title: string;
+  termLabel: string;
+  summary: string;
+}
+
+export interface CurriculumTopic {
+  topicId: string;
+  moduleTitle: string;
+  weekNumber: number;
+  termLabel: string;
+  title: string;
+  subtopics: string[];
+  learningObjectives: string;
+  practicalActivities: string;
+  projects: string;
+  classwork: string;
+  homework: string;
+  assessmentTasks: string;
+  expectedOutcomes: string;
+}
+
+export interface CurriculumTemplate {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  division: CourseDivision;
+  category: string;
+  gradeOrLevel: string;
+  frameworkId: CurriculumFrameworkScope;
+  termOrDuration: string;
+  learningObjectives: string;
+  expectedOutcomes: string;
+  modules: CurriculumModuleSummary[];
+  topics: CurriculumTopic[];
+  status: 'active' | 'archived';
+  version: number;
+  visibility: 'catalog';
+  createdByUid: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export enum EnrollmentStatus {
+  ACTIVE = 'active',
+  COMPLETED = 'completed',
+  PAUSED = 'paused',
+  ARCHIVED = 'archived',
+}
+
+export interface StudentEnrollment {
+  id: string;
+  teacherId: string;
+  assignedTeacherIds?: string[];
+  learnerAccessUids?: string[];
+  studentId: string;
+  studentName: string;
+  courseId: string;
+  courseTitle: string;
+  division: CourseDivision;
+  category: string;
+  gradeOrLevel: string;
+  frameworkId: CurriculumFrameworkId;
+  curriculumId?: string;
+  hasMatchingTemplate: boolean;
+  needsTemplateAttention: boolean;
+  templateMatchNote?: string;
+  status: EnrollmentStatus;
+  enrolledDateIso: string;
+  completedTopicsCount: number;
+  totalTopicsCount: number;
+  progressPercent: number;
+  customizedManually: boolean;
+  reviewPendingGradeChange?: boolean;
+  previousGradeOrLevel?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type CurriculumPaceStatus = 'on_track' | 'accelerated' | 'needs_reinforcement';
+
+export interface StudentTopicProgress extends CurriculumTopic {
+  completed: boolean;
+  taughtDateIso?: string;
+  lessonNotes?: string;
+  understandingLevel?: UnderstandingLevel | '';
+  customActivities?: string;
+  paceAdjustedWeeks?: number;
+}
+
+export interface StudentCurriculum {
+  id: string;
+  teacherId: string;
+  assignedTeacherIds?: string[];
+  learnerAccessUids?: string[];
+  studentId: string;
+  studentName: string;
+  enrollmentId: string;
+  courseId: string;
+  courseTitle: string;
+  division: CourseDivision;
+  category: string;
+  gradeOrLevel: string;
+  frameworkId: CurriculumFrameworkId;
+  templateId: string;
+  templateVersion: number;
+  termOrDuration: string;
+  learningObjectives: string;
+  expectedOutcomes: string;
+  paceStatus: CurriculumPaceStatus;
+  paceAdjustmentNotes?: string;
+  customizedManually: boolean;
+  reviewPendingGradeChange?: boolean;
+  status: 'active' | 'completed' | 'archived';
+  modules: CurriculumModuleSummary[];
+  topics: StudentTopicProgress[];
+  completedTopicsCount: number;
+  totalTopicsCount: number;
+  progressPercent: number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
 // Validation limits synchronized verbatim with firebase-blueprint.json & firestore.rules
 export const BLUEPRINT_LIMITS = {
   datePattern: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
@@ -1000,5 +1197,40 @@ export const BLUEPRINT_LIMITS = {
     metadataSummaryMax: 1000,
     excludedReasonMax: 300,
     isoTimestampMax: 40,
+  },
+  courseCatalogue: {
+    codeMax: 40,
+    titleMax: 140,
+    categoryMax: 100,
+    descriptionMax: 1000,
+    maxLevels: 16,
+    maxFrameworks: 10,
+  },
+  curriculumTemplate: {
+    courseTitleMax: 140,
+    categoryMax: 100,
+    gradeOrLevelMax: 60,
+    termOrDurationMax: 120,
+    learningObjectivesMax: 3000,
+    expectedOutcomesMax: 3000,
+    maxModules: 20,
+    maxTopics: 60,
+  },
+  studentEnrollment: {
+    courseTitleMax: 140,
+    categoryMax: 100,
+    gradeOrLevelMax: 60,
+    templateMatchNoteMax: 500,
+  },
+  studentCurriculum: {
+    courseTitleMax: 140,
+    categoryMax: 100,
+    gradeOrLevelMax: 60,
+    termOrDurationMax: 120,
+    learningObjectivesMax: 3000,
+    expectedOutcomesMax: 3000,
+    paceNotesMax: 1500,
+    maxModules: 20,
+    maxTopics: 60,
   },
 } as const;

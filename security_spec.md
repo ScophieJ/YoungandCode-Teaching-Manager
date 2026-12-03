@@ -46,3 +46,8 @@
 28. **Teacher Creating Unauthorized Teacher Invite**: Regular teacher creates `/teacherInvites/inv_1`. -> `PERMISSION_DENIED`.
 29. **Learner Claiming Another Student Without Valid Invite/Email**: Learner tries to append their UID to `/students/other_student` without matching `authorizedEmails` or active `studentInvites/{code}`. -> `PERMISSION_DENIED`.
 30. **Suspended Teacher Creating Student**: Teacher whose `platformUsers/{uid}.status == "suspended"` attempts to create `/students/s_new`. -> `PERMISSION_DENIED`.
+31. **Learner Writing Course Catalogue**: Student/Parent attempts to create or update `/courseCatalogue/tech_prog_python`. -> `PERMISSION_DENIED`.
+32. **Unprivileged Teacher Deleting System Course**: Non-Owner teacher attempts to delete `/courseCatalogue/tech_prog_python`. -> `PERMISSION_DENIED`.
+33. **Orphaned Student Enrollment**: Teacher attempts to create `/studentEnrollments/enr_bad` referencing an unowned `studentId`. -> `PERMISSION_DENIED`.
+34. **Learner Mutating Curriculum Topics/Progress**: Linked learner attempts to update `/studentCurricula/cur_1` changing `topics` or `progressPercent`. -> `PERMISSION_DENIED`.
+35. **Cross-Tenant Enrollment List Query**: Teacher attempts to query `/studentEnrollments` without matching `teacherId` or `assignedTeacherIds`. -> `PERMISSION_DENIED`.

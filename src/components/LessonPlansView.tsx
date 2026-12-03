@@ -32,6 +32,7 @@ import {
   getStudentAvatarGradient,
   getStudentInitials,
   getSubjectBadgeClass,
+  PRIMARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
@@ -356,7 +357,7 @@ export function LessonPlansView({
             <button
               type="button"
               onClick={() => openPlan(plan, 'view')}
-              className="text-left text-base font-semibold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              className="text-left text-base font-semibold text-[#172033] dark:text-white hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] transition-colors"
             >
               {plan.topic}
             </button>
@@ -404,7 +405,7 @@ export function LessonPlansView({
             <button
               type="button"
               onClick={() => onStartClassFromPlan(plan)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] rounded-lg transition-colors whitespace-nowrap"
             >
               Start Class
               <ArrowRight className="w-3.5 h-3.5" />
@@ -418,7 +419,7 @@ export function LessonPlansView({
             onChange={(e) =>
               void handleInlineStatusChange(plan, e.target.value as LessonPlanStatus)
             }
-            className="px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0E1629] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-blue-500 disabled:opacity-60"
+            className="px-2.5 py-1.5 min-h-[36px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0F1526] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#6D28D9] disabled:opacity-60"
           >
             <option value={LessonPlanStatus.DRAFT}>Draft</option>
             <option value={LessonPlanStatus.SCHEDULED}>Scheduled</option>
@@ -429,7 +430,7 @@ export function LessonPlansView({
           <button
             type="button"
             onClick={() => openPlan(plan, 'view')}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
           >
             <Eye className="w-3.5 h-3.5" />
             Open
@@ -473,15 +474,15 @@ export function LessonPlansView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-violet-600/20">
+          <div className="w-11 h-11 rounded-2xl bg-[#6D28D9] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6D28D9]/25">
             <CalendarClock className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-2xl font-bold text-[#172033] dark:text-white tracking-tight">
               Lesson Planning
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              Plan structured Mathematics and Technology lessons, save drafts, duplicate templates, and review lesson history.
+              Plan structured lessons, save drafts, duplicate templates, and review lesson history.
             </p>
           </div>
         </div>
@@ -490,7 +491,7 @@ export function LessonPlansView({
           type="button"
           onClick={() => openCreate(null)}
           disabled={students.length === 0}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0 self-start sm:self-auto disabled:opacity-50"
+          className={`${PRIMARY_BTN_CLASS} self-start sm:self-auto`}
         >
           <Plus className="w-4 h-4" />
           New Lesson Plan
@@ -666,7 +667,7 @@ export function LessonPlansView({
             type="button"
             onClick={() => openCreate(null)}
             disabled={students.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+            className={PRIMARY_BTN_CLASS}
           >
             <Plus className="w-4 h-4" />
             Create Lesson Plan
@@ -679,7 +680,7 @@ export function LessonPlansView({
               key={group.studentId}
               className={`${CARD_CLASS} overflow-hidden`}
             >
-              <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0E1629] flex flex-wrap items-center justify-between gap-3">
+              <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 bg-[#F8F7FC] dark:bg-[#0F1526] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div
                     className={`w-9 h-9 rounded-xl bg-gradient-to-br ${getStudentAvatarGradient(
@@ -689,13 +690,13 @@ export function LessonPlansView({
                     {getStudentInitials(group.studentName)}
                   </div>
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                    <h2 className="text-base font-semibold text-[#172033] dark:text-white">
                       {group.studentName}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2">
                       {group.student && (
                         <>
-                          <span className="font-medium text-blue-700 dark:text-blue-300">
+                          <span className="font-medium text-[#6D28D9] dark:text-[#C4B5FD]">
                             {group.student.subjects.join(' · ')}
                           </span>
                           <span aria-hidden="true">·</span>
@@ -713,7 +714,7 @@ export function LessonPlansView({
                   <button
                     type="button"
                     onClick={() => openCreate(group.student)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Plan for {group.studentName.split(' ')[0]}

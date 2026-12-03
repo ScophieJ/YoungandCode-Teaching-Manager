@@ -31,6 +31,8 @@ import {
   getStudentInitials,
   getSubjectBadgeClass,
   INPUT_CLASS,
+  PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import {
   HomeworkLinkBadges,
@@ -179,9 +181,9 @@ export function HomeworkDetailModal({
       aria-modal="true"
       aria-labelledby="homework-detail-title"
     >
-      <div className="w-full max-w-3xl bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
+      <div className="w-full max-w-3xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-orange-50/70 via-blue-50/50 to-indigo-50/60 dark:from-orange-500/10 dark:via-blue-500/10 dark:to-indigo-500/10 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-4">
+        <div className="px-6 py-4 bg-gradient-to-r from-[#F97316]/10 via-[#F3E8FF]/80 to-[#6D28D9]/10 dark:from-[#F97316]/12 dark:via-[#6D28D9]/15 dark:to-[#172033]/60 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
             <div
               className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getStudentAvatarGradient(
@@ -221,7 +223,7 @@ export function HomeworkDetailModal({
                       onClose();
                       onOpenStudent(item.studentId);
                     }}
-                    className="font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
+                    className="font-semibold text-slate-700 dark:text-slate-200 hover:text-[#6D28D9] dark:hover:text-[#C4B5FD]"
                   >
                     {item.studentName}
                   </button>
@@ -285,7 +287,7 @@ export function HomeworkDetailModal({
           <section className="p-4 rounded-xl bg-slate-50/80 dark:bg-[#0E1629] border border-slate-200/80 dark:border-slate-800 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <BookOpen className="w-3.5 h-3.5 text-[#6D28D9] dark:text-[#C4B5FD]" />
                 Assignment Details
               </div>
 
@@ -389,7 +391,7 @@ export function HomeworkDetailModal({
                     onClick={() => handleStatusSelect(opt.value)}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
                       status === opt.value
-                        ? 'bg-white dark:bg-[#1B2847] text-slate-900 dark:text-white shadow-xs ring-1 ring-blue-500/20'
+                        ? 'bg-white dark:bg-[#171E35] text-slate-900 dark:text-white shadow-xs ring-1 ring-[#6D28D9]/30'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -496,14 +498,14 @@ export function HomeworkDetailModal({
                 type="button"
                 onClick={onClose}
                 disabled={saving}
-                className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                className={SECONDARY_BTN_CLASS}
               >
                 Close
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all disabled:opacity-60"
+                className={PRIMARY_BTN_CLASS}
               >
                 <Save className="w-4 h-4" />
                 {saving ? 'Saving...' : 'Save Submission & Assessment'}

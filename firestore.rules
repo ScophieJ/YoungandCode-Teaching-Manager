@@ -457,6 +457,14 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidFrameworkId(f) {
+      return f is string && f in ['ng_nerdc', 'uk_cambridge', 'us_k12', 'international_stem'];
+    }
+
+    function isValidFrameworkScope(f) {
+      return f is string && f in ['ng_nerdc', 'uk_cambridge', 'us_k12', 'international_stem', 'universal'];
+    }
+
     function isValidPlatformSettings(data) {
       return data.keys().hasAll([
           'platformName', 'registrationMode', 'defaultSubjects',
@@ -464,7 +472,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'platformName', 'tagline', 'supportEmail', 'registrationMode',
-          'globalBanner', 'defaultSubjects', 'updatedByUid', 'createdAt', 'updatedAt'
+          'globalBanner', 'defaultSubjects', 'defaultCountry',
+          'defaultCurriculumFrameworkId', 'updatedByUid', 'createdAt', 'updatedAt'
         ])
         && data.platformName is string && data.platformName.size() >= 1 && data.platformName.size() <= 120
         && isValidOptString(data, 'tagline', 240)
@@ -473,6 +482,8 @@ service cloud.firestore {
         && isValidOptString(data, 'globalBanner', 500)
         && data.defaultSubjects is list && data.defaultSubjects.size() >= 1 && data.defaultSubjects.size() <= 2
         && data.defaultSubjects.hasOnly(['Mathematics', 'Technology'])
+        && isValidOptString(data, 'defaultCountry', 80)
+        && (!('defaultCurriculumFrameworkId' in data) || isValidFrameworkId(data.defaultCurriculumFrameworkId))
         && isValidId(data.updatedByUid)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -502,7 +513,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'teacherId', 'assignedTeacherIds', 'studentEmail', 'guardianEmails',
           'authorizedEmails', 'learnerAccessUids', 'lastClaimedInviteCode',
-          'fullName', 'subjects', 'age', 'grade', 'school',
+          'fullName', 'subjects', 'age', 'grade', 'educationLevel',
+          'curriculumFrameworkId', 'school',
           'ageGroup', 'guardianName', 'teachingNotes', 'learningGoals',
           'progressSummary', 'mathLevel', 'techLevel',
           'status', 'createdAt', 'updatedAt'
@@ -520,6 +532,8 @@ service cloud.firestore {
         && data.subjects.hasOnly(['Mathematics', 'Technology'])
         && isValidOptString(data, 'age', 20)
         && isValidOptString(data, 'grade', 60)
+        && isValidOptString(data, 'educationLevel', 60)
+        && (!('curriculumFrameworkId' in data) || isValidFrameworkId(data.curriculumFrameworkId))
         && isValidOptString(data, 'school', 160)
         && isValidOptString(data, 'ageGroup', 60)
         && isValidOptString(data, 'guardianName', 120)
@@ -943,6 +957,193 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidCatalogCourse(data) {
+      return data.keys().hasAll([
+          'code', 'title', 'division', 'category', 'description',
+          'applicableLevels', 'applicableFrameworks', 'defaultDurationWeeks',
+          'legacySubject', 'isActive', 'isSystemCourse', 'visibility',
+          'sortOrder', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'title', 'division', 'category', 'description',
+          'applicableLevels', 'applicableFrameworks', 'defaultDurationWeeks',
+          'legacySubject', 'isActive', 'isSystemCourse', 'visibility',
+          'sortOrder', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 40
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.division is string && data.division in ['technology', 'academic']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.description is string && data.description.size() <= 1000
+        && data.applicableLevels is list && data.applicableLevels.size() >= 1 && data.applicableLevels.size() <= 16
+        && data.applicableLevels[0] is string && data.applicableLevels[0].size() >= 1 && data.applicableLevels[0].size() <= 60
+        && data.applicableFrameworks is list && data.applicableFrameworks.size() >= 1 && data.applicableFrameworks.size() <= 10
+        && data.applicableFrameworks[0] is string && data.applicableFrameworks[0].size() >= 1 && data.applicableFrameworks[0].size() <= 40
+        && isValidIntRange(data.defaultDurationWeeks, 1, 52)
+        && isValidSubject(data.legacySubject)
+        && data.isActive is bool
+        && data.isSystemCourse is bool
+        && data.visibility is string && data.visibility == 'catalog'
+        && isValidIntRange(data.sortOrder, 0, 10000)
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCurriculumModuleList(listVal) {
+      return listVal is list
+        && listVal.size() <= 20
+        && (
+          listVal.size() == 0
+          || (
+            listVal[0] is map
+            && listVal[0].keys().hasAll(['moduleId', 'title', 'termLabel', 'summary'])
+            && listVal[0].title is string && listVal[0].title.size() <= 200
+          )
+        );
+    }
+
+    function isValidCurriculumTopicList(listVal) {
+      return listVal is list
+        && listVal.size() <= 60
+        && (
+          listVal.size() == 0
+          || (
+            listVal[0] is map
+            && listVal[0].keys().hasAll(['topicId', 'moduleTitle', 'weekNumber', 'termLabel', 'title'])
+            && listVal[0].title is string && listVal[0].title.size() <= 240
+          )
+        );
+    }
+
+    function isValidCurriculumTemplate(data) {
+      return data.keys().hasAll([
+          'courseId', 'courseTitle', 'division', 'category', 'gradeOrLevel',
+          'frameworkId', 'termOrDuration', 'learningObjectives', 'expectedOutcomes',
+          'modules', 'topics', 'status', 'version', 'visibility',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'courseId', 'courseTitle', 'division', 'category', 'gradeOrLevel',
+          'frameworkId', 'termOrDuration', 'learningObjectives', 'expectedOutcomes',
+          'modules', 'topics', 'status', 'version', 'visibility',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.courseId)
+        && data.courseTitle is string && data.courseTitle.size() >= 1 && data.courseTitle.size() <= 140
+        && data.division is string && data.division in ['technology', 'academic']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.gradeOrLevel is string && data.gradeOrLevel.size() >= 1 && data.gradeOrLevel.size() <= 60
+        && isValidFrameworkScope(data.frameworkId)
+        && data.termOrDuration is string && data.termOrDuration.size() >= 1 && data.termOrDuration.size() <= 120
+        && data.learningObjectives is string && data.learningObjectives.size() <= 3000
+        && data.expectedOutcomes is string && data.expectedOutcomes.size() <= 3000
+        && isValidCurriculumModuleList(data.modules)
+        && isValidCurriculumTopicList(data.topics)
+        && data.status is string && data.status in ['active', 'archived']
+        && isValidIntRange(data.version, 1, 1000)
+        && data.visibility is string && data.visibility == 'catalog'
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentEnrollment(data) {
+      return data.keys().hasAll([
+          'teacherId', 'studentId', 'studentName', 'courseId', 'courseTitle',
+          'division', 'category', 'gradeOrLevel', 'frameworkId',
+          'hasMatchingTemplate', 'needsTemplateAttention', 'status', 'enrolledDateIso',
+          'completedTopicsCount', 'totalTopicsCount', 'progressPercent',
+          'customizedManually', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherId', 'assignedTeacherIds', 'learnerAccessUids',
+          'studentId', 'studentName', 'courseId', 'courseTitle',
+          'division', 'category', 'gradeOrLevel', 'frameworkId',
+          'curriculumId', 'hasMatchingTemplate', 'needsTemplateAttention',
+          'templateMatchNote', 'status', 'enrolledDateIso',
+          'completedTopicsCount', 'totalTopicsCount', 'progressPercent',
+          'customizedManually', 'reviewPendingGradeChange', 'previousGradeOrLevel',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.teacherId)
+        && isValidOptIdList(data, 'assignedTeacherIds', 5)
+        && isValidOptIdList(data, 'learnerAccessUids', 6)
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && isValidId(data.courseId)
+        && data.courseTitle is string && data.courseTitle.size() >= 1 && data.courseTitle.size() <= 140
+        && data.division is string && data.division in ['technology', 'academic']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.gradeOrLevel is string && data.gradeOrLevel.size() >= 1 && data.gradeOrLevel.size() <= 60
+        && isValidFrameworkId(data.frameworkId)
+        && isValidOptId(data, 'curriculumId')
+        && data.hasMatchingTemplate is bool
+        && data.needsTemplateAttention is bool
+        && isValidOptString(data, 'templateMatchNote', 500)
+        && data.status is string && data.status in ['active', 'completed', 'paused', 'archived']
+        && isValidDateStr(data.enrolledDateIso)
+        && isValidIntRange(data.completedTopicsCount, 0, 200)
+        && isValidIntRange(data.totalTopicsCount, 0, 200)
+        && isValidIntRange(data.progressPercent, 0, 100)
+        && data.customizedManually is bool
+        && (!('reviewPendingGradeChange' in data) || data.reviewPendingGradeChange is bool)
+        && isValidOptString(data, 'previousGradeOrLevel', 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentCurriculum(data) {
+      return data.keys().hasAll([
+          'teacherId', 'studentId', 'studentName', 'enrollmentId', 'courseId',
+          'courseTitle', 'division', 'category', 'gradeOrLevel', 'frameworkId',
+          'templateId', 'templateVersion', 'termOrDuration',
+          'learningObjectives', 'expectedOutcomes', 'paceStatus',
+          'customizedManually', 'status', 'modules', 'topics',
+          'completedTopicsCount', 'totalTopicsCount', 'progressPercent',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherId', 'assignedTeacherIds', 'learnerAccessUids',
+          'studentId', 'studentName', 'enrollmentId', 'courseId',
+          'courseTitle', 'division', 'category', 'gradeOrLevel', 'frameworkId',
+          'templateId', 'templateVersion', 'termOrDuration',
+          'learningObjectives', 'expectedOutcomes', 'paceStatus',
+          'paceAdjustmentNotes', 'customizedManually', 'reviewPendingGradeChange',
+          'status', 'modules', 'topics', 'completedTopicsCount',
+          'totalTopicsCount', 'progressPercent', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.teacherId)
+        && isValidOptIdList(data, 'assignedTeacherIds', 5)
+        && isValidOptIdList(data, 'learnerAccessUids', 6)
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && isValidId(data.enrollmentId)
+        && isValidId(data.courseId)
+        && data.courseTitle is string && data.courseTitle.size() >= 1 && data.courseTitle.size() <= 140
+        && data.division is string && data.division in ['technology', 'academic']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.gradeOrLevel is string && data.gradeOrLevel.size() >= 1 && data.gradeOrLevel.size() <= 60
+        && isValidFrameworkId(data.frameworkId)
+        && isValidId(data.templateId)
+        && isValidIntRange(data.templateVersion, 1, 1000)
+        && data.termOrDuration is string && data.termOrDuration.size() >= 1 && data.termOrDuration.size() <= 120
+        && data.learningObjectives is string && data.learningObjectives.size() <= 3000
+        && data.expectedOutcomes is string && data.expectedOutcomes.size() <= 3000
+        && data.paceStatus is string && data.paceStatus in ['on_track', 'accelerated', 'needs_reinforcement']
+        && isValidOptString(data, 'paceAdjustmentNotes', 1500)
+        && data.customizedManually is bool
+        && (!('reviewPendingGradeChange' in data) || data.reviewPendingGradeChange is bool)
+        && data.status is string && data.status in ['active', 'completed', 'archived']
+        && isValidCurriculumModuleList(data.modules)
+        && isValidCurriculumTopicList(data.topics)
+        && isValidIntRange(data.completedTopicsCount, 0, 200)
+        && isValidIntRange(data.totalTopicsCount, 0, 200)
+        && isValidIntRange(data.progressPercent, 0, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Platform RBAC & Governance Collections ---
 
     match /platformUsers/{uid} {
@@ -1194,7 +1395,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'platformName', 'tagline', 'supportEmail', 'registrationMode',
-          'globalBanner', 'defaultSubjects', 'updatedByUid', 'updatedAt'
+          'globalBanner', 'defaultSubjects', 'defaultCountry',
+          'defaultCurriculumFrameworkId', 'updatedByUid', 'updatedAt'
         ]);
       allow delete: if false;
     }
@@ -1271,7 +1473,8 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'teacherId', 'assignedTeacherIds', 'studentEmail', 'guardianEmails',
               'authorizedEmails', 'learnerAccessUids', 'lastClaimedInviteCode',
-              'fullName', 'subjects', 'age', 'grade', 'school',
+              'fullName', 'subjects', 'age', 'grade', 'educationLevel',
+              'curriculumFrameworkId', 'school',
               'ageGroup', 'guardianName', 'teachingNotes', 'learningGoals',
               'progressSummary', 'mathLevel', 'techLevel', 'status', 'updatedAt'
             ])
@@ -1284,7 +1487,8 @@ service cloud.firestore {
             && (
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'studentEmail', 'guardianEmails', 'authorizedEmails', 'learnerAccessUids',
-                'fullName', 'subjects', 'age', 'grade', 'school',
+                'fullName', 'subjects', 'age', 'grade', 'educationLevel',
+                'curriculumFrameworkId', 'school',
                 'ageGroup', 'guardianName', 'teachingNotes', 'learningGoals',
                 'progressSummary', 'mathLevel', 'techLevel', 'status', 'updatedAt'
               ])
@@ -1876,6 +2080,192 @@ service cloud.firestore {
       allow delete: if isValidId(activityId)
         && isActiveStaffWithPerm('canManageClassReports')
         && (isOwner() || existing().teacherId == request.auth.uid);
+    }
+
+    // --- Course Catalogue & Curriculum Assignment Collections ---
+
+    match /courseCatalogue/{courseId} {
+      allow get: if isValidId(courseId)
+        && isVerifiedUser()
+        && (isActiveStaff() || resource.data.visibility == 'catalog');
+      allow list: if isBootstrapOwner()
+        || (isVerifiedUser() && resource.data.visibility == 'catalog');
+      allow create: if isValidId(courseId)
+        && isVerifiedUser()
+        && isValidCatalogCourse(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().visibility == 'catalog'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isOwner()
+          || (isActiveStaff() && incoming().isSystemCourse == true)
+        );
+      allow update: if isValidId(courseId)
+        && isOwner()
+        && isValidCatalogCourse(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().isSystemCourse == existing().isSystemCourse
+        && incoming().visibility == 'catalog'
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'title', 'division', 'category', 'description',
+          'applicableLevels', 'applicableFrameworks', 'defaultDurationWeeks',
+          'legacySubject', 'isActive', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(courseId) && isOwner() && existing().isSystemCourse == false;
+    }
+
+    match /curriculumTemplates/{templateId} {
+      allow get: if isValidId(templateId)
+        && isVerifiedUser()
+        && (isActiveStaff() || resource.data.visibility == 'catalog');
+      allow list: if isBootstrapOwner()
+        || (isVerifiedUser() && resource.data.visibility == 'catalog');
+      allow create: if isValidId(templateId)
+        && isVerifiedUser()
+        && (isOwner() || isActiveStaffWithPerm('canManageLessonPlans') || isActiveStaffWithPerm('canManageStudents'))
+        && isValidCurriculumTemplate(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().visibility == 'catalog'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(templateId)
+        && isVerifiedUser()
+        && (
+          isOwner()
+          || (
+            (isActiveStaffWithPerm('canManageLessonPlans') || isActiveStaffWithPerm('canManageStudents'))
+            && existing().createdByUid == request.auth.uid
+          )
+        )
+        && isValidCurriculumTemplate(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().visibility == 'catalog'
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'courseTitle', 'division', 'category', 'gradeOrLevel', 'frameworkId',
+          'termOrDuration', 'learningObjectives', 'expectedOutcomes',
+          'modules', 'topics', 'status', 'version', 'updatedAt'
+        ]);
+      allow delete: if isValidId(templateId)
+        && isOwner();
+    }
+
+    match /studentEnrollments/{enrollmentId} {
+      allow get: if isValidId(enrollmentId)
+        && isVerifiedUser()
+        && (isRecordTeacherOrOwner(existing()) || hasLearnerAccess(existing()));
+      allow list: if isVerifiedUser()
+        && (isRecordTeacherOrOwner(resource.data) || hasLearnerAccess(resource.data));
+      allow create: if isValidId(enrollmentId)
+        && (isActiveStaffWithPerm('canManageStudents') || isActiveStaffWithPerm('canManageLessonPlans'))
+        && isValidStudentEnrollment(incoming())
+        && (isOwner() || incoming().teacherId == request.auth.uid)
+        && ownsStudent(incoming().studentId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(enrollmentId)
+        && isVerifiedUser()
+        && isValidStudentEnrollment(incoming())
+        && incoming().studentId == existing().studentId
+        && incoming().courseId == existing().courseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwner()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'teacherId', 'assignedTeacherIds', 'learnerAccessUids',
+              'studentName', 'courseTitle', 'gradeOrLevel', 'frameworkId',
+              'curriculumId', 'hasMatchingTemplate', 'needsTemplateAttention',
+              'templateMatchNote', 'status', 'completedTopicsCount',
+              'totalTopicsCount', 'progressPercent', 'customizedManually',
+              'reviewPendingGradeChange', 'previousGradeOrLevel', 'updatedAt'
+            ])
+          )
+          || (
+            (isActiveStaffWithPerm('canManageStudents') || isActiveStaffWithPerm('canManageLessonPlans'))
+            && isRecordTeacherOrOwner(existing())
+            && incoming().teacherId == existing().teacherId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'learnerAccessUids', 'studentName', 'courseTitle', 'gradeOrLevel',
+              'frameworkId', 'curriculumId', 'hasMatchingTemplate',
+              'needsTemplateAttention', 'templateMatchNote', 'status',
+              'completedTopicsCount', 'totalTopicsCount', 'progressPercent',
+              'customizedManually', 'reviewPendingGradeChange',
+              'previousGradeOrLevel', 'updatedAt'
+            ])
+          )
+          || (
+            incoming().teacherId == existing().teacherId
+            && isLinkedLearnerOnStudent(existing().studentId)
+            && isAppendingOwnLearnerUid()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['learnerAccessUids', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(enrollmentId)
+        && (isOwner() || (isActiveStaffWithPerm('canManageStudents') && isRecordTeacherOrOwner(existing())));
+    }
+
+    match /studentCurricula/{curriculumId} {
+      allow get: if isValidId(curriculumId)
+        && isVerifiedUser()
+        && (isRecordTeacherOrOwner(existing()) || hasLearnerAccess(existing()));
+      allow list: if isVerifiedUser()
+        && (isRecordTeacherOrOwner(resource.data) || hasLearnerAccess(resource.data));
+      allow create: if isValidId(curriculumId)
+        && (isActiveStaffWithPerm('canManageStudents') || isActiveStaffWithPerm('canManageLessonPlans'))
+        && isValidStudentCurriculum(incoming())
+        && (isOwner() || incoming().teacherId == request.auth.uid)
+        && ownsStudent(incoming().studentId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(curriculumId)
+        && isVerifiedUser()
+        && isValidStudentCurriculum(incoming())
+        && incoming().studentId == existing().studentId
+        && incoming().enrollmentId == existing().enrollmentId
+        && incoming().courseId == existing().courseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwner()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'teacherId', 'assignedTeacherIds', 'learnerAccessUids',
+              'studentName', 'courseTitle', 'gradeOrLevel', 'frameworkId',
+              'templateId', 'templateVersion', 'termOrDuration',
+              'learningObjectives', 'expectedOutcomes', 'paceStatus',
+              'paceAdjustmentNotes', 'customizedManually', 'reviewPendingGradeChange',
+              'status', 'modules', 'topics', 'completedTopicsCount',
+              'totalTopicsCount', 'progressPercent', 'updatedAt'
+            ])
+          )
+          || (
+            (isActiveStaffWithPerm('canManageStudents') || isActiveStaffWithPerm('canManageLessonPlans'))
+            && isRecordTeacherOrOwner(existing())
+            && incoming().teacherId == existing().teacherId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'learnerAccessUids', 'studentName', 'courseTitle', 'gradeOrLevel',
+              'frameworkId', 'templateId', 'templateVersion', 'termOrDuration',
+              'learningObjectives', 'expectedOutcomes', 'paceStatus',
+              'paceAdjustmentNotes', 'customizedManually', 'reviewPendingGradeChange',
+              'status', 'modules', 'topics', 'completedTopicsCount',
+              'totalTopicsCount', 'progressPercent', 'updatedAt'
+            ])
+          )
+          || (
+            incoming().teacherId == existing().teacherId
+            && isLinkedLearnerOnStudent(existing().studentId)
+            && isAppendingOwnLearnerUid()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['learnerAccessUids', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(curriculumId)
+        && (isOwner() || (isActiveStaffWithPerm('canManageStudents') && isRecordTeacherOrOwner(existing())));
     }
   }
 }

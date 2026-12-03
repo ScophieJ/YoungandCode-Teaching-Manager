@@ -13,7 +13,12 @@ import {
   type MonthlyReport,
 } from '../../types/teaching';
 import { downloadMonthlyReportPdf } from '../../lib/monthlyReportPdf';
-import { CARD_CLASS, getSubjectBadgeClass } from '../../lib/uiTokens';
+import {
+  CARD_CLASS,
+  getSubjectBadgeClass,
+  PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
+} from '../../lib/uiTokens';
 
 interface LearnerReportsViewProps {
   monthlyReports: MonthlyReport[];
@@ -90,11 +95,11 @@ export function LearnerReportsView({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => downloadMonthlyReportPdf(rep, 'YoungAndCode Instructor')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 rounded-lg transition-colors whitespace-nowrap"
+                    onClick={() => downloadMonthlyReportPdf(rep, 'ZetaHub Acad Instructor')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 rounded-xl transition-colors whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Download PDF
@@ -102,7 +107,7 @@ export function LearnerReportsView({
                   <button
                     type="button"
                     onClick={() => setSelectedMonthly(rep)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg transition-colors whitespace-nowrap"
+                    className={PRIMARY_BTN_CLASS}
                   >
                     <Eye className="w-3.5 h-3.5" />
                     Read Report
@@ -118,8 +123,8 @@ export function LearnerReportsView({
       <div className={`${CARD_CLASS} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <Sparkles className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
+            <h2 className="text-base font-bold text-[#172033] dark:text-white">
               Approved Session Progress Summaries
             </h2>
           </div>
@@ -164,7 +169,7 @@ export function LearnerReportsView({
                 <button
                   type="button"
                   onClick={() => setSelectedAi(rep)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 rounded-lg transition-colors shrink-0 self-start sm:self-center"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-xl transition-colors shrink-0 self-start sm:self-center whitespace-nowrap"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   View Summary
@@ -178,16 +183,16 @@ export function LearnerReportsView({
       {/* Full Monthly Report Reader Modal */}
       {selectedMonthly && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto print:static print:bg-transparent print:p-0">
-          <div className="w-full max-w-3xl bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden print:shadow-none print:border-0 print:my-0">
-            <div className="px-6 py-5 bg-gradient-to-r from-[#0F172A] via-[#0369A1] to-[#0D9488] text-white flex items-start justify-between gap-4">
+          <div className="w-full max-w-3xl bg-white dark:bg-[#14192B] border border-[#6D28D9]/15 dark:border-white/10 rounded-2xl shadow-xl my-8 overflow-hidden print:shadow-none print:border-0 print:my-0">
+            <div className="px-6 py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-sky-200">
-                  YoungAndCode Monthly Academic Progress Report
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#FDBA74]">
+                  ZetaHub Acad Monthly Academic Progress Report
                 </p>
                 <h2 className="text-xl font-bold mt-0.5">
                   {selectedMonthly.studentName} · {selectedMonthly.reportingMonthLabel}
                 </h2>
-                <p className="text-xs text-sky-100 mt-1">
+                <p className="text-xs text-[#DDD6FE] mt-1">
                   {selectedMonthly.gradeAndAge ? `${selectedMonthly.gradeAndAge} · ` : ''}
                   {selectedMonthly.subjectsCovered}
                 </p>
@@ -195,7 +200,7 @@ export function LearnerReportsView({
               <button
                 type="button"
                 onClick={() => setSelectedMonthly(null)}
-                className="no-print p-1.5 text-white/80 hover:text-white rounded-lg"
+                className="no-print p-2 min-w-[36px] min-h-[36px] text-white/80 hover:text-white rounded-lg flex items-center justify-center"
                 aria-label="Close monthly report"
               >
                 <X className="w-5 h-5" />
@@ -265,19 +270,19 @@ export function LearnerReportsView({
                 ))}
             </div>
 
-            <div className="no-print px-6 py-4 bg-slate-50 dark:bg-[#0E1629] border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2.5">
+            <div className="no-print px-6 py-4 bg-[#F8F7FC] dark:bg-[#0F1526] border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                className={SECONDARY_BTN_CLASS}
               >
                 <Printer className="w-3.5 h-3.5" />
                 Print
               </button>
               <button
                 type="button"
-                onClick={() => downloadMonthlyReportPdf(selectedMonthly, 'YoungAndCode Instructor')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl"
+                onClick={() => downloadMonthlyReportPdf(selectedMonthly, 'ZetaHub Acad Instructor')}
+                className={PRIMARY_BTN_CLASS}
               >
                 <Download className="w-3.5 h-3.5" />
                 Download PDF
@@ -290,7 +295,7 @@ export function LearnerReportsView({
       {/* Full Approved Session Report Modal */}
       {selectedAi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
+          <div className="w-full max-w-2xl bg-white dark:bg-[#14192B] border border-[#6D28D9]/15 dark:border-white/10 rounded-2xl shadow-xl my-8 overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">

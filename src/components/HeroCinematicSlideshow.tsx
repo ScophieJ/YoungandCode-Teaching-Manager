@@ -1,10 +1,6 @@
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import academicAnalyticsImg from '../assets/images/hero_academic_analytics_display_1796310463864.jpg';
-import codingMathMentorshipImg from '../assets/images/hero_coding_math_mentorship_1796310464229.jpg';
-import collaborativeTechImg from '../assets/images/hero_collaborative_tech_learning_1796310461356.jpg';
-import digitalClassroomImg from '../assets/images/hero_digital_classroom_environment_1796310462159.jpg';
-import educatorWorkspaceImg from '../assets/images/hero_modern_educator_workspace_1796310461710.jpg';
+import { VISUAL_ASSETS } from '../lib/visualAssets';
 
 export interface HeroSlide {
   id: string;
@@ -17,38 +13,38 @@ export interface HeroSlide {
 const HERO_SLIDES: HeroSlide[] = [
   {
     id: 'educator-workspace',
-    src: educatorWorkspaceImg,
-    alt: 'Educator coordinating curriculum schedules and digital teaching tools on an ultrawide display',
+    src: VISUAL_ASSETS.heroWorkspace.src,
+    alt: VISUAL_ASSETS.heroWorkspace.alt,
     label: 'Curriculum Planning',
-    caption: 'Structured schedules, lesson objectives, and unified teaching plans',
+    caption: 'Structured schemes of work, lesson objectives, and unified teaching plans',
   },
   {
     id: 'academic-analytics',
-    src: academicAnalyticsImg,
-    alt: 'Modern workstation displaying student academic progress charts and lesson analytics',
+    src: VISUAL_ASSETS.educatorAnalytics.src,
+    alt: VISUAL_ASSETS.educatorAnalytics.alt,
     label: 'Progress Analytics',
-    caption: 'Real-time concept mastery, completion trends, and academic reports',
+    caption: 'Real-time concept mastery, completion trends, and official monthly reports',
   },
   {
     id: 'collaborative-learning',
-    src: collaborativeTechImg,
-    alt: 'Instructor collaborating with students using laptops in a modern glass learning studio',
+    src: VISUAL_ASSETS.mentorshipSession.src,
+    alt: VISUAL_ASSETS.mentorshipSession.alt,
     label: 'Collaborative Learning',
-    caption: 'Connected classroom sessions with shared digital tools and feedback',
+    caption: 'Connected classroom sessions with live activity capture and mentor feedback',
   },
   {
     id: 'digital-campus',
-    src: digitalClassroomImg,
-    alt: 'Contemporary technology-enabled academic learning room with interactive display wall at dusk',
-    label: 'Connected Campus',
-    caption: 'Centralized oversight across educators, learners, and families',
+    src: VISUAL_ASSETS.programmingLab.src,
+    alt: VISUAL_ASSETS.programmingLab.alt,
+    label: 'Technology & Coding',
+    caption: 'Hands-on programming, cybersecurity, digital media, and emerging tech tracks',
   },
   {
     id: 'math-code-mentorship',
-    src: codingMathMentorshipImg,
-    alt: 'Mathematics and technology mentor guiding a student through analytical diagrams and software',
-    label: 'Guided Mentorship',
-    caption: 'Personalized Mathematics and Technology instruction with clear milestones',
+    src: VISUAL_ASSETS.mathematicsStudy.src,
+    alt: VISUAL_ASSETS.mathematicsStudy.alt,
+    label: 'Academic Excellence',
+    caption: 'Personalized Mathematics and STEM instruction aligned to global frameworks',
   },
 ];
 
@@ -76,7 +72,6 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Mount and warm-decode remaining slides immediately after first paint for seamless crossfades
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setMountAllSlides(true);
@@ -132,10 +127,10 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
   const activeSlide = HERO_SLIDES[activeIndex] ?? HERO_SLIDES[0];
 
   return (
-    <section className="relative overflow-hidden bg-[#070D1C]">
-      {/* Synchronized full-bleed atmospheric photography backdrop (tasteful dim for text contrast) */}
-      <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-[#070E20] via-[#0C1936] to-[#0A2538]" />
+    <section className="relative z-0 overflow-hidden bg-[#172033]">
+      {/* Synchronized full-bleed atmospheric backdrop in Deep Navy & Deep Purple */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-[#172033] via-[#27194E] to-[#4C1D95]" />
         {HERO_SLIDES.map((slide, idx) => {
           const shouldMount = mountAllSlides || idx === 0 || idx === activeIndex;
           const isFailed = failedIndices.has(idx);
@@ -150,28 +145,28 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
               decoding="async"
               referrerPolicy="no-referrer"
               onError={() => handleImageError(idx)}
-              className={`absolute inset-0 w-full h-full object-cover object-center scale-105 blur-md transition-opacity duration-1000 ease-in-out motion-reduce:transition-none ${
+              className={`absolute inset-0 w-full h-full object-cover object-center scale-105 blur-sm transition-opacity duration-1000 ease-in-out motion-reduce:transition-none ${
                 isActive ? 'opacity-40' : 'opacity-0'
               }`}
             />
           );
         })}
-        {/* Balanced contrast scrim ONLY to keep foreground typography crisp */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#060B18]/90 via-[#081226]/75 to-[#081226]/55" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#060B18]/80 via-transparent to-[#060B18]/35" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#172033]/92 via-[#1E1B4B]/78 to-[#4C1D95]/55" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#172033]/85 via-transparent to-[#172033]/30" />
+        <div className="absolute -bottom-32 -left-24 w-96 h-96 rounded-full bg-[#6D28D9]/30 blur-3xl" />
+        <div className="absolute -top-24 right-1/4 w-72 h-72 rounded-full bg-[#F97316]/15 blur-3xl" />
       </div>
 
       {/* Main Split Product Presentation Container */}
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Left Column: Editorial Headline, Supporting Copy & Actions */}
           <div className="lg:col-span-5">{children}</div>
 
-          {/* Right Column: Prominent Un-Obstructed 16:9 Photographic Showcase */}
+          {/* Right Column: Crisp 16:9 Photographic Showcase */}
           <div className="lg:col-span-7">
-            <div className="relative rounded-2xl overflow-hidden bg-[#0B1428] ring-1 ring-white/20 shadow-2xl shadow-black/50">
-              {/* Crisp 16:9 photographic viewport — zero heavy dark blanket hiding the scene */}
-              <div className="relative aspect-video w-full overflow-hidden">
+            <div className="relative rounded-2xl overflow-hidden bg-[#172033] ring-1 ring-white/20 shadow-[0_24px_60px_-15px_rgba(10,14,28,0.75)]">
+              <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-[#172033] via-[#4C1D95] to-[#6D28D9]">
                 {HERO_SLIDES.map((slide, idx) => {
                   const shouldMount = mountAllSlides || idx === 0 || idx === activeIndex;
                   const isFailed = failedIndices.has(idx);
@@ -184,52 +179,52 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
                       key={slide.id}
                       src={slide.src}
                       alt={slide.alt}
-                      loading={idx === 0 ? 'eager' : 'eager'}
+                      loading="eager"
                       decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => handleImageError(idx)}
                       className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-1000 ease-out motion-reduce:transition-none ${
                         isActive
-                          ? 'opacity-100 scale-[1.02] motion-reduce:scale-100'
+                          ? 'opacity-100 scale-[1.015] motion-reduce:scale-100'
                           : 'opacity-0 scale-100'
                       }`}
                     />
                   );
                 })}
 
-                {/* Fallback visual if all images fail */}
                 {failedIndices.size >= HERO_SLIDES.length && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 p-8 text-center">
-                    <p className="text-sm font-medium text-slate-300">
+                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#172033] via-[#4C1D95] to-[#6D28D9] p-8 text-center">
+                    <p className="text-sm font-medium text-[#F3E8FF]">
                       ZetaHub Acad · Academic Management Platform
                     </p>
                   </div>
                 )}
               </div>
 
-              {/* Clean Footer Control & Caption Strip Below Unobstructed Photo */}
-              <div className="bg-[#0B1428]/95 border-t border-white/10 px-4 py-3 sm:px-5 sm:py-3.5 space-y-2.5">
+              {/* Footer Control & Caption Strip */}
+              <div className="bg-[#172033]/96 border-t border-white/10 px-4 py-3.5 sm:px-5 sm:py-4 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-sky-300">
+                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FDBA74]">
                       <span className="font-mono tabular-nums shrink-0">
                         0{activeIndex + 1} / 0{HERO_SLIDES.length}
                       </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="truncate">{activeSlide.label}</span>
+                      <span aria-hidden="true" className="text-white/40">
+                        ·
+                      </span>
+                      <span className="truncate text-[#DDD6FE]">{activeSlide.label}</span>
                     </div>
-                    <p className="text-xs sm:text-sm font-medium text-slate-200 mt-0.5 truncate">
+                    <p className="text-xs sm:text-sm font-medium text-slate-100 mt-0.5 truncate">
                       {activeSlide.caption}
                     </p>
                   </div>
 
-                  {/* Interactive Slide Controls */}
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => stepSlide(-1)}
                       aria-label="Previous slide"
-                      className="w-8 h-8 rounded-lg bg-white/8 hover:bg-white/15 text-white border border-white/15 flex items-center justify-center transition-colors"
+                      className="w-9 h-9 rounded-lg bg-white/8 hover:bg-[#6D28D9] text-white border border-white/15 flex items-center justify-center transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -237,7 +232,7 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
                       type="button"
                       onClick={() => setIsPaused((p) => !p)}
                       aria-label={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
-                      className="w-8 h-8 rounded-lg bg-white/8 hover:bg-white/15 text-white border border-white/15 flex items-center justify-center transition-colors"
+                      className="w-9 h-9 rounded-lg bg-white/8 hover:bg-[#6D28D9] text-white border border-white/15 flex items-center justify-center transition-colors"
                     >
                       {isPaused ? (
                         <Play className="w-3.5 h-3.5" />
@@ -249,7 +244,7 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
                       type="button"
                       onClick={() => stepSlide(1)}
                       aria-label="Next slide"
-                      className="w-8 h-8 rounded-lg bg-white/8 hover:bg-white/15 text-white border border-white/15 flex items-center justify-center transition-colors"
+                      className="w-9 h-9 rounded-lg bg-white/8 hover:bg-[#6D28D9] text-white border border-white/15 flex items-center justify-center transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
@@ -271,12 +266,12 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
                         aria-selected={isActive}
                         aria-label={`Show ${slide.label}`}
                         onClick={() => handleSelectSlide(idx)}
-                        className="flex-1 group py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                        className="flex-1 group py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FB923C]"
                       >
                         <span
                           className={`block h-1 rounded-full transition-all duration-300 ${
                             isActive
-                              ? 'bg-sky-400'
+                              ? 'bg-[#F97316]'
                               : 'bg-white/20 group-hover:bg-white/45'
                           }`}
                         />

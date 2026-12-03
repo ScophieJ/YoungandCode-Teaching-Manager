@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { PlatformRole, type PlatformUser, type TeacherPermissions } from '../types/teaching';
 import { updateOwnPlatformProfile } from '../lib/platformService';
-import { CARD_CLASS, INPUT_CLASS } from '../lib/uiTokens';
+import { CARD_CLASS, INPUT_CLASS, PRIMARY_BTN_CLASS } from '../lib/uiTokens';
 
 interface TeacherProfileViewProps {
   platformUser: PlatformUser;
@@ -98,10 +98,10 @@ export function TeacherProfileView({
           className={`lg:col-span-7 ${CARD_CLASS} p-6 space-y-4`}
         >
           <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
               <UserIcon className="w-4 h-4" />
             </div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            <h2 className="text-base font-semibold text-[#172033] dark:text-white">
               Account Details
             </h2>
           </div>
@@ -185,7 +185,7 @@ export function TeacherProfileView({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl disabled:opacity-60 transition-all"
+              className={PRIMARY_BTN_CLASS}
             >
               <Save className="w-4 h-4" />
               {saving ? 'Saving...' : 'Save Profile'}
@@ -195,11 +195,11 @@ export function TeacherProfileView({
 
         <div className={`lg:col-span-5 ${CARD_CLASS} p-6 space-y-5`}>
           <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/18 text-[#EA580C] dark:text-[#FDBA74] flex items-center justify-center">
               <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-base font-semibold text-[#172033] dark:text-white">
                 Access &amp; Capabilities
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">

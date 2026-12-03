@@ -28,7 +28,7 @@ import {
   syncStudentAccessAcrossCollections,
   toggleStudentInviteActive,
 } from '../lib/platformService';
-import { CARD_CLASS, INPUT_CLASS } from '../lib/uiTokens';
+import { ACCENT_BTN_CLASS, CARD_CLASS, INPUT_CLASS, PRIMARY_BTN_CLASS } from '../lib/uiTokens';
 
 interface StudentAccessPanelProps {
   staffUser: PlatformUser;
@@ -217,7 +217,7 @@ export function StudentAccessPanel({
           className={`lg:col-span-6 ${CARD_CLASS} p-6 space-y-4`}
         >
           <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-            <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
               <Mail className="w-4 h-4" />
             </div>
             <div>
@@ -275,7 +275,7 @@ export function StudentAccessPanel({
               <button
                 type="submit"
                 disabled={savingEmails}
-                className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 rounded-xl disabled:opacity-60 transition-all"
+                className={PRIMARY_BTN_CLASS}
               >
                 {savingEmails ? 'Saving...' : 'Save Authorized Emails'}
               </button>
@@ -317,7 +317,7 @@ export function StudentAccessPanel({
                 type="button"
                 onClick={() => void handleGenerateInvite()}
                 disabled={creatingInvite}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl disabled:opacity-60 transition-all"
+                className={ACCENT_BTN_CLASS}
               >
                 <Plus className="w-3.5 h-3.5" />
                 {creatingInvite ? 'Generating...' : 'Generate Access Code'}
@@ -381,7 +381,7 @@ export function StudentAccessPanel({
                           onClick={() =>
                             void toggleStudentInviteActive(inv.id, !inv.active)
                           }
-                          className="px-2.5 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors"
+                          className="px-2.5 py-1 text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors"
                         >
                           {inv.active ? 'Pause' : 'Resume'}
                         </button>

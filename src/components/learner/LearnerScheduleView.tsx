@@ -56,16 +56,16 @@ export function LearnerScheduleView({ lessonPlans }: LearnerScheduleViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex p-1 rounded-xl bg-white dark:bg-[#131D33] border border-slate-200 dark:border-slate-800">
+          <div className="inline-flex p-1 rounded-xl bg-white dark:bg-[#14192B] border border-[#6D28D9]/15 dark:border-white/10">
             {(['upcoming', 'past', 'all'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setFilterMode(m)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg capitalize transition-colors ${
+                className={`px-3.5 py-2 min-h-[38px] text-xs font-semibold rounded-lg capitalize transition-colors ${
                   filterMode === m
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    ? 'bg-[#6D28D9] text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-[#F3E8FF]/60 dark:hover:bg-white/[0.06]'
                 }`}
               >
                 {m}
@@ -147,9 +147,9 @@ export function LearnerScheduleView({ lessonPlans }: LearnerScheduleViewProps) {
               </div>
 
               {plan.learningObjectives && (
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200/70 dark:border-slate-800">
+                <div className="p-3.5 rounded-xl bg-[#F8F7FC] dark:bg-[#0F1526] border border-[#6D28D9]/12 dark:border-white/[0.08]">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-1">
-                    <Target className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                    <Target className="w-3.5 h-3.5 text-[#6D28D9] dark:text-[#C4B5FD]" />
                     Learning Objectives
                   </p>
                   <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">

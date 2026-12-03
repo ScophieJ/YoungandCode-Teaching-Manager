@@ -60,7 +60,7 @@ export function LearnerNotificationsView({
         </div>
 
         <div className={`${CARD_CLASS} p-4 flex items-start gap-3`}>
-          <div className="w-9 h-9 rounded-lg bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
             <CalendarClock className="w-4 h-4" />
           </div>
           <div>
@@ -96,8 +96,8 @@ export function LearnerNotificationsView({
       <div className={`${CARD_CLASS} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Megaphone className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <Megaphone className="w-4 h-4 text-[#F97316]" />
+            <h2 className="text-base font-bold text-[#172033] dark:text-white">
               Platform &amp; Instructor Announcements
             </h2>
           </div>
@@ -122,7 +122,7 @@ export function LearnerNotificationsView({
                     <h3 className="text-base font-bold text-slate-900 dark:text-white">
                       {ann.title}
                     </h3>
-                    <span className="px-2 py-0.5 text-[11px] font-semibold capitalize rounded-md bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30">
+                    <span className="px-2 py-0.5 text-[11px] font-semibold capitalize rounded-md bg-[#F3E8FF] text-[#4C1D95] border border-[#6D28D9]/20 dark:bg-[#6D28D9]/20 dark:text-[#DDD6FE] dark:border-[#A78BFA]/30">
                       {ann.category}
                     </span>
                   </div>

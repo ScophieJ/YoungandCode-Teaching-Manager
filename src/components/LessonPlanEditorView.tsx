@@ -36,10 +36,12 @@ import {
   updateLessonPlan,
 } from '../lib/firestoreService';
 import {
+  ACCENT_BTN_CLASS,
   CARD_CLASS,
   getLessonStatusClass,
   getSubjectBadgeClass,
   INPUT_CLASS,
+  PRIMARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import { IntegrationIcon } from './IntegrationIcon';
 
@@ -600,7 +602,7 @@ export function LessonPlanEditorView({
                 <button
                   type="button"
                   onClick={() => onStartClassFromPlan(plan)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl transition-colors whitespace-nowrap"
+                  className={ACCENT_BTN_CLASS}
                 >
                   Start Class
                   <ArrowRight className="w-4 h-4" />
@@ -677,7 +679,7 @@ export function LessonPlanEditorView({
                   onClick={() => void handleQuickStatusUpdate(opt.value)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap disabled:opacity-60 ${
                     active
-                      ? 'bg-blue-50 dark:bg-blue-500/20 border-blue-300 dark:border-blue-500/40 text-blue-700 dark:text-blue-300'
+                      ? 'bg-[#F3E8FF] dark:bg-[#6D28D9]/25 border-[#6D28D9]/40 dark:border-[#8B5CF6]/40 text-[#6D28D9] dark:text-[#DDD6FE]'
                       : 'bg-white dark:bg-[#0E1629] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                   }`}
                 >
@@ -949,7 +951,7 @@ export function LessonPlanEditorView({
         {/* 2. Objectives & Preparation */}
         <section className={`${CARD_CLASS} p-6 space-y-5`}>
           <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
               <Target className="w-4 h-4" />
             </div>
             <div>
@@ -1151,7 +1153,7 @@ export function LessonPlanEditorView({
                     onChange={(e) =>
                       setForm({ ...form, alsoAssignHomework: e.target.checked })
                     }
-                    className="accent-blue-600"
+                    className="accent-[#6D28D9]"
                   />
                   Also add to Homework Management for {selectedStudent?.fullName ?? 'student'}
                 </label>
@@ -1210,7 +1212,7 @@ export function LessonPlanEditorView({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition-colors disabled:opacity-60"
+              className={PRIMARY_BTN_CLASS}
             >
               <CheckCircle2 className="w-4 h-4" />
               {saving
