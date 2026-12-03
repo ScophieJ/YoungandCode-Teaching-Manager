@@ -2,7 +2,11 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
-import { verifyFirebaseBearerToken } from './server/firebaseAuth.ts';
+import {
+  HttpAuthError,
+  verifyStaffAuthorization,
+  type VerifiedStaffContext,
+} from './server/firebaseAuth.ts';
 import {
   AiGenerationError,
   generateStructuredClassReport,
@@ -106,13 +110,14 @@ async function createServer() {
   // Server-side integration capabilities & OAuth/API readiness (never exposes secret values)
   app.get('/api/integrations/capabilities', async (req, res) => {
     try {
-      await verifyFirebaseBearerToken(req.headers.authorization);
+      await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
     } catch (authErr) {
-      res.status(401).json({
+      const statusCode = authErr instanceof HttpAuthError ? authErr.statusCode : 401;
+      res.status(statusCode).json({
         error:
           authErr instanceof Error
             ? authErr.message
-            : 'Authentication required to inspect integration capabilities.',
+            : 'Teacher authorization required to inspect integration capabilities.',
       });
       return;
     }
@@ -126,13 +131,14 @@ async function createServer() {
 
   app.get('/api/integrations/oauth/:providerId/status', async (req, res) => {
     try {
-      await verifyFirebaseBearerToken(req.headers.authorization);
+      await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
     } catch (authErr) {
-      res.status(401).json({
+      const statusCode = authErr instanceof HttpAuthError ? authErr.statusCode : 401;
+      res.status(statusCode).json({
         error:
           authErr instanceof Error
             ? authErr.message
-            : 'Authentication required to check OAuth status.',
+            : 'Teacher authorization required to check OAuth status.',
       });
       return;
     }
@@ -158,12 +164,13 @@ async function createServer() {
 
   // --- Official Miro OAuth 2.0 & Boards API v2 (secrets stay strictly on server) ---
   app.get('/api/integrations/miro/status', async (req, res) => {
-    let teacher: { uid: string };
+    let teacher: VerifiedStaffContext;
     try {
-      teacher = await verifyFirebaseBearerToken(req.headers.authorization);
+      teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
     } catch (authErr) {
-      res.status(401).json({
-        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      const statusCode = authErr instanceof HttpAuthError ? authErr.statusCode : 401;
+      res.status(statusCode).json({
+        error: authErr instanceof Error ? authErr.message : 'Teacher authorization required.',
       });
       return;
     }
@@ -173,12 +180,13 @@ async function createServer() {
   });
 
   app.post('/api/integrations/miro/auth-url', async (req, res) => {
-    let teacher: { uid: string };
+    let teacher: VerifiedStaffContext;
     try {
-      teacher = await verifyFirebaseBearerToken(req.headers.authorization);
+      teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
     } catch (authErr) {
-      res.status(401).json({
-        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      const statusCode = authErr instanceof HttpAuthError ? authErr.statusCode : 401;
+      res.status(statusCode).json({
+        error: authErr instanceof Error ? authErr.message : 'Teacher authorization required.',
       });
       return;
     }
@@ -200,12 +208,13 @@ async function createServer() {
   });
 
   app.post('/api/integrations/miro/disconnect', async (req, res) => {
-    let teacher: { uid: string };
+    let teacher: VerifiedStaffContext;
     try {
-      teacher = await verifyFirebaseBearerToken(req.headers.authorization);
+      teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
     } catch (authErr) {
-      res.status(401).json({
-        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      const statusCode = authErr instanceof HttpAuthError ? authErr.statusCode : 401;
+      res.status(statusCode).json({
+        error: authErr instanceof Error ? authErr.message : 'Teacher authorization required.',
       });
       return;
     }
@@ -215,12 +224,13 @@ async function createServer() {
   });
 
   app.get('/api/integrations/miro/boards', async (req, res) => {
-    let teacher: { uid: string };
+    let teacher: VerifiedStaffContext;
     try {
-      teacher = await verifyFirebaseBearerToken(req.headers.authorization);
+      teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
     } catch (authErr) {
-      res.status(401).json({
-        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      const statusCode = authErr instanceof HttpAuthError ? authErr.statusCode : 401;
+      res.status(statusCode).json({
+        error: authErr instanceof Error ? authErr.message : 'Teacher authorization required.',
       });
       return;
     }
@@ -236,12 +246,13 @@ async function createServer() {
   });
 
   app.post('/api/integrations/miro/boards/:boardId/snapshot', async (req, res) => {
-    let teacher: { uid: string };
+    let teacher: VerifiedStaffContext;
     try {
-      teacher = await verifyFirebaseBearerToken(req.headers.authorization);
+      teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
     } catch (authErr) {
-      res.status(401).json({
-        error: authErr instanceof Error ? authErr.message : 'Authentication required.',
+      const statusCode = authErr instanceof HttpAuthError ? authErr.statusCode : 401;
+      res.status(statusCode).json({
+        error: authErr instanceof Error ? authErr.message : 'Teacher authorization required.',
       });
       return;
     }
@@ -268,16 +279,17 @@ async function createServer() {
     res.json({ snapshot: result.snapshot });
   });
 
-  // Server-side Gemini class report generation (requires verified Firebase user token)
+  // Server-side Gemini class report generation (requires verified Teacher or Owner role)
   app.post('/api/ai/generate-class-report', async (req, res) => {
     try {
-      await verifyFirebaseBearerToken(req.headers.authorization);
+      await verifyStaffAuthorization(req.headers.authorization, 'canUseAiReports');
     } catch (authErr) {
-      res.status(401).json({
+      const statusCode = authErr instanceof HttpAuthError ? authErr.statusCode : 401;
+      res.status(statusCode).json({
         error:
           authErr instanceof Error
             ? authErr.message
-            : 'Authentication required to generate AI reports.',
+            : 'Teacher authorization required to generate AI reports.',
       });
       return;
     }
@@ -375,16 +387,17 @@ async function createServer() {
     }
   });
 
-  // Server-side Gemini monthly academic progress report generation (requires verified Firebase user token)
+  // Server-side Gemini monthly academic progress report generation (requires verified Teacher or Owner role)
   app.post('/api/ai/generate-monthly-report', async (req, res) => {
     try {
-      await verifyFirebaseBearerToken(req.headers.authorization);
+      await verifyStaffAuthorization(req.headers.authorization, 'canManageMonthlyReports');
     } catch (authErr) {
-      res.status(401).json({
+      const statusCode = authErr instanceof HttpAuthError ? authErr.statusCode : 401;
+      res.status(statusCode).json({
         error:
           authErr instanceof Error
             ? authErr.message
-            : 'Authentication required to generate monthly progress reports.',
+            : 'Teacher authorization required to generate monthly progress reports.',
       });
       return;
     }
@@ -500,16 +513,17 @@ async function createServer() {
     }
   });
 
-  // Server-side Gemini analysis of collected/captured teaching activities (requires verified Firebase token)
+  // Server-side Gemini analysis of collected/captured teaching activities (requires verified Teacher or Owner role)
   app.post('/api/ai/analyze-captured-activity', async (req, res) => {
     try {
-      await verifyFirebaseBearerToken(req.headers.authorization);
+      await verifyStaffAuthorization(req.headers.authorization, 'canUseAiReports');
     } catch (authErr) {
-      res.status(401).json({
+      const statusCode = authErr instanceof HttpAuthError ? authErr.statusCode : 401;
+      res.status(statusCode).json({
         error:
           authErr instanceof Error
             ? authErr.message
-            : 'Authentication required to analyze captured teaching activities.',
+            : 'Teacher authorization required to analyze captured teaching activities.',
       });
       return;
     }

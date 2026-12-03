@@ -1,6 +1,6 @@
 /**
- * Payload-First Security TDD Spec for YoungAndCode Teaching Manager Firestore Rules
- * Verifies the "Dirty Dozen" adversarial payloads against expected PERMISSION_DENIED outcomes.
+ * Payload-First Security TDD Spec for YoungAndCode Teaching Platform Firestore Rules
+ * Verifies adversarial payloads across Teacher, Owner, and Learner portals against PERMISSION_DENIED outcomes.
  */
 
 export interface SecurityTestCase {
@@ -8,7 +8,7 @@ export interface SecurityTestCase {
   name: string;
   operation: 'get' | 'list' | 'create' | 'update' | 'delete';
   path: string;
-  auth: { uid: string; email_verified: boolean } | null;
+  auth: { uid: string; email?: string; email_verified: boolean } | null;
   payload?: Record<string, unknown>;
   expected: 'PERMISSION_DENIED';
 }
@@ -327,6 +327,111 @@ export const dirtyDozenCases: SecurityTestCase[] = [
       syncStatus: 'not_synced',
       itemCount: 0,
     },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 21,
+    name: 'Public learner self-escalating to owner role on platformUsers create',
+    operation: 'create',
+    path: 'platformUsers/learner_1',
+    auth: { uid: 'learner_1', email: 'student@example.com', email_verified: true },
+    payload: {
+      uid: 'learner_1',
+      email: 'student@example.com',
+      displayName: 'Student Escalate',
+      role: 'owner',
+      status: 'active',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 22,
+    name: 'Teacher updating own platformUsers role or permissions',
+    operation: 'update',
+    path: 'platformUsers/teacher_1',
+    auth: { uid: 'teacher_1', email: 'teacher@example.com', email_verified: true },
+    payload: {
+      role: 'owner',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 23,
+    name: 'Learner attempting to read draft monthly report',
+    operation: 'get',
+    path: 'monthlyReports/mr_draft',
+    auth: { uid: 'learner_1', email: 'student@example.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 24,
+    name: 'Learner attempting to overwrite homework score or mark completed',
+    operation: 'update',
+    path: 'homework/hw_1',
+    auth: { uid: 'learner_1', email: 'student@example.com', email_verified: true },
+    payload: {
+      status: 'completed',
+      score: '100/100',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 25,
+    name: 'Learner attempting to list studentInvites',
+    operation: 'list',
+    path: 'studentInvites',
+    auth: { uid: 'learner_1', email: 'student@example.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 26,
+    name: 'Teacher attempting to read owner-only auditLogs',
+    operation: 'list',
+    path: 'auditLogs',
+    auth: { uid: 'teacher_1', email: 'teacher@example.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 27,
+    name: 'Non-owner attempting to update platformSettings/global',
+    operation: 'update',
+    path: 'platformSettings/global',
+    auth: { uid: 'teacher_1', email: 'teacher@example.com', email_verified: true },
+    payload: {
+      platformName: 'Hijacked Platform',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 28,
+    name: 'Regular teacher creating teacherInvites',
+    operation: 'create',
+    path: 'teacherInvites/inv_1',
+    auth: { uid: 'teacher_1', email: 'teacher@example.com', email_verified: true },
+    payload: {
+      email: 'friend@example.com',
+      displayName: 'Unauthorized Invite',
+      status: 'pending',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 29,
+    name: 'Learner attempting to claim student without valid invite or pre-authorized email',
+    operation: 'update',
+    path: 'students/stu_1',
+    auth: { uid: 'stranger_uid', email: 'stranger@example.com', email_verified: true },
+    payload: {
+      learnerAccessUids: ['stranger_uid'],
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 30,
+    name: 'Learner reading private classReports teacher notes',
+    operation: 'list',
+    path: 'classReports',
+    auth: { uid: 'learner_1', email: 'student@example.com', email_verified: true },
     expected: 'PERMISSION_DENIED',
   },
 ];

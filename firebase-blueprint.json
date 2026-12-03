@@ -95,6 +95,30 @@
           "type": "string",
           "maxLength": 120
         },
+        "assignedTeacherIds": {
+          "type": "array",
+          "description": "Optional list of teacher UIDs assigned by the Owner to teach this student."
+        },
+        "studentEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "guardianEmails": {
+          "type": "array",
+          "description": "Optional pre-authorized parent/guardian emails."
+        },
+        "authorizedEmails": {
+          "type": "array",
+          "description": "Combined lowercase pre-authorized student and guardian emails."
+        },
+        "learnerAccessUids": {
+          "type": "array",
+          "description": "Linked Firebase UIDs of the student and authorized parents/guardians (max 6)."
+        },
+        "lastClaimedInviteCode": {
+          "type": "string",
+          "maxLength": 60
+        },
         "status": {
           "type": "string",
           "enum": ["active", "archived"]
@@ -193,6 +217,14 @@
         "status": {
           "type": "string",
           "enum": ["draft", "scheduled", "upcoming", "completed", "cancelled"]
+        },
+        "assignedTeacherIds": {
+          "type": "array",
+          "description": "Optional assigned teacher UIDs."
+        },
+        "learnerAccessUids": {
+          "type": "array",
+          "description": "Optional linked learner/guardian UIDs."
         },
         "createdAt": {
           "type": "string",
@@ -329,6 +361,10 @@
           "type": "string",
           "enum": ["in_progress", "draft", "completed"]
         },
+        "assignedTeacherIds": {
+          "type": "array",
+          "description": "Optional assigned teacher UIDs."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -442,6 +478,14 @@
           "type": "string",
           "maxLength": 2000
         },
+        "assignedTeacherIds": {
+          "type": "array",
+          "description": "Optional assigned teacher UIDs."
+        },
+        "learnerAccessUids": {
+          "type": "array",
+          "description": "Optional linked learner/guardian UIDs."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -500,6 +544,14 @@
         "notes": {
           "type": "string",
           "maxLength": 1000
+        },
+        "assignedTeacherIds": {
+          "type": "array",
+          "description": "Optional assigned teacher UIDs."
+        },
+        "learnerAccessUids": {
+          "type": "array",
+          "description": "Optional linked learner/guardian UIDs."
         },
         "createdAt": {
           "type": "string",
@@ -615,6 +667,14 @@
         "approvedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "assignedTeacherIds": {
+          "type": "array",
+          "description": "Optional assigned teacher UIDs."
+        },
+        "learnerAccessUids": {
+          "type": "array",
+          "description": "Optional linked learner/guardian UIDs."
         },
         "createdAt": {
           "type": "string",
@@ -821,6 +881,14 @@
         "approvedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "assignedTeacherIds": {
+          "type": "array",
+          "description": "Optional assigned teacher UIDs."
+        },
+        "learnerAccessUids": {
+          "type": "array",
+          "description": "Optional linked learner/guardian UIDs."
         },
         "createdAt": {
           "type": "string",
@@ -1067,6 +1135,14 @@
           "type": "string",
           "maxLength": 30000
         },
+        "assignedTeacherIds": {
+          "type": "array",
+          "description": "Optional assigned teacher UIDs."
+        },
+        "learnerAccessUids": {
+          "type": "array",
+          "description": "Optional linked learner/guardian UIDs."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -1294,6 +1370,154 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PlatformUser": {
+      "title": "Platform User",
+      "description": "Verified role, account status, permissions, and profile metadata for Owners, Teachers, Students, and Parents.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "teacher", "student", "parent"] },
+        "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "canManageStudents": { "type": "boolean" },
+            "canManageLessonPlans": { "type": "boolean" },
+            "canManageClassReports": { "type": "boolean" },
+            "canUseAiReports": { "type": "boolean" },
+            "canManageHomework": { "type": "boolean" },
+            "canManageMonthlyReports": { "type": "boolean" },
+            "canManageIntegrations": { "type": "boolean" }
+          }
+        },
+        "linkedStudentIds": { "type": "array" },
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "gradeOrTitle": { "type": "string", "maxLength": 120 },
+        "notificationPrefs": {
+          "type": "object",
+          "properties": {
+            "homeworkAlerts": { "type": "boolean" },
+            "reportAlerts": { "type": "boolean" },
+            "announcementAlerts": { "type": "boolean" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "permissions", "linkedStudentIds", "createdAt", "updatedAt"]
+    },
+    "TeacherInvite": {
+      "title": "Teacher Invite",
+      "description": "Owner-issued teacher account authorization and default permissions.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "permissions": { "type": "object" },
+        "invitedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "acceptedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "status", "permissions", "invitedByUid", "createdAt", "updatedAt"]
+    },
+    "StudentInvite": {
+      "title": "Student Access Invite Code",
+      "description": "Invite code generated by a teacher or owner allowing a verified student or parent to link to a student profile.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "allowedRole": { "type": "string", "enum": ["student", "parent", "any"] },
+        "active": { "type": "boolean" },
+        "expiresAtIso": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentName", "teacherId", "allowedRole", "active", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "LearnerLinkRequest": {
+      "title": "Learner Link Request",
+      "description": "Student or parent request to link their account to an existing student record.",
+      "type": "object",
+      "properties": {
+        "requesterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "requesterEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "requesterName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "requesterRole": { "type": "string", "enum": ["student", "parent"] },
+        "requestedStudentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "inviteCode": { "type": "string", "maxLength": 60 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requesterUid", "requesterEmail", "requesterName", "requesterRole", "requestedStudentName", "status", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Platform Announcement",
+      "description": "Notification or announcement published by the Owner or Teacher for learners or staff.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "authorRole": { "type": "string", "enum": ["owner", "teacher"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "category": { "type": "string", "enum": ["general", "schedule", "homework", "achievement", "system"] },
+        "audience": { "type": "string", "enum": ["all", "learners", "teachers", "student"] },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "learnerAccessUids": { "type": "array" },
+        "staffAccessUids": { "type": "array" },
+        "publishedAtIso": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherId", "authorName", "authorRole", "title", "body", "category", "audience", "learnerAccessUids", "publishedAtIso", "createdAt", "updatedAt"]
+    },
+    "PlatformSettings": {
+      "title": "Platform Settings",
+      "description": "Global platform configuration managed exclusively by the Owner / Super Admin.",
+      "type": "object",
+      "properties": {
+        "platformName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "supportEmail": { "type": "string", "maxLength": 160 },
+        "registrationMode": { "type": "string", "enum": ["open_learner_signup", "invite_only"] },
+        "globalBanner": { "type": "string", "maxLength": 500 },
+        "defaultSubjects": { "type": "array" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platformName", "registrationMode", "defaultSubjects", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "Security & Activity Audit Log",
+      "description": "Append-only governance and security event trail readable only by the Owner / Super Admin.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "actorRole": { "type": "string", "enum": ["owner", "teacher", "student", "parent"] },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "actorRole", "action", "targetType", "targetId", "summary", "createdAt"]
     }
   },
   "firestore": {
@@ -1303,11 +1527,11 @@
     },
     "/students/{studentId}": {
       "schema": { "$ref": "#/entities/Student" },
-      "description": "Students managed by the teacher."
+      "description": "Students managed by teachers and accessible to linked learners/parents."
     },
     "/lessonPlans/{planId}": {
       "schema": { "$ref": "#/entities/LessonPlan" },
-      "description": "Lesson plans created by the teacher for specific students."
+      "description": "Lesson plans created by teachers for specific students."
     },
     "/classReports/{reportId}": {
       "schema": { "$ref": "#/entities/ClassReport" },
@@ -1319,7 +1543,7 @@
     },
     "/homework/{homeworkId}": {
       "schema": { "$ref": "#/entities/Homework" },
-      "description": "Homework assignments and review status for students."
+      "description": "Homework assignments, learner submissions, and review status for students."
     },
     "/resources/{resourceId}": {
       "schema": { "$ref": "#/entities/Resource" },
@@ -1344,6 +1568,34 @@
     "/capturedActivities/{activityId}": {
       "schema": { "$ref": "#/entities/CapturedActivity" },
       "description": "Captured or teacher-imported activity artifacts belonging to a capture session."
+    },
+    "/platformUsers/{uid}": {
+      "schema": { "$ref": "#/entities/PlatformUser" },
+      "description": "Role, status, permissions, and profile settings for every platform user."
+    },
+    "/teacherInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/TeacherInvite" },
+      "description": "Owner-issued teacher invitations and assigned permissions."
+    },
+    "/studentInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/StudentInvite" },
+      "description": "Student/parent enrollment invite codes issued by teachers or owner."
+    },
+    "/learnerLinkRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/LearnerLinkRequest" },
+      "description": "Learner/parent requests to link to a student profile."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Announcements and notifications for learners, teachers, or specific students."
+    },
+    "/platformSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Global platform configuration managed by the Owner."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Security and activity audit logs readable by the Owner."
     }
   }
 }

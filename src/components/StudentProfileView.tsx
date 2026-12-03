@@ -41,9 +41,12 @@ import {
   type ClassReport,
   type Homework,
   type IntegrationResource,
+  type LearnerLinkRequest,
   type LessonPlan,
   type MonthlyReport,
+  type PlatformUser,
   type Student,
+  type StudentInvite,
   type StudentResource,
   type TeacherIntegration,
 } from '../types/teaching';
@@ -73,6 +76,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { HomeworkDetailModal } from './HomeworkDetailModal';
 import { HomeworkFormModal } from './HomeworkFormModal';
 import { HomeworkLinkBadges } from './HomeworkLinkListEditor';
+import { StudentAccessPanel } from './StudentAccessPanel';
 import { StudentFormModal } from './StudentFormModal';
 import { formatStudentAgeGrade } from './StudentsView';
 
@@ -82,7 +86,8 @@ type ProfileTab =
   | 'progress'
   | 'homework'
   | 'monthly-reports'
-  | 'resources';
+  | 'resources'
+  | 'learner-access';
 
 interface StudentProfileViewProps {
   teacherId: string;
@@ -104,6 +109,9 @@ interface StudentProfileViewProps {
   integrations?: TeacherIntegration[];
   integrationResources?: IntegrationResource[];
   onOpenMiroSetup?: () => void;
+  platformUser?: PlatformUser;
+  studentInvites?: StudentInvite[];
+  linkRequests?: LearnerLinkRequest[];
 }
 
 export function StudentProfileView({
@@ -126,6 +134,9 @@ export function StudentProfileView({
   integrations = [],
   integrationResources = [],
   onOpenMiroSetup,
+  platformUser,
+  studentInvites = [],
+  linkRequests = [],
 }: StudentProfileViewProps) {
   const [tab, setTab] = useState<ProfileTab>('overview');
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -542,6 +553,12 @@ export function StudentProfileView({
                   : 'Monthly Reports',
             },
             { id: 'resources', label: 'Learning Resources' },
+            ...(platformUser
+              ? ([{ id: 'learner-access', label: 'Learner & Parent Access' }] as Array<{
+                  id: ProfileTab;
+                  label: string;
+                }>)
+              : []),
           ] as Array<{ id: ProfileTab; label: string }>
         ).map((t) => (
           <button
@@ -1779,6 +1796,15 @@ export function StudentProfileView({
           )}
           </div>
         </div>
+      )}
+
+      {tab === 'learner-access' && platformUser && (
+        <StudentAccessPanel
+          staffUser={platformUser}
+          student={student}
+          studentInvites={studentInvites}
+          linkRequests={linkRequests}
+        />
       )}
 
       {/* Edit Student Modal */}

@@ -4,16 +4,25 @@ import {
   CalendarClock,
   CheckSquare,
   ClipboardCheck,
+  Crown,
   FileBarChart2,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   Plug,
+  User as UserIcon,
   Users,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import type { NavTab } from '../types/teaching';
+import {
+  PlatformRole,
+  type NavTab,
+  type PlatformSettings,
+  type PlatformUser,
+  type TeacherPermissions,
+} from '../types/teaching';
 import { getStudentInitials } from '../lib/uiTokens';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -21,6 +30,9 @@ interface SidebarProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   user: User;
+  platformUser?: PlatformUser;
+  platformSettings?: PlatformSettings;
+  pendingLinkRequestsCount?: number;
   onSignOut: () => Promise<void>;
   hasLiveClass?: boolean;
 }
@@ -30,6 +42,8 @@ const NAV_ITEMS: Array<{
   label: string;
   icon: typeof LayoutDashboard;
   accentClass: string;
+  requiredPermission?: keyof TeacherPermissions;
+  ownerOnly?: boolean;
 }> = [
   {
     id: 'dashboard',
@@ -42,36 +56,61 @@ const NAV_ITEMS: Array<{
     label: 'Students',
     icon: Users,
     accentClass: 'text-indigo-600 dark:text-indigo-400',
+    requiredPermission: 'canManageStudents',
   },
   {
     id: 'lesson-plans',
     label: 'Lesson Plans',
     icon: CalendarClock,
     accentClass: 'text-violet-600 dark:text-violet-400',
+    requiredPermission: 'canManageLessonPlans',
   },
   {
     id: 'class-sessions',
     label: 'Class Documentation',
     icon: ClipboardCheck,
     accentClass: 'text-teal-600 dark:text-teal-400',
+    requiredPermission: 'canManageClassReports',
   },
   {
     id: 'homework',
     label: 'Homework',
     icon: CheckSquare,
     accentClass: 'text-orange-600 dark:text-orange-400',
+    requiredPermission: 'canManageHomework',
   },
   {
     id: 'monthly-reports',
     label: 'Monthly Reports',
     icon: FileBarChart2,
     accentClass: 'text-emerald-600 dark:text-emerald-400',
+    requiredPermission: 'canManageMonthlyReports',
   },
   {
     id: 'integrations',
     label: 'Integrations',
     icon: Plug,
     accentClass: 'text-sky-600 dark:text-sky-400',
+    requiredPermission: 'canManageIntegrations',
+  },
+  {
+    id: 'announcements',
+    label: 'Announcements',
+    icon: Megaphone,
+    accentClass: 'text-rose-600 dark:text-rose-400',
+  },
+  {
+    id: 'profile',
+    label: 'Profile & Settings',
+    icon: UserIcon,
+    accentClass: 'text-slate-700 dark:text-slate-300',
+  },
+  {
+    id: 'owner-admin',
+    label: 'Owner Console',
+    icon: Crown,
+    accentClass: 'text-amber-600 dark:text-amber-400',
+    ownerOnly: true,
   },
 ];
 
@@ -79,15 +118,27 @@ export function Sidebar({
   activeTab,
   onSelectTab,
   user,
+  platformUser,
+  platformSettings,
+  pendingLinkRequestsCount = 0,
   onSignOut,
   hasLiveClass = false,
 }: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const displayName = user.displayName || user.email?.split('@')[0] || 'Teacher';
-  const email = user.email || '';
+  const isOwner = platformUser?.role === PlatformRole.OWNER;
+  const displayName =
+    platformUser?.displayName || user.displayName || user.email?.split('@')[0] || 'Teacher';
+  const email = platformUser?.email || user.email || '';
   const initials = getStudentInitials(displayName);
+  const brandName = platformSettings?.platformName || 'YoungAndCode';
+
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.ownerOnly) return isOwner;
+    if (!item.requiredPermission || isOwner || !platformUser) return true;
+    return Boolean(platformUser.permissions[item.requiredPermission]);
+  });
 
   const handleNavClick = (tab: NavTab) => {
     onSelectTab(tab);
@@ -112,10 +163,10 @@ export function Sidebar({
           </div>
           <div className="min-w-0">
             <span className="block text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
-              YoungAndCode
+              {brandName}
             </span>
             <span className="block text-xs font-medium text-blue-600 dark:text-blue-400 truncate">
-              Math &amp; Tech Manager
+              {isOwner ? 'Owner & Super Admin' : 'Teacher Admin Portal'}
             </span>
           </div>
         </div>
@@ -130,7 +181,7 @@ export function Sidebar({
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto" aria-label="Main navigation">
-        {NAV_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
@@ -140,7 +191,9 @@ export function Sidebar({
               onClick={() => handleNavClick(item.id)}
               className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm font-medium rounded-xl transition-all whitespace-nowrap ${
                 active
-                  ? 'bg-gradient-to-r from-blue-50 via-indigo-50/80 to-violet-50/70 dark:from-blue-500/20 dark:via-indigo-500/15 dark:to-violet-500/10 text-blue-700 dark:text-blue-300 shadow-xs ring-1 ring-blue-200/80 dark:ring-blue-500/30'
+                  ? item.id === 'owner-admin'
+                    ? 'bg-gradient-to-r from-amber-50 via-orange-50/80 to-amber-50/60 dark:from-amber-500/20 dark:via-orange-500/15 dark:to-amber-500/10 text-amber-800 dark:text-amber-300 shadow-xs ring-1 ring-amber-200/90 dark:ring-amber-500/30'
+                    : 'bg-gradient-to-r from-blue-50 via-indigo-50/80 to-violet-50/70 dark:from-blue-500/20 dark:via-indigo-500/15 dark:to-violet-500/10 text-blue-700 dark:text-blue-300 shadow-xs ring-1 ring-blue-200/80 dark:ring-blue-500/30'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -155,6 +208,11 @@ export function Sidebar({
               {item.id === 'class-sessions' && hasLiveClass && (
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-blue-600 text-white shrink-0">
                   Live
+                </span>
+              )}
+              {item.id === 'owner-admin' && pendingLinkRequestsCount > 0 && (
+                <span className="px-2 py-0.5 text-[11px] font-semibold font-mono rounded-md bg-amber-600 text-white shrink-0">
+                  {pendingLinkRequestsCount}
                 </span>
               )}
             </button>

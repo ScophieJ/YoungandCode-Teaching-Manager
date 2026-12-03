@@ -87,9 +87,47 @@ function assertValidDate(dateStr: string, label: string): string {
   return trimmed;
 }
 
-export async function ensureTeacherAndPreloadedStudents(user: User): Promise<void> {
+function isBootstrapOwnerEmail(email: string | null | undefined): boolean {
+  return (email ?? '').trim().toLowerCase() === 'scophiej2@gmail.com';
+}
+
+async function fetchStudentAccessMetadata(studentId: string): Promise<{
+  assignedTeacherIds?: string[];
+  learnerAccessUids?: string[];
+}> {
+  if (!studentId || !BLUEPRINT_LIMITS.idPattern.test(studentId)) return {};
+  try {
+    const snap = await getDoc(doc(db, 'students', studentId));
+    if (!snap.exists()) return {};
+    const data = snap.data() as {
+      assignedTeacherIds?: unknown;
+      learnerAccessUids?: unknown;
+    };
+    const result: { assignedTeacherIds?: string[]; learnerAccessUids?: string[] } = {};
+    if (Array.isArray(data.assignedTeacherIds) && data.assignedTeacherIds.length > 0) {
+      result.assignedTeacherIds = data.assignedTeacherIds
+        .filter((x): x is string => typeof x === 'string' && BLUEPRINT_LIMITS.idPattern.test(x))
+        .slice(0, BLUEPRINT_LIMITS.student.maxAssignedTeachers);
+    }
+    if (Array.isArray(data.learnerAccessUids) && data.learnerAccessUids.length > 0) {
+      result.learnerAccessUids = data.learnerAccessUids
+        .filter((x): x is string => typeof x === 'string' && BLUEPRINT_LIMITS.idPattern.test(x))
+        .slice(0, BLUEPRINT_LIMITS.student.maxLearnerAccessUids);
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export async function ensureTeacherAndPreloadedStudents(
+  user: User,
+  options?: { isBootstrapOwner?: boolean }
+): Promise<void> {
   const teacherPath = `teachers/${user.uid}`;
   const teacherRef = doc(db, 'teachers', user.uid);
+  const shouldSeedStarters =
+    options?.isBootstrapOwner ?? isBootstrapOwnerEmail(user.email);
   let seededDefaults = false;
 
   try {
@@ -101,16 +139,23 @@ export async function ensureTeacherAndPreloadedStudents(user: User): Promise<voi
         uid: user.uid,
         displayName,
         email,
-        seededDefaults: false,
+        seededDefaults: !shouldSeedStarters,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      if (!shouldSeedStarters) {
+        return;
+      }
     } else {
       const data = snap.data();
       seededDefaults = Boolean(data.seededDefaults);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, teacherPath);
+  }
+
+  if (!shouldSeedStarters) {
+    return;
   }
 
   if (seededDefaults) {
@@ -237,26 +282,68 @@ export interface WorkspaceSubscriptions {
   onError: (errMsg: string) => void;
 }
 
+function subscribeMergedTeacherCollection<T extends { id: string }>(
+  collectionName: string,
+  teacherId: string,
+  sortFn: (a: T, b: T) => number,
+  onData: (items: T[]) => void,
+  friendlyError: string,
+  onError: (msg: string) => void
+): () => void {
+  const ownedMap = new Map<string, T>();
+  const assignedMap = new Map<string, T>();
+
+  const emit = () => {
+    const merged = new Map<string, T>();
+    ownedMap.forEach((v, k) => merged.set(k, v));
+    assignedMap.forEach((v, k) => merged.set(k, v));
+    onData(Array.from(merged.values()).sort(sortFn));
+  };
+
+  const unsubOwned = onSnapshot(
+    query(collection(db, collectionName), where('teacherId', '==', teacherId)),
+    (snap) => {
+      ownedMap.clear();
+      snap.docs.forEach((d) => {
+        ownedMap.set(d.id, { id: d.id, ...(d.data() as Omit<T, 'id'>) } as T);
+      });
+      emit();
+    },
+    (error) => {
+      onError(friendlyError);
+      handleFirestoreError(error, OperationType.LIST, collectionName);
+    }
+  );
+
+  const unsubAssigned = onSnapshot(
+    query(
+      collection(db, collectionName),
+      where('assignedTeacherIds', 'array-contains', teacherId)
+    ),
+    (snap) => {
+      assignedMap.clear();
+      snap.docs.forEach((d) => {
+        assignedMap.set(d.id, { id: d.id, ...(d.data() as Omit<T, 'id'>) } as T);
+      });
+      emit();
+    },
+    () => {
+      // Secondary co-teacher listener falls back silently if index or permissions restrict it
+    }
+  );
+
+  return () => {
+    unsubOwned();
+    unsubAssigned();
+  };
+}
+
 export function subscribeTeacherWorkspace(
   teacherId: string,
   callbacks: WorkspaceSubscriptions
 ): () => void {
-  const qStudents = query(collection(db, 'students'), where('teacherId', '==', teacherId));
-  const qPlans = query(collection(db, 'lessonPlans'), where('teacherId', '==', teacherId));
-  const qReports = query(collection(db, 'classReports'), where('teacherId', '==', teacherId));
-  const qAiReports = query(collection(db, 'aiReports'), where('teacherId', '==', teacherId));
-  const qHomework = query(collection(db, 'homework'), where('teacherId', '==', teacherId));
-  const qResources = query(collection(db, 'resources'), where('teacherId', '==', teacherId));
-  const qMonthlyReports = query(
-    collection(db, 'monthlyReports'),
-    where('teacherId', '==', teacherId)
-  );
   const qIntegrations = query(
     collection(db, 'integrations'),
-    where('teacherId', '==', teacherId)
-  );
-  const qIntegrationResources = query(
-    collection(db, 'integrationResources'),
     where('teacherId', '==', teacherId)
   );
   const qCaptureSessions = query(
@@ -268,117 +355,82 @@ export function subscribeTeacherWorkspace(
     where('teacherId', '==', teacherId)
   );
 
-  const unsubStudents = onSnapshot(
-    qStudents,
-    (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<Student, 'id'>) }))
-        .sort((a, b) => a.fullName.localeCompare(b.fullName));
-      callbacks.onStudents(list);
-    },
-    (error) => {
-      callbacks.onError('Unable to load student records from Firestore.');
-      handleFirestoreError(error, OperationType.LIST, 'students');
-    }
+  const unsubStudents = subscribeMergedTeacherCollection<Student>(
+    'students',
+    teacherId,
+    (a, b) => a.fullName.localeCompare(b.fullName),
+    callbacks.onStudents,
+    'Unable to load student records from Firestore.',
+    callbacks.onError
   );
 
-  const unsubPlans = onSnapshot(
-    qPlans,
-    (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<LessonPlan, 'id'>) }))
-        .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
-      callbacks.onLessonPlans(list);
-    },
-    (error) => {
-      callbacks.onError('Unable to load lesson plans from Firestore.');
-      handleFirestoreError(error, OperationType.LIST, 'lessonPlans');
-    }
+  const unsubPlans = subscribeMergedTeacherCollection<LessonPlan>(
+    'lessonPlans',
+    teacherId,
+    (a, b) => a.scheduledDate.localeCompare(b.scheduledDate),
+    callbacks.onLessonPlans,
+    'Unable to load lesson plans from Firestore.',
+    callbacks.onError
   );
 
-  const unsubReports = onSnapshot(
-    qReports,
-    (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<ClassReport, 'id'>) }))
-        .sort((a, b) => {
-          const dateCmp = b.sessionDate.localeCompare(a.sessionDate);
-          if (dateCmp !== 0) return dateCmp;
-          return (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0);
-        });
-      callbacks.onClassReports(list);
+  const unsubReports = subscribeMergedTeacherCollection<ClassReport>(
+    'classReports',
+    teacherId,
+    (a, b) => {
+      const dateCmp = b.sessionDate.localeCompare(a.sessionDate);
+      if (dateCmp !== 0) return dateCmp;
+      return (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0);
     },
-    (error) => {
-      callbacks.onError('Unable to load class reports from Firestore.');
-      handleFirestoreError(error, OperationType.LIST, 'classReports');
-    }
+    callbacks.onClassReports,
+    'Unable to load class reports from Firestore.',
+    callbacks.onError
   );
 
-  const unsubHomework = onSnapshot(
-    qHomework,
-    (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<Homework, 'id'>) }))
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-      callbacks.onHomework(list);
-    },
-    (error) => {
-      callbacks.onError('Unable to load homework assignments from Firestore.');
-      handleFirestoreError(error, OperationType.LIST, 'homework');
-    }
+  const unsubHomework = subscribeMergedTeacherCollection<Homework>(
+    'homework',
+    teacherId,
+    (a, b) => a.dueDate.localeCompare(b.dueDate),
+    callbacks.onHomework,
+    'Unable to load homework assignments from Firestore.',
+    callbacks.onError
   );
 
-  const unsubResources = onSnapshot(
-    qResources,
-    (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<StudentResource, 'id'>) }))
-        .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
-      callbacks.onResources(list);
-    },
-    (error) => {
-      callbacks.onError('Unable to load student resources from Firestore.');
-      handleFirestoreError(error, OperationType.LIST, 'resources');
-    }
+  const unsubResources = subscribeMergedTeacherCollection<StudentResource>(
+    'resources',
+    teacherId,
+    (a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0),
+    callbacks.onResources,
+    'Unable to load student resources from Firestore.',
+    callbacks.onError
   );
 
   const unsubAiReports = callbacks.onAiReports
-    ? onSnapshot(
-        qAiReports,
-        (snap) => {
-          const list = snap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as Omit<ApprovedAiReport, 'id'>) }))
-            .sort((a, b) => {
-              const dateCmp = b.sessionDate.localeCompare(a.sessionDate);
-              if (dateCmp !== 0) return dateCmp;
-              return (b.approvedAt?.toMillis?.() ?? 0) - (a.approvedAt?.toMillis?.() ?? 0);
-            });
-          callbacks.onAiReports?.(list);
+    ? subscribeMergedTeacherCollection<ApprovedAiReport>(
+        'aiReports',
+        teacherId,
+        (a, b) => {
+          const dateCmp = b.sessionDate.localeCompare(a.sessionDate);
+          if (dateCmp !== 0) return dateCmp;
+          return (b.approvedAt?.toMillis?.() ?? 0) - (a.approvedAt?.toMillis?.() ?? 0);
         },
-        (error) => {
-          callbacks.onError('Unable to load approved AI reports from Firestore.');
-          handleFirestoreError(error, OperationType.LIST, 'aiReports');
-        }
+        callbacks.onAiReports,
+        'Unable to load approved AI reports from Firestore.',
+        callbacks.onError
       )
     : undefined;
 
   const unsubMonthlyReports = callbacks.onMonthlyReports
-    ? onSnapshot(
-        qMonthlyReports,
-        (snap) => {
-          const list = snap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as Omit<MonthlyReport, 'id'>) }))
-            .sort((a, b) => {
-              const monthCmp = b.monthKey.localeCompare(a.monthKey);
-              if (monthCmp !== 0) return monthCmp;
-              return (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0);
-            });
-          callbacks.onMonthlyReports?.(list);
+    ? subscribeMergedTeacherCollection<MonthlyReport>(
+        'monthlyReports',
+        teacherId,
+        (a, b) => {
+          const monthCmp = b.monthKey.localeCompare(a.monthKey);
+          if (monthCmp !== 0) return monthCmp;
+          return (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0);
         },
-        (error) => {
-          callbacks.onError('Unable to load monthly progress reports from Firestore.');
-          handleFirestoreError(error, OperationType.LIST, 'monthlyReports');
-        }
+        callbacks.onMonthlyReports,
+        'Unable to load monthly progress reports from Firestore.',
+        callbacks.onError
       )
     : undefined;
 
@@ -399,18 +451,13 @@ export function subscribeTeacherWorkspace(
     : undefined;
 
   const unsubIntegrationResources = callbacks.onIntegrationResources
-    ? onSnapshot(
-        qIntegrationResources,
-        (snap) => {
-          const list = snap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as Omit<IntegrationResource, 'id'>) }))
-            .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
-          callbacks.onIntegrationResources?.(list);
-        },
-        (error) => {
-          callbacks.onError('Unable to load linked integration resources from Firestore.');
-          handleFirestoreError(error, OperationType.LIST, 'integrationResources');
-        }
+    ? subscribeMergedTeacherCollection<IntegrationResource>(
+        'integrationResources',
+        teacherId,
+        (a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0),
+        callbacks.onIntegrationResources,
+        'Unable to load linked integration resources from Firestore.',
+        callbacks.onError
       )
     : undefined;
 
@@ -476,6 +523,20 @@ export interface StudentInput {
   progressSummary?: string;
   mathLevel?: string;
   techLevel?: string;
+  studentEmail?: string;
+  guardianEmails?: string[];
+  authorizedEmails?: string[];
+  learnerAccessUids?: string[];
+}
+
+function sanitizeEmailList(list: string[] | undefined, max: number): string[] {
+  return Array.from(
+    new Set(
+      (list ?? [])
+        .map((e) => e.trim().toLowerCase())
+        .filter((e) => e.length >= 3 && e.length <= BLUEPRINT_LIMITS.student.emailMax && e.includes('@'))
+    )
+  ).slice(0, max);
 }
 
 export async function createStudent(teacherId: string, input: StudentInput): Promise<string> {
@@ -486,8 +547,15 @@ export async function createStudent(teacherId: string, input: StudentInput): Pro
   );
   if (subjects.length === 0) throw new Error('Select at least one subject.');
 
+  const studentEmail = clampString(input.studentEmail, BLUEPRINT_LIMITS.student.emailMax).toLowerCase();
+  const guardianEmails = sanitizeEmailList(input.guardianEmails, 5);
+  const authorizedEmails = sanitizeEmailList(
+    [...(input.authorizedEmails ?? []), ...(studentEmail ? [studentEmail] : []), ...guardianEmails],
+    BLUEPRINT_LIMITS.student.maxAuthorizedEmails
+  );
+
   try {
-    const ref = await addDoc(collection(db, 'students'), {
+    const payload: Record<string, unknown> = {
       teacherId,
       fullName,
       subjects,
@@ -503,7 +571,12 @@ export async function createStudent(teacherId: string, input: StudentInput): Pro
       status: StudentStatus.ACTIVE,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (studentEmail) payload.studentEmail = studentEmail;
+    if (guardianEmails.length > 0) payload.guardianEmails = guardianEmails;
+    if (authorizedEmails.length > 0) payload.authorizedEmails = authorizedEmails;
+
+    const ref = await addDoc(collection(db, 'students'), payload);
     return ref.id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, 'students');
@@ -559,6 +632,30 @@ export async function updateStudent(
   }
   if (input.techLevel !== undefined) {
     payload.techLevel = clampString(input.techLevel, BLUEPRINT_LIMITS.student.levelMax);
+  }
+  if (input.studentEmail !== undefined) {
+    payload.studentEmail = clampString(
+      input.studentEmail,
+      BLUEPRINT_LIMITS.student.emailMax
+    ).toLowerCase();
+  }
+  if (input.guardianEmails !== undefined) {
+    payload.guardianEmails = sanitizeEmailList(input.guardianEmails, 5);
+  }
+  if (input.authorizedEmails !== undefined) {
+    payload.authorizedEmails = sanitizeEmailList(
+      input.authorizedEmails,
+      BLUEPRINT_LIMITS.student.maxAuthorizedEmails
+    );
+  }
+  if (input.learnerAccessUids !== undefined) {
+    payload.learnerAccessUids = Array.from(
+      new Set(
+        input.learnerAccessUids.filter(
+          (id) => typeof id === 'string' && BLUEPRINT_LIMITS.idPattern.test(id)
+        )
+      )
+    ).slice(0, BLUEPRINT_LIMITS.student.maxLearnerAccessUids);
   }
   if (input.status !== undefined) {
     payload.status = input.status;
@@ -624,7 +721,8 @@ export async function createLessonPlan(teacherId: string, input: LessonPlanInput
   }
 
   try {
-    const ref = await addDoc(collection(db, 'lessonPlans'), {
+    const accessMeta = await fetchStudentAccessMetadata(input.studentId);
+    const docData: Record<string, unknown> = {
       teacherId,
       studentId: input.studentId,
       studentName: clampString(input.studentName, BLUEPRINT_LIMITS.student.fullNameMax),
@@ -645,7 +743,11 @@ export async function createLessonPlan(teacherId: string, input: LessonPlanInput
       status,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (accessMeta.assignedTeacherIds) docData.assignedTeacherIds = accessMeta.assignedTeacherIds;
+    if (accessMeta.learnerAccessUids) docData.learnerAccessUids = accessMeta.learnerAccessUids;
+
+    const ref = await addDoc(collection(db, 'lessonPlans'), docData);
     return ref.id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, 'lessonPlans');
@@ -784,6 +886,7 @@ export async function startClassSession(teacherId: string, input: StartClassInpu
       : Math.max(0, Math.min(BLUEPRINT_LIMITS.classReport.durationMax, Math.round(input.durationMinutes)));
 
   try {
+    const accessMeta = await fetchStudentAccessMetadata(input.studentId);
     const docData: Record<string, unknown> = {
       teacherId,
       studentId: input.studentId,
@@ -815,6 +918,7 @@ export async function startClassSession(teacherId: string, input: StartClassInpu
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
+    if (accessMeta.assignedTeacherIds) docData.assignedTeacherIds = accessMeta.assignedTeacherIds;
 
     if (input.lessonPlanId && BLUEPRINT_LIMITS.idPattern.test(input.lessonPlanId)) {
       docData.lessonPlanId = input.lessonPlanId;
@@ -1011,7 +1115,8 @@ export async function createApprovedAiReport(
   }
 
   try {
-    const ref = await addDoc(collection(db, 'aiReports'), {
+    const accessMeta = await fetchStudentAccessMetadata(input.studentId);
+    const docData: Record<string, unknown> = {
       teacherId,
       studentId: input.studentId,
       classReportId: input.classReportId,
@@ -1064,7 +1169,11 @@ export async function createApprovedAiReport(
       approvedAt: serverTimestamp(),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (accessMeta.assignedTeacherIds) docData.assignedTeacherIds = accessMeta.assignedTeacherIds;
+    if (accessMeta.learnerAccessUids) docData.learnerAccessUids = accessMeta.learnerAccessUids;
+
+    const ref = await addDoc(collection(db, 'aiReports'), docData);
     return ref.id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, 'aiReports');
@@ -1266,6 +1375,7 @@ export async function createHomework(teacherId: string, input: HomeworkInput): P
   const classReportId = sanitizeOptionalRefId(input.classReportId);
 
   try {
+    const accessMeta = await fetchStudentAccessMetadata(input.studentId);
     const docData: Record<string, unknown> = {
       teacherId,
       studentId: input.studentId,
@@ -1298,6 +1408,8 @@ export async function createHomework(teacherId: string, input: HomeworkInput): P
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
+    if (accessMeta.assignedTeacherIds) docData.assignedTeacherIds = accessMeta.assignedTeacherIds;
+    if (accessMeta.learnerAccessUids) docData.learnerAccessUids = accessMeta.learnerAccessUids;
 
     const ref = await addDoc(collection(db, 'homework'), docData);
     return ref.id;
@@ -1413,7 +1525,8 @@ export async function createResource(teacherId: string, input: ResourceInput): P
   }
 
   try {
-    const ref = await addDoc(collection(db, 'resources'), {
+    const accessMeta = await fetchStudentAccessMetadata(input.studentId);
+    const docData: Record<string, unknown> = {
       teacherId,
       studentId: input.studentId,
       subject: input.subject,
@@ -1423,7 +1536,11 @@ export async function createResource(teacherId: string, input: ResourceInput): P
       notes: clampString(input.notes, BLUEPRINT_LIMITS.resource.notesMax),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (accessMeta.assignedTeacherIds) docData.assignedTeacherIds = accessMeta.assignedTeacherIds;
+    if (accessMeta.learnerAccessUids) docData.learnerAccessUids = accessMeta.learnerAccessUids;
+
+    const ref = await addDoc(collection(db, 'resources'), docData);
     return ref.id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, 'resources');
@@ -1650,6 +1767,7 @@ export async function createMonthlyReport(
 ): Promise<string> {
   const fields = clampMonthlyDraftPayload(input);
   try {
+    const accessMeta = await fetchStudentAccessMetadata(input.studentId);
     const payload: Record<string, unknown> = {
       teacherId,
       studentId: input.studentId,
@@ -1658,6 +1776,8 @@ export async function createMonthlyReport(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
+    if (accessMeta.assignedTeacherIds) payload.assignedTeacherIds = accessMeta.assignedTeacherIds;
+    if (accessMeta.learnerAccessUids) payload.learnerAccessUids = accessMeta.learnerAccessUids;
     if (input.status === MonthlyReportStatus.APPROVED) {
       payload.approvedAt = serverTimestamp();
     }
@@ -2022,6 +2142,9 @@ export async function createIntegrationResource(
   }
 
   try {
+    const accessMeta = await fetchStudentAccessMetadata(input.studentId);
+    if (accessMeta.assignedTeacherIds) payload.assignedTeacherIds = accessMeta.assignedTeacherIds;
+    if (accessMeta.learnerAccessUids) payload.learnerAccessUids = accessMeta.learnerAccessUids;
     const ref = await addDoc(collection(db, 'integrationResources'), payload);
     return ref.id;
   } catch (error) {

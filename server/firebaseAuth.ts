@@ -9,6 +9,37 @@ const __dirname = path.dirname(__filename);
 const GOOGLE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 
+const BOOTSTRAP_OWNER_EMAIL = 'scophiej2@gmail.com';
+
+export interface TeacherPermissionsPayload {
+  canManageStudents: boolean;
+  canManageLessonPlans: boolean;
+  canManageClassReports: boolean;
+  canUseAiReports: boolean;
+  canManageHomework: boolean;
+  canManageMonthlyReports: boolean;
+  canManageIntegrations: boolean;
+}
+
+const FULL_OWNER_PERMISSIONS: TeacherPermissionsPayload = {
+  canManageStudents: true,
+  canManageLessonPlans: true,
+  canManageClassReports: true,
+  canUseAiReports: true,
+  canManageHomework: true,
+  canManageMonthlyReports: true,
+  canManageIntegrations: true,
+};
+
+export class HttpAuthError extends Error {
+  statusCode: number;
+
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+}
+
 interface CertCache {
   certs: Record<string, string>;
   expiresAt: number;
@@ -16,17 +47,22 @@ interface CertCache {
 
 let certCache: CertCache | null = null;
 
-function readFirebaseProjectId(): string {
+function readFirebaseConfig(): { projectId: string; firestoreDatabaseId: string } {
   const envProjectId = process.env.FIREBASE_PROJECT_ID?.trim();
-  if (envProjectId) return envProjectId;
-
   const configPath = path.resolve(__dirname, '..', 'firebase-applet-config.json');
   const raw = fs.readFileSync(configPath, 'utf8');
-  const parsed = JSON.parse(raw) as { projectId?: string };
-  if (!parsed.projectId) {
+  const parsed = JSON.parse(raw) as {
+    projectId?: string;
+    firestoreDatabaseId?: string;
+  };
+  const projectId = envProjectId || parsed.projectId;
+  if (!projectId) {
     throw new Error('Firebase projectId is missing in firebase-applet-config.json.');
   }
-  return parsed.projectId;
+  return {
+    projectId,
+    firestoreDatabaseId: parsed.firestoreDatabaseId?.trim() || '(default)',
+  };
 }
 
 function decodeBase64Url(input: string): Buffer {
@@ -61,19 +97,28 @@ async function getGooglePublicCerts(): Promise<Record<string, string>> {
 export interface VerifiedTeacherToken {
   uid: string;
   email?: string;
+  rawToken: string;
+}
+
+export interface VerifiedStaffContext {
+  uid: string;
+  email?: string;
+  role: 'owner' | 'teacher';
+  status: 'active';
+  permissions: TeacherPermissionsPayload;
 }
 
 export async function verifyFirebaseBearerToken(
   authorizationHeader: string | undefined
 ): Promise<VerifiedTeacherToken> {
   if (!authorizationHeader || !authorizationHeader.startsWith('Bearer ')) {
-    throw new Error('Authentication required. Please sign in again.');
+    throw new HttpAuthError(401, 'Authentication required. Please sign in again.');
   }
 
   const token = authorizationHeader.slice('Bearer '.length).trim();
   const segments = token.split('.');
   if (segments.length !== 3) {
-    throw new Error('Invalid authentication token format.');
+    throw new HttpAuthError(401, 'Invalid authentication token format.');
   }
 
   const [headerB64, payloadB64, signatureB64] = segments;
@@ -93,17 +138,17 @@ export async function verifyFirebaseBearerToken(
     header = JSON.parse(decodeBase64Url(headerB64).toString('utf8'));
     payload = JSON.parse(decodeBase64Url(payloadB64).toString('utf8'));
   } catch {
-    throw new Error('Unable to decode authentication token.');
+    throw new HttpAuthError(401, 'Unable to decode authentication token.');
   }
 
   if (header.alg !== 'RS256' || !header.kid) {
-    throw new Error('Unsupported authentication token algorithm.');
+    throw new HttpAuthError(401, 'Unsupported authentication token algorithm.');
   }
 
   const certs = await getGooglePublicCerts();
   const pem = certs[header.kid];
   if (!pem) {
-    throw new Error('Authentication key could not be verified. Please sign in again.');
+    throw new HttpAuthError(401, 'Authentication key could not be verified. Please sign in again.');
   }
 
   const verifier = crypto.createVerify('RSA-SHA256');
@@ -111,35 +156,137 @@ export async function verifyFirebaseBearerToken(
   verifier.end();
   const signatureValid = verifier.verify(pem, decodeBase64Url(signatureB64));
   if (!signatureValid) {
-    throw new Error('Invalid authentication token signature.');
+    throw new HttpAuthError(401, 'Invalid authentication token signature.');
   }
 
-  const projectId = readFirebaseProjectId();
+  const { projectId } = readFirebaseConfig();
   const expectedIssuer = `https://securetoken.google.com/${projectId}`;
   const nowSec = Math.floor(Date.now() / 1000);
 
   if (payload.aud !== projectId) {
-    throw new Error('Authentication token audience mismatch.');
+    throw new HttpAuthError(401, 'Authentication token audience mismatch.');
   }
   if (payload.iss !== expectedIssuer) {
-    throw new Error('Authentication token issuer mismatch.');
+    throw new HttpAuthError(401, 'Authentication token issuer mismatch.');
   }
   const uid = payload.sub || payload.user_id || '';
   if (!uid || uid.length > 128) {
-    throw new Error('Authentication token subject is missing.');
+    throw new HttpAuthError(401, 'Authentication token subject is missing.');
   }
   if (typeof payload.exp !== 'number' || payload.exp <= nowSec) {
-    throw new Error('Your sign-in session has expired. Please refresh and try again.');
+    throw new HttpAuthError(401, 'Your sign-in session has expired. Please refresh and try again.');
   }
   if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) {
-    throw new Error('Authentication token issue time is invalid.');
+    throw new HttpAuthError(401, 'Authentication token issue time is invalid.');
   }
   if (payload.email_verified !== true) {
-    throw new Error('A verified Google account is required.');
+    throw new HttpAuthError(401, 'A verified Google account is required.');
   }
 
   return {
     uid,
     email: payload.email,
+    rawToken: token,
+  };
+}
+
+interface FirestoreRestValue {
+  stringValue?: string;
+  booleanValue?: boolean;
+  mapValue?: { fields?: Record<string, FirestoreRestValue> };
+}
+
+export async function verifyStaffAuthorization(
+  authorizationHeader: string | undefined,
+  requiredPermission?: keyof TeacherPermissionsPayload
+): Promise<VerifiedStaffContext> {
+  const verified = await verifyFirebaseBearerToken(authorizationHeader);
+  const normalizedEmail = (verified.email || '').trim().toLowerCase();
+
+  if (normalizedEmail === BOOTSTRAP_OWNER_EMAIL) {
+    return {
+      uid: verified.uid,
+      email: verified.email,
+      role: 'owner',
+      status: 'active',
+      permissions: FULL_OWNER_PERMISSIONS,
+    };
+  }
+
+  const { projectId, firestoreDatabaseId } = readFirebaseConfig();
+  const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    projectId
+  )}/databases/${encodeURIComponent(
+    firestoreDatabaseId
+  )}/documents/platformUsers/${encodeURIComponent(verified.uid)}`;
+
+  let resp: Response;
+  try {
+    resp = await fetch(docUrl, {
+      headers: {
+        Authorization: `Bearer ${verified.rawToken}`,
+      },
+    });
+  } catch {
+    throw new HttpAuthError(
+      503,
+      'Unable to verify teacher role permissions right now. Please try again.'
+    );
+  }
+
+  if (resp.status === 404 || resp.status === 403) {
+    throw new HttpAuthError(
+      403,
+      'Teacher or Owner authorization is required to perform this action.'
+    );
+  }
+  if (!resp.ok) {
+    throw new HttpAuthError(503, 'Unable to verify staff role from Firestore.');
+  }
+
+  const docJson = (await resp.json()) as {
+    fields?: Record<string, FirestoreRestValue>;
+  };
+  const fields = docJson.fields ?? {};
+  const role = fields.role?.stringValue || '';
+  const status = fields.status?.stringValue || '';
+
+  if (status !== 'active') {
+    throw new HttpAuthError(
+      403,
+      'This staff account is currently suspended or awaiting activation.'
+    );
+  }
+  if (role !== 'owner' && role !== 'teacher') {
+    throw new HttpAuthError(
+      403,
+      'Student and parent accounts cannot access teacher administration or AI generation endpoints.'
+    );
+  }
+
+  const permFields = fields.permissions?.mapValue?.fields ?? {};
+  const permissions: TeacherPermissionsPayload = {
+    canManageStudents: Boolean(permFields.canManageStudents?.booleanValue),
+    canManageLessonPlans: Boolean(permFields.canManageLessonPlans?.booleanValue),
+    canManageClassReports: Boolean(permFields.canManageClassReports?.booleanValue),
+    canUseAiReports: Boolean(permFields.canUseAiReports?.booleanValue),
+    canManageHomework: Boolean(permFields.canManageHomework?.booleanValue),
+    canManageMonthlyReports: Boolean(permFields.canManageMonthlyReports?.booleanValue),
+    canManageIntegrations: Boolean(permFields.canManageIntegrations?.booleanValue),
+  };
+
+  if (role === 'teacher' && requiredPermission && !permissions[requiredPermission]) {
+    throw new HttpAuthError(
+      403,
+      'Your teacher permissions do not currently include access to this capability.'
+    );
+  }
+
+  return {
+    uid: verified.uid,
+    email: verified.email,
+    role,
+    status: 'active',
+    permissions: role === 'owner' ? FULL_OWNER_PERMISSIONS : permissions,
   };
 }

@@ -288,7 +288,193 @@ export type NavTab =
   | 'class-sessions'
   | 'homework'
   | 'monthly-reports'
-  | 'integrations';
+  | 'integrations'
+  | 'announcements'
+  | 'profile'
+  | 'owner-admin';
+
+export type LearnerNavTab =
+  | 'dashboard'
+  | 'schedule'
+  | 'homework'
+  | 'resources'
+  | 'reports'
+  | 'achievements'
+  | 'notifications'
+  | 'profile';
+
+export type PortalExperience = 'public' | 'learner' | 'teacher';
+
+export enum PlatformRole {
+  OWNER = 'owner',
+  TEACHER = 'teacher',
+  STUDENT = 'student',
+  PARENT = 'parent',
+}
+
+export enum PlatformAccountStatus {
+  ACTIVE = 'active',
+  PENDING = 'pending',
+  SUSPENDED = 'suspended',
+}
+
+export interface TeacherPermissions {
+  canManageStudents: boolean;
+  canManageLessonPlans: boolean;
+  canManageClassReports: boolean;
+  canUseAiReports: boolean;
+  canManageHomework: boolean;
+  canManageMonthlyReports: boolean;
+  canManageIntegrations: boolean;
+}
+
+export const DEFAULT_TEACHER_PERMISSIONS: TeacherPermissions = {
+  canManageStudents: true,
+  canManageLessonPlans: true,
+  canManageClassReports: true,
+  canUseAiReports: true,
+  canManageHomework: true,
+  canManageMonthlyReports: true,
+  canManageIntegrations: true,
+};
+
+export const LEARNER_NO_TEACHER_PERMISSIONS: TeacherPermissions = {
+  canManageStudents: false,
+  canManageLessonPlans: false,
+  canManageClassReports: false,
+  canUseAiReports: false,
+  canManageHomework: false,
+  canManageMonthlyReports: false,
+  canManageIntegrations: false,
+};
+
+export interface NotificationPrefs {
+  homeworkAlerts: boolean;
+  reportAlerts: boolean;
+  announcementAlerts: boolean;
+}
+
+export interface PlatformUser {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: PlatformRole;
+  status: PlatformAccountStatus;
+  permissions: TeacherPermissions;
+  linkedStudentIds: string[];
+  inviteId?: string;
+  phone?: string;
+  bio?: string;
+  gradeOrTitle?: string;
+  notificationPrefs?: NotificationPrefs;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export enum TeacherInviteStatus {
+  PENDING = 'pending',
+  ACCEPTED = 'accepted',
+  REVOKED = 'revoked',
+}
+
+export interface TeacherInvite {
+  id: string;
+  email: string;
+  displayName: string;
+  status: TeacherInviteStatus;
+  permissions: TeacherPermissions;
+  invitedByUid: string;
+  acceptedByUid?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface StudentInvite {
+  id: string; // Uppercase alphanumeric invite code, e.g., YC-TAHIR-4829
+  studentId: string;
+  studentName: string;
+  teacherId: string;
+  allowedRole: 'student' | 'parent' | 'any';
+  active: boolean;
+  expiresAtIso?: string;
+  createdByUid: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export enum LearnerLinkRequestStatus {
+  PENDING = 'pending',
+  APPROVED = 'approved',
+  REJECTED = 'rejected',
+}
+
+export interface LearnerLinkRequest {
+  id: string;
+  requesterUid: string;
+  requesterEmail: string;
+  requesterName: string;
+  requesterRole: 'student' | 'parent';
+  requestedStudentName: string;
+  inviteCode?: string;
+  studentId?: string;
+  teacherId?: string;
+  status: LearnerLinkRequestStatus;
+  reviewNote?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type AnnouncementCategory =
+  | 'general'
+  | 'schedule'
+  | 'homework'
+  | 'achievement'
+  | 'system';
+
+export type AnnouncementAudience = 'all' | 'learners' | 'teachers' | 'student';
+
+export interface PlatformAnnouncement {
+  id: string;
+  teacherId: string;
+  authorName: string;
+  authorRole: 'owner' | 'teacher';
+  title: string;
+  body: string;
+  category: AnnouncementCategory;
+  audience: AnnouncementAudience;
+  studentId?: string;
+  studentName?: string;
+  learnerAccessUids: string[];
+  staffAccessUids?: string[];
+  publishedAtIso: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PlatformSettings {
+  id: string;
+  platformName: string;
+  tagline: string;
+  supportEmail: string;
+  registrationMode: 'open_learner_signup' | 'invite_only';
+  globalBanner: string;
+  defaultSubjects: Subject[];
+  updatedByUid: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ActivityAuditLog {
+  id: string;
+  actorUid: string;
+  actorEmail: string;
+  actorRole: PlatformRole;
+  action: string;
+  targetType: string;
+  targetId: string;
+  summary: string;
+  createdAt?: Timestamp;
+}
 
 export interface TeacherProfile {
   uid: string;
@@ -302,6 +488,12 @@ export interface TeacherProfile {
 export interface Student {
   id: string;
   teacherId: string;
+  assignedTeacherIds?: string[];
+  studentEmail?: string;
+  guardianEmails?: string[];
+  authorizedEmails?: string[];
+  learnerAccessUids?: string[];
+  lastClaimedInviteCode?: string;
   fullName: string;
   subjects: Subject[];
   age?: string;
@@ -322,6 +514,8 @@ export interface Student {
 export interface LessonPlan {
   id: string;
   teacherId: string;
+  assignedTeacherIds?: string[];
+  learnerAccessUids?: string[];
   studentId: string;
   studentName: string;
   subject: Subject;
@@ -346,6 +540,7 @@ export interface LessonPlan {
 export interface ClassReport {
   id: string;
   teacherId: string;
+  assignedTeacherIds?: string[];
   studentId: string;
   studentName: string;
   subject: Subject;
@@ -394,6 +589,8 @@ export interface AiReportDraft {
 export interface ApprovedAiReport extends AiReportDraft {
   id: string;
   teacherId: string;
+  assignedTeacherIds?: string[];
+  learnerAccessUids?: string[];
   studentId: string;
   classReportId: string;
   sessionDate: string;
@@ -406,6 +603,8 @@ export interface ApprovedAiReport extends AiReportDraft {
 export interface Homework {
   id: string;
   teacherId: string;
+  assignedTeacherIds?: string[];
+  learnerAccessUids?: string[];
   studentId: string;
   studentName: string;
   subject: Subject;
@@ -431,6 +630,8 @@ export interface Homework {
 export interface StudentResource {
   id: string;
   teacherId: string;
+  assignedTeacherIds?: string[];
+  learnerAccessUids?: string[];
   studentId: string;
   subject: Subject;
   title: string;
@@ -489,6 +690,8 @@ export interface MonthlyReportDraft {
 export interface MonthlyReport extends MonthlyReportDraft {
   id: string;
   teacherId: string;
+  assignedTeacherIds?: string[];
+  learnerAccessUids?: string[];
   studentId: string;
   status: MonthlyReportStatus;
   approvedAt?: Timestamp;
@@ -524,6 +727,8 @@ export interface TeacherIntegration {
 export interface IntegrationResource {
   id: string;
   teacherId: string;
+  assignedTeacherIds?: string[];
+  learnerAccessUids?: string[];
   providerId: string;
   integrationId?: string;
   externalId?: string;
@@ -620,6 +825,42 @@ export const BLUEPRINT_LIMITS = {
     learningGoalsMax: 1500,
     progressSummaryMax: 2000,
     levelMax: 120,
+    emailMax: 160,
+    maxAssignedTeachers: 5,
+    maxLearnerAccessUids: 6,
+    maxAuthorizedEmails: 6,
+  },
+  platformUser: {
+    displayNameMax: 120,
+    emailMax: 160,
+    phoneMax: 40,
+    bioMax: 1000,
+    gradeOrTitleMax: 120,
+    maxLinkedStudents: 20,
+  },
+  announcement: {
+    titleMax: 180,
+    bodyMax: 4000,
+    authorNameMax: 120,
+    isoTimestampMax: 40,
+    maxLearnerAccessUids: 30,
+  },
+  platformSettings: {
+    platformNameMax: 120,
+    taglineMax: 240,
+    supportEmailMax: 160,
+    globalBannerMax: 500,
+  },
+  auditLog: {
+    actionMax: 80,
+    targetTypeMax: 60,
+    targetIdMax: 128,
+    summaryMax: 500,
+  },
+  learnerLinkRequest: {
+    requestedStudentNameMax: 120,
+    inviteCodeMax: 60,
+    reviewNoteMax: 500,
   },
   lessonPlan: {
     topicMax: 200,
