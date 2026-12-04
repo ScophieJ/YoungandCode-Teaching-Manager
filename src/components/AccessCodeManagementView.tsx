@@ -1003,7 +1003,7 @@ export function AccessCodeManagementView({
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => void handleReplaceCode(code)
+                            onClick={() => void handleReplaceCode(code)}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors disabled:opacity-60"
                           >
                             <RefreshCw className="w-3.5 h-3.5" />
