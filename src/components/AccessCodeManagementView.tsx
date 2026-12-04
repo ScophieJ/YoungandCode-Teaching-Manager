@@ -30,6 +30,7 @@ import {
   generateLearnerAccessCodeApi,
   isBootstrapOwnerEmail,
   revokeLearnerAccessCodeApi,
+  retrieveLearnerAccessCodeApi,
   type GeneratedAccessCodeResponse,
 } from '../lib/platformService';
 import {
@@ -134,6 +135,8 @@ export function AccessCodeManagementView({
   // One-time plaintext reveal store (ephemeral in memory only)
   const [revealedCodes, setRevealedCodes] = useState<GeneratedAccessCodeResponse[]>([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [recoveredCodes, setRecoveredCodes] = useState<Record<string, string>>({});
+  const [revealingHash, setRevealingHash] = useState<string | null>(null);
 
   // Filters & revocation state
   const [searchQuery, setSearchQuery] = useState('');
@@ -317,6 +320,20 @@ export function AccessCodeManagementView({
       );
     } finally {
       setBusyHash(null);
+    }
+  };
+
+  const handleRevealCode = async (codeHash: string) => {
+    if (!canManageCodes || recoveredCodes[codeHash]) return;
+    setErrorMsg(null);
+    setRevealingHash(codeHash);
+    try {
+      const result = await retrieveLearnerAccessCodeApi(firebaseUser, codeHash);
+      setRecoveredCodes((prev) => ({ ...prev, [codeHash]: result.code }));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to retrieve access code.');
+    } finally {
+      setRevealingHash(null);
     }
   };
 
@@ -965,10 +982,28 @@ export function AccessCodeManagementView({
 
                       {effectiveStatus === 'unused' && (
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {recoveredCodes[code.id] ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <code className="font-mono text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] select-all">{recoveredCodes[code.id]}</code>
+                              <button type="button" onClick={() => void copyText(code.id, recoveredCodes[code.id])} className={SECONDARY_BTN_CLASS}>
+                                <Copy className="w-3.5 h-3.5" /> {copiedKey === code.id ? 'Copied' : 'Copy'}
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={revealingHash === code.id}
+                              onClick={() => void handleRevealCode(code.id)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 rounded-lg disabled:opacity-60"
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                              {revealingHash === code.id ? 'Loading...' : 'Show code'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => void handleReplaceCode(code)}
+                            onClick={() => void handleReplaceCode(code)
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors disabled:opacity-60"
                           >
                             <RefreshCw className="w-3.5 h-3.5" />
