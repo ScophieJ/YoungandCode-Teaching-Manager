@@ -6,11 +6,13 @@ import {
   CheckSquare,
   FileBarChart2,
   FolderOpen,
+  GraduationCap,
   Layers,
   LayoutDashboard,
   LogOut,
   Menu,
   User as UserIcon,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -21,6 +23,7 @@ import {
   type Student,
 } from '../../types/teaching';
 import { getStudentInitials } from '../../lib/uiTokens';
+import { PWAInstallButton } from '../PWAInstallButton';
 import { ThemeToggle } from '../ThemeToggle';
 import { ZetaHubLogo } from '../ZetaHubLogo';
 
@@ -34,6 +37,7 @@ interface LearnerPortalShellProps {
   onSelectStudentId: (id: string) => void;
   pendingHomeworkCount: number;
   alertCount: number;
+  unreadPaymentCount?: number;
   onSignOut: () => Promise<void>;
   children: ReactNode;
 }
@@ -42,8 +46,11 @@ const LEARNER_NAV: Array<{
   id: LearnerNavTab;
   label: string;
   icon: typeof LayoutDashboard;
+  parentOnly?: boolean;
 }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'enrol', label: 'Programmes & Enrol', icon: GraduationCap, parentOnly: true },
+  { id: 'payments', label: 'Payments & Receipts', icon: Wallet, parentOnly: true },
   { id: 'curriculum', label: 'Courses & Schemes', icon: Layers },
   { id: 'schedule', label: 'Schedule', icon: CalendarClock },
   { id: 'homework', label: 'Homework', icon: CheckSquare },
@@ -64,15 +71,19 @@ export function LearnerPortalShell({
   onSelectStudentId,
   pendingHomeworkCount,
   alertCount,
+  unreadPaymentCount = 0,
   onSignOut,
   children,
 }: LearnerPortalShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
+  const isParent = platformUser.role === PlatformRole.PARENT;
+  const visibleNav = LEARNER_NAV.filter((item) => !item.parentOnly || isParent);
+
   const initials = getStudentInitials(platformUser.displayName || 'Learner');
   const roleLabel =
-    platformUser.role === PlatformRole.PARENT ? 'Parent / Guardian' : 'Student Account';
+    isParent ? 'Parent / Guardian' : 'Student Account';
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -138,6 +149,7 @@ export function LearnerPortalShell({
                 </div>
               )}
 
+              <PWAInstallButton variant="header" />
               <ThemeToggle variant="compact" />
 
               <div className="hidden md:flex items-center gap-2 pl-2.5 border-l border-[#6D28D9]/12 dark:border-white/10">
@@ -175,7 +187,7 @@ export function LearnerPortalShell({
             className="hidden lg:flex items-center gap-1.5 pb-3 overflow-x-auto"
             aria-label="Learner portal navigation"
           >
-            {LEARNER_NAV.map((item) => {
+            {visibleNav.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
@@ -200,6 +212,17 @@ export function LearnerPortalShell({
                       }`}
                     >
                       {pendingHomeworkCount}
+                    </span>
+                  )}
+                  {item.id === 'payments' && unreadPaymentCount > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded-md ${
+                        active
+                          ? 'bg-[#F97316] text-white'
+                          : 'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#EA580C] dark:text-[#FDBA74]'
+                      }`}
+                    >
+                      {unreadPaymentCount}
                     </span>
                   )}
                   {item.id === 'notifications' && alertCount > 0 && (
@@ -244,7 +267,7 @@ export function LearnerPortalShell({
               </div>
             )}
             <div className="grid grid-cols-2 gap-2">
-              {LEARNER_NAV.map((item) => {
+              {visibleNav.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
                 return (
@@ -270,10 +293,19 @@ export function LearnerPortalShell({
                         {pendingHomeworkCount}
                       </span>
                     )}
+                    {item.id === 'payments' && unreadPaymentCount > 0 && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded bg-[#F97316] text-white shrink-0">
+                        {unreadPaymentCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </div>
+            <PWAInstallButton
+              variant="mobile-menu"
+              onAction={() => setMobileOpen(false)}
+            />
             <button
               type="button"
               onClick={() => void handleSignOut()}

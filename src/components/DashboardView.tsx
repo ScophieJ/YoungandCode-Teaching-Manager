@@ -15,12 +15,15 @@ import {
   FileBarChart2,
   FileCheck,
   GraduationCap,
+  KeyRound,
   Layers,
   Megaphone,
   Plus,
+  ShieldCheck,
   Sparkles,
   Users,
 } from 'lucide-react';
+import { useTimeAwareGreeting } from '../lib/greeting';
 import {
   ClassReportStatus,
   DEFAULT_TEACHER_PERMISSIONS,
@@ -54,13 +57,17 @@ import {
   SUBTLE_SURFACE_CLASS,
 } from '../lib/uiTokens';
 import { VISUAL_ASSETS } from '../lib/visualAssets';
+import { DashboardHero } from './DashboardHero';
 import type { HomeworkDueDateFilter } from './HomeworkView';
 
 type DashboardHwBucket = 'pending' | 'submitted' | 'overdue' | 'upcoming';
 
 interface DashboardViewProps {
   teacherName?: string;
+  timezone?: string;
   isOwner?: boolean;
+  isAdmin?: boolean;
+  canManageAccessCodes?: boolean;
   permissions?: TeacherPermissions;
   students: Student[];
   lessonPlans: LessonPlan[];
@@ -82,16 +89,12 @@ interface DashboardViewProps {
   }) => void;
 }
 
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
 export function DashboardView({
   teacherName = 'Teacher',
+  timezone,
   isOwner = false,
+  isAdmin = false,
+  canManageAccessCodes = false,
   permissions = DEFAULT_TEACHER_PERMISSIONS,
   students,
   lessonPlans,
@@ -111,7 +114,7 @@ export function DashboardView({
 }: DashboardViewProps) {
   const [hwBucket, setHwBucket] = useState<DashboardHwBucket>('pending');
   const today = localTodayIso();
-  const firstName = teacherName.trim().split(/\s+/)[0] || 'Teacher';
+  const { headline, formattedDate } = useTimeAwareGreeting(teacherName, timezone);
 
   const canStudents = isOwner || permissions.canManageStudents;
   const canLessonPlans = isOwner || permissions.canManageLessonPlans;
@@ -171,13 +174,6 @@ export function DashboardView({
           : pendingHomework;
 
   const recentReports = canClassReports ? completedClasses.slice(0, 5) : [];
-
-  const formattedDate = new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date());
 
   const featureShortcuts: Array<{
     id: string;
@@ -249,113 +245,155 @@ export function DashboardView({
         onOpenAnalytics ? onOpenAnalytics() : onNavigate('monthly-reports'),
       visible: canMonthlyReports,
     },
+    {
+      id: 'admin-console',
+      title: 'Admin Console',
+      description: 'Role-scoped operations, link requests, and catalogue management',
+      icon: ShieldCheck,
+      iconWrapClass:
+        'bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#6D28D9] dark:text-[#C4B5FD]',
+      onClick: () => onNavigate('admin-console'),
+      visible: isAdmin || isOwner,
+    },
+    {
+      id: 'access-codes',
+      title: 'Learner Access Codes',
+      description: 'Generate, export, monitor, and revoke single-use learner codes',
+      icon: KeyRound,
+      iconWrapClass:
+        'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C]',
+      onClick: () => onNavigate('access-codes'),
+      visible: canManageAccessCodes || isOwner,
+    },
   ].filter((item) => item.visible);
 
   return (
     <div className="space-y-6">
-      {/* Executive Welcome Hero Banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#172033] via-[#2E195B] to-[#4C1D95] text-white p-6 sm:p-7 shadow-[0_18px_42px_-14px_rgba(23,32,51,0.45)]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-20 w-80 h-80 rounded-full bg-[#6D28D9]/35 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 left-1/3 w-72 h-72 rounded-full bg-[#F97316]/20 blur-3xl"
-        />
-
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-8 space-y-4">
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#FDBA74] tabular-nums">
-                {formattedDate} · {isOwner ? 'Owner & Lead Instructor' : 'Instructor Workspace'}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                {getGreeting()}, {firstName}
-              </h1>
-              <p className="text-sm text-slate-200 max-w-2xl leading-relaxed">
-                {loading
-                  ? 'Preparing your ZetaHub Acad teaching workspace...'
-                  : 'Welcome to your ZetaHub Acad teaching workspace. Check upcoming lessons, respond to recent tasks and updates, or open your dedicated academic management modules.'}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              {canClassReports && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('class-sessions')}
-                  className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0"
-                >
-                  <ClipboardCheck className="w-4 h-4" />
-                  {liveClass ? 'Resume Active Class' : 'Start a Class'}
-                </button>
-              )}
-              {canLessonPlans && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('lesson-plans')}
-                  className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
-                >
-                  <Plus className="w-4 h-4" />
-                  Plan Lesson
-                </button>
-              )}
-              {canHomework && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('homework')}
-                  className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
-                >
-                  <CheckSquare className="w-4 h-4" />
-                  Assign Homework
-                </button>
-              )}
-              {canMonthlyReports && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenAnalytics ? onOpenAnalytics() : onNavigate('monthly-reports')
-                  }
-                  className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
-                >
-                  <FileBarChart2 className="w-4 h-4" />
-                  Analytics &amp; Reports
-                </button>
-              )}
-              {isOwner && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('owner-admin')}
-                  className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-[#FDBA74] bg-white/8 hover:bg-white/15 border border-[#FDBA74]/30 rounded-xl transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Crown className="w-4 h-4" />
-                  Owner Console
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="hidden lg:block lg:col-span-4">
-            <div
-              className={`relative aspect-video rounded-xl overflow-hidden ring-1 ring-white/20 shadow-lg bg-gradient-to-br ${VISUAL_ASSETS.educatorAnalytics.fallbackGradient}`}
-            >
-              <img
-                src={VISUAL_ASSETS.educatorAnalytics.src}
-                alt={VISUAL_ASSETS.educatorAnalytics.alt}
-                loading="eager"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-center"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#172033]/80 via-transparent to-transparent" />
-              <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-semibold text-white">
-                <span className="truncate">Mathematics &amp; Technology Studio</span>
-                <span className="text-[#FDBA74] shrink-0">ZetaHub Acad</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Executive Welcome Hero */}
+      <DashboardHero
+        eyebrow={
+          isOwner
+            ? 'OWNER WORKSPACE'
+            : isAdmin
+              ? 'ADMIN WORKSPACE'
+              : 'INSTRUCTOR WORKSPACE'
+        }
+        mainHeading={`${headline}.`}
+        supportingHeading={
+          isOwner
+            ? "Let's make today a productive learning day."
+            : isAdmin
+              ? 'Keep daily operations and learner access running smoothly.'
+              : "Let's make today an inspiring learning session."
+        }
+        description={
+          loading
+            ? 'Preparing your ZetaHub Acad workspace...'
+            : isOwner
+              ? 'Your academic workspace is ready. Manage your programmes, stay on top of lessons and keep track of learning progress.'
+              : isAdmin
+                ? 'Your administration workspace is ready. Manage authorised students, learner access codes, family requests and programmes.'
+                : 'Your teaching workspace is ready. Prepare upcoming lessons, document live sessions, review homework and share progress updates.'
+        }
+        dateLabel={formattedDate}
+        roleLabel={
+          isOwner
+            ? 'Owner & Lead Instructor'
+            : isAdmin
+              ? 'Administrator'
+              : 'Instructor'
+        }
+        visual={
+          isOwner
+            ? VISUAL_ASSETS.educatorAnalytics
+            : isAdmin
+              ? VISUAL_ASSETS.heroClassroom
+              : VISUAL_ASSETS.heroWorkspace
+        }
+        visualTitle={
+          isOwner
+            ? 'Executive Academic Studio'
+            : isAdmin
+              ? 'Operations & Enrolment'
+              : 'Mathematics & Technology Studio'
+        }
+        actions={
+          <>
+            {canClassReports && (
+              <button
+                type="button"
+                onClick={() => onNavigate('class-sessions')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0"
+              >
+                <ClipboardCheck className="w-4 h-4" />
+                {liveClass ? 'Resume Active Class' : 'Start a Class'}
+              </button>
+            )}
+            {canLessonPlans && (
+              <button
+                type="button"
+                onClick={() => onNavigate('lesson-plans')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+              >
+                <Plus className="w-4 h-4" />
+                Plan Lesson
+              </button>
+            )}
+            {canHomework && (
+              <button
+                type="button"
+                onClick={() => onNavigate('homework')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+              >
+                <CheckSquare className="w-4 h-4" />
+                Assign Homework
+              </button>
+            )}
+            {canMonthlyReports && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenAnalytics ? onOpenAnalytics() : onNavigate('monthly-reports')
+                }
+                className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+              >
+                <FileBarChart2 className="w-4 h-4" />
+                Analytics &amp; Reports
+              </button>
+            )}
+            {(isAdmin || isOwner) && (
+              <button
+                type="button"
+                onClick={() => onNavigate('admin-console')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                Admin Console
+              </button>
+            )}
+            {(canManageAccessCodes || isOwner) && (
+              <button
+                type="button"
+                onClick={() => onNavigate('access-codes')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+              >
+                <KeyRound className="w-4 h-4" />
+                Access Codes
+              </button>
+            )}
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => onNavigate('owner-admin')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-[#FDBA74] bg-white/8 hover:bg-white/15 border border-[#FDBA74]/30 rounded-xl transition-colors whitespace-nowrap shrink-0"
+              >
+                <Crown className="w-4 h-4" />
+                Owner Console
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Live class banner */}
       {liveClass && (

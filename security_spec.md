@@ -51,3 +51,7 @@
 33. **Orphaned Student Enrollment**: Teacher attempts to create `/studentEnrollments/enr_bad` referencing an unowned `studentId`. -> `PERMISSION_DENIED`.
 34. **Learner Mutating Curriculum Topics/Progress**: Linked learner attempts to update `/studentCurricula/cur_1` changing `topics` or `progressPercent`. -> `PERMISSION_DENIED`.
 35. **Cross-Tenant Enrollment List Query**: Teacher attempts to query `/studentEnrollments` without matching `teacherId` or `assignedTeacherIds`. -> `PERMISSION_DENIED`.
+36. **Teacher Applicant Self-Approval**: Prospective teacher creates or updates `/teacherApplications/{appId}` with `status: "approved"` or without matching `applicantUid == request.auth.uid` and verified email. -> `PERMISSION_DENIED`.
+37. **Admin Privilege Escalation via Invite**: Admin with `canManageTeachers` attempts to create a `/teacherInvites/{inviteId}` with `inviteRole: "admin"` or `adminScopes`. -> `PERMISSION_DENIED` (only `'teacher'` invites allowed).
+38. **Parent Issuing Code for Unlinked Student or Parent Role**: Active parent attempts to create `/learnerAccessCodes/{codeHash}` with `allowedRole: "parent"` or for a `studentId` whose `learnerAccessUids` does not contain their UID. -> `PERMISSION_DENIED`.
+39. **Non-Staff Reading Staff Notifications**: Student, Parent, or regular Teacher attempts to read or list `/staffNotifications`. -> `PERMISSION_DENIED`.

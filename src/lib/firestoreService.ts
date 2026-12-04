@@ -542,6 +542,28 @@ function sanitizeEmailList(list: string[] | undefined, max: number): string[] {
   ).slice(0, max);
 }
 
+export async function fetchActiveAdminUidsBestEffort(): Promise<string[]> {
+  try {
+    const snap = await getDoc(doc(db, 'adminDirectory', 'active'));
+    if (!snap.exists()) return [];
+    const data = snap.data() as { activeAdminUids?: unknown };
+    if (!Array.isArray(data.activeAdminUids)) return [];
+    return Array.from(
+      new Set(
+        data.activeAdminUids.filter(
+          (id): id is string =>
+            typeof id === 'string' &&
+            id.length >= 1 &&
+            id.length <= 128 &&
+            BLUEPRINT_LIMITS.idPattern.test(id)
+        )
+      )
+    ).slice(0, BLUEPRINT_LIMITS.student.maxAdminAccessUids);
+  } catch {
+    return [];
+  }
+}
+
 export async function createStudent(teacherId: string, input: StudentInput): Promise<string> {
   const fullName = clampString(input.fullName, BLUEPRINT_LIMITS.student.fullNameMax);
   if (!fullName) throw new Error('Student name is required.');
@@ -556,6 +578,7 @@ export async function createStudent(teacherId: string, input: StudentInput): Pro
     [...(input.authorizedEmails ?? []), ...(studentEmail ? [studentEmail] : []), ...guardianEmails],
     BLUEPRINT_LIMITS.student.maxAuthorizedEmails
   );
+  const adminAccessUids = await fetchActiveAdminUidsBestEffort();
 
   try {
     const payload: Record<string, unknown> = {
@@ -584,6 +607,7 @@ export async function createStudent(teacherId: string, input: StudentInput): Pro
     if (studentEmail) payload.studentEmail = studentEmail;
     if (guardianEmails.length > 0) payload.guardianEmails = guardianEmails;
     if (authorizedEmails.length > 0) payload.authorizedEmails = authorizedEmails;
+    if (adminAccessUids.length > 0) payload.adminAccessUids = adminAccessUids;
 
     const ref = await addDoc(collection(db, 'students'), payload);
     return ref.id;

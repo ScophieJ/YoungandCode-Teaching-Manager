@@ -102,7 +102,7 @@ export function HeroAcademicGraphic() {
               {/* Floating geometric Z emblem badge inside SVG */}
               <g transform="translate(342, 92)">
                 <rect width="84" height="54" rx="10" className="fill-white/95 dark:fill-slate-900/95" stroke="currentColor" strokeOpacity="0.16" />
-                <text x="12" y="23" className="fill-slate-400 dark:fill-slate-500" fontSize="9" fontFamily="Plus Jakarta Sans, sans-serif" fontWeight="600">
+                <text x="12" y="23" className="fill-slate-400 dark:fill-slate-500" fontSize="9" fontFamily="Manrope, sans-serif" fontWeight="600">
                   FORMULA
                 </text>
                 <text x="12" y="40" className="fill-slate-800 dark:fill-slate-100" fontSize="13" fontFamily="JetBrains Mono, monospace" fontWeight="600">

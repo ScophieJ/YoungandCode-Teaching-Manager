@@ -10,17 +10,23 @@ import {
 } from './lib/firestoreService';
 import {
   autoLinkPreAuthorizedStudents,
+  claimLearnerAccessCodeApi,
   DEFAULT_PLATFORM_SETTINGS,
   isBootstrapOwnerEmail,
   reconcileStudentLearnerAccess,
+  reportSecurityEventBestEffort,
   resolvePlatformUser,
+  subscribeAdminWorkspace,
+  subscribeLearnerAccessCodes,
   subscribeLearnerLinkRequests,
   subscribeLearnerWorkspace,
   subscribeOwnPlatformUser,
+  subscribeOwnTeacherApplication,
   subscribeOwnerGovernance,
   subscribePlatformSettings,
   subscribeStaffAnnouncements,
-  subscribeStudentInvites,
+  subscribeStaffNotifications,
+  subscribeTeacherApplications,
 } from './lib/platformService';
 import {
   ensureCatalogueAndTemplatesSeeded,
@@ -30,12 +36,25 @@ import {
   subscribeTeacherEnrollments,
 } from './lib/curriculumService';
 import {
+  subscribeAllPaymentAgreements,
+  subscribeAllPaymentTransactions,
+  subscribeParentPaymentAgreements,
+  subscribeParentPaymentNotifications,
+  subscribeParentPaymentTransactions,
+  subscribePaymentGatewayConfig,
+  subscribePricingHistory,
+  subscribeProgrammePricing,
+  verifyAndFinalizeCheckout,
+} from './lib/paymentService';
+import {
   ClassReportStatus,
+  CurriculumFrameworkId,
   getEffectiveHomeworkStatus,
   HomeworkStatus,
   isScheduledLessonStatus,
   LearnerLinkRequestStatus,
   MonthlyReportStatus,
+  NONE_ADMIN_SCOPES,
   PlatformAccountStatus,
   PlatformRole,
   Subject,
@@ -49,22 +68,34 @@ import {
   type CurriculumTemplate,
   type Homework,
   type IntegrationResource,
+  type LearnerAccessCode,
   type LearnerLinkRequest,
   type LearnerNavTab,
   type LessonPlan,
   type MonthlyReport,
   type NavTab,
+  type PaymentAgreement,
+  type PaymentGatewayConfig,
+  type PaymentNotification,
+  type PaymentTransaction,
   type PlatformAnnouncement,
   type PlatformSettings,
   type PlatformUser,
+  type PricingHistoryRecord,
+  type ProgrammePricing,
+  type StaffNotification,
   type Student,
   type StudentCurriculum,
   type StudentEnrollment,
   type StudentInvite,
   type StudentResource,
+  type TeacherApplication,
   type TeacherIntegration,
   type TeacherInvite,
 } from './types/teaching';
+import { AccessCodeManagementView } from './components/AccessCodeManagementView';
+import { AccessDeniedView } from './components/AccessDeniedView';
+import { AdminDashboardView } from './components/AdminDashboardView';
 import { AnnouncementsView } from './components/AnnouncementsView';
 import {
   ClassDocumentationView,
@@ -81,7 +112,12 @@ import {
   type ReportsSectionTab,
 } from './components/MonthlyReportsView';
 import { OwnerAdminView } from './components/OwnerAdminView';
-import { PortalEntryView, type EntryMode } from './components/PortalEntryView';
+import {
+  PENDING_ACCESS_CODE_KEY,
+  PENDING_ACCESS_CODE_MSG_KEY,
+  PortalEntryView,
+  type EntryMode,
+} from './components/PortalEntryView';
 import { Sidebar } from './components/Sidebar';
 import { StudentProfileView } from './components/StudentProfileView';
 import { StudentsView } from './components/StudentsView';
@@ -96,22 +132,111 @@ import { LearnerProfileView } from './components/learner/LearnerProfileView';
 import { LearnerReportsView } from './components/learner/LearnerReportsView';
 import { LearnerResourcesView } from './components/learner/LearnerResourcesView';
 import { LearnerScheduleView } from './components/learner/LearnerScheduleView';
+import { ParentEnrolmentView } from './components/learner/ParentEnrolmentView';
+import { ParentPaymentsView } from './components/learner/ParentPaymentsView';
+import { OfflineProtectedGate, PWAStatusBanner } from './components/PWAStatusBanner';
+import { purgeSensitiveCachesOnAuthChange, useOnlineStatus } from './lib/pwa';
 import { ThemeProvider } from './lib/theme';
 
-function readInitialEntryMode(): EntryMode {
-  if (typeof window === 'undefined') return 'public';
+type RestrictedArea = 'owner' | 'admin' | 'teacher' | 'apply-teacher' | 'learner';
+
+interface RequestedRoute {
+  area: RestrictedArea | null;
+  tab?: NavTab;
+  rawPath: string;
+}
+
+function parseRequestedRoute(): RequestedRoute {
+  if (typeof window === 'undefined') {
+    return { area: null, rawPath: '/' };
+  }
+  const pathname = window.location.pathname.toLowerCase();
   const hash = window.location.hash.toLowerCase();
   const params = new URLSearchParams(window.location.search);
   const portalParam = params.get('portal')?.toLowerCase();
-  if (hash.includes('teacher') || portalParam === 'teacher') return 'teacher';
-  if (hash.includes('learner') || portalParam === 'learner') return 'learner';
+  const tabParam = params.get('tab')?.toLowerCase() as NavTab | undefined;
+  const rawPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+  if (
+    pathname.startsWith('/apply-teacher') ||
+    hash.startsWith('#/apply-teacher') ||
+    portalParam === 'apply-teacher'
+  ) {
+    return { area: 'apply-teacher', rawPath };
+  }
+
+  if (
+    pathname.startsWith('/owner') ||
+    hash.startsWith('#/owner') ||
+    portalParam === 'owner' ||
+    tabParam === 'owner-admin'
+  ) {
+    return { area: 'owner', tab: tabParam || 'owner-admin', rawPath };
+  }
+
+  if (
+    pathname.startsWith('/admin') ||
+    hash.startsWith('#/admin') ||
+    portalParam === 'admin' ||
+    tabParam === 'admin-console' ||
+    tabParam === 'access-codes'
+  ) {
+    return { area: 'admin', tab: tabParam || 'admin-console', rawPath };
+  }
+
+  if (
+    pathname.startsWith('/teacher') ||
+    hash.startsWith('#/teacher') ||
+    portalParam === 'teacher'
+  ) {
+    return { area: 'teacher', tab: tabParam, rawPath };
+  }
+
+  if (
+    pathname.startsWith('/learner') ||
+    hash.startsWith('#/learner') ||
+    portalParam === 'learner'
+  ) {
+    return { area: 'learner', rawPath };
+  }
+
+  return { area: null, tab: tabParam, rawPath };
+}
+
+function readInitialEntryMode(): EntryMode {
+  const parsed = parseRequestedRoute();
+  if (parsed.area) return parsed.area;
   return 'public';
 }
 
 function isStaffTabPermitted(tab: NavTab, user: PlatformUser): boolean {
   if (user.role === PlatformRole.OWNER) return true;
   if (tab === 'owner-admin') return false;
+
+  const scopes = user.adminScopes ?? NONE_ADMIN_SCOPES;
+  if (user.role === PlatformRole.ADMIN) {
+    switch (tab) {
+      case 'dashboard':
+      case 'admin-console':
+      case 'announcements':
+      case 'profile':
+        return true;
+      case 'access-codes':
+        return Boolean(scopes.canManageAccessCodes);
+      case 'students':
+        return Boolean(scopes.canManageStudents);
+      case 'courses':
+        return Boolean(scopes.canManageCourses);
+      default:
+        return false;
+    }
+  }
+
+  if (user.role !== PlatformRole.TEACHER) return false;
   switch (tab) {
+    case 'admin-console':
+    case 'access-codes':
+      return false;
     case 'students':
       return user.permissions.canManageStudents;
     case 'courses':
@@ -129,23 +254,27 @@ function isStaffTabPermitted(tab: NavTab, user: PlatformUser): boolean {
     case 'dashboard':
     case 'announcements':
     case 'profile':
-    default:
       return true;
+    default:
+      return false;
   }
 }
 
 function WorkspaceApp() {
   const [entryMode, setEntryMode] = useState<EntryMode>(readInitialEntryMode);
+  const [requestedRoute, setRequestedRoute] = useState<RequestedRoute>(parseRequestedRoute);
   const [user, setUser] = useState<User | null>(null);
+  const [emailVerified, setEmailVerified] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [platformResolving, setPlatformResolving] = useState(false);
   const [platformUser, setPlatformUser] = useState<PlatformUser | null>(null);
   const [pendingTeacherInvite, setPendingTeacherInvite] = useState<TeacherInvite | null>(null);
+  const [teacherApplication, setTeacherApplication] = useState<TeacherApplication | null>(null);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(
     DEFAULT_PLATFORM_SETTINGS
   );
 
-  // Teacher / Owner Admin Portal State
+  // Teacher / Admin / Owner Admin Portal State
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [preselectedPlanStudent, setPreselectedPlanStudent] = useState<Student | null>(null);
@@ -185,6 +314,12 @@ function WorkspaceApp() {
   const [curriculumTemplates, setCurriculumTemplates] = useState<CurriculumTemplate[]>([]);
   const [enrollments, setEnrollments] = useState<StudentEnrollment[]>([]);
   const [curricula, setCurricula] = useState<StudentCurriculum[]>([]);
+  const [accessCodes, setAccessCodes] = useState<LearnerAccessCode[]>([]);
+  const [adminStudents, setAdminStudents] = useState<Student[]>([]);
+  const [adminEnrollments, setAdminEnrollments] = useState<StudentEnrollment[]>([]);
+  const [adminCurricula, setAdminCurricula] = useState<StudentCurriculum[]>([]);
+  const [teacherApplications, setTeacherApplications] = useState<TeacherApplication[]>([]);
+  const [staffNotifications, setStaffNotifications] = useState<StaffNotification[]>([]);
 
   // Owner Console State
   const [ownerUsers, setOwnerUsers] = useState<PlatformUser[]>([]);
@@ -213,26 +348,77 @@ function WorkspaceApp() {
   const [learnerLinkRequests, setLearnerLinkRequests] = useState<LearnerLinkRequest[]>([]);
   const [learnerEnrollments, setLearnerEnrollments] = useState<StudentEnrollment[]>([]);
   const [learnerCurricula, setLearnerCurricula] = useState<StudentCurriculum[]>([]);
+  const [learnerAccessCodeBanner, setLearnerAccessCodeBanner] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  // Pricing, Parent Payments & Owner Billing State
+  const [programmePricing, setProgrammePricing] = useState<ProgrammePricing[]>([]);
+  const [pricingHistory, setPricingHistory] = useState<PricingHistoryRecord[]>([]);
+  const [gatewayConfig, setGatewayConfig] = useState<PaymentGatewayConfig | null>(null);
+  const [parentAgreements, setParentAgreements] = useState<PaymentAgreement[]>([]);
+  const [parentTransactions, setParentTransactions] = useState<PaymentTransaction[]>([]);
+  const [parentNotifications, setParentNotifications] = useState<PaymentNotification[]>([]);
+  const [ownerAgreements, setOwnerAgreements] = useState<PaymentAgreement[]>([]);
+  const [ownerTransactions, setOwnerTransactions] = useState<PaymentTransaction[]>([]);
+  const [paymentVerifyBanner, setPaymentVerifyBanner] = useState<{
+    type: 'success' | 'warning' | 'error';
+    text: string;
+  } | null>(null);
 
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
 
+  const { isOnline, checking: checkingConnection, recheckConnection } = useOnlineStatus();
+  const [offlinePublicPreview, setOfflinePublicPreview] = useState(false);
+
   const lastReconcileSignatureRef = useRef<string>('');
+  const verifiedReturnRef = useRef<string>('');
+  const claimedPendingCodeRef = useRef<string>('');
+  const initializedRoleUidRef = useRef<string>('');
+  const reportedSecurityRef = useRef<string>('');
+  const lastAuthUidRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (isOnline && offlinePublicPreview) {
+      setOfflinePublicPreview(false);
+    }
+  }, [isOnline, offlinePublicPreview]);
 
   const handleChangeEntryMode = useCallback((nextMode: EntryMode) => {
+    if (nextMode !== 'public') {
+      setOfflinePublicPreview(false);
+    }
     setEntryMode(nextMode);
     if (typeof window !== 'undefined') {
       const targetHash = nextMode === 'public' ? '#/' : `#/${nextMode}`;
       if (window.location.hash !== targetHash) {
         window.history.replaceState(null, '', targetHash);
       }
+      setRequestedRoute(parseRequestedRoute());
+    }
+  }, []);
+
+  const clearRestrictedRouteUrl = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', '/#/');
+      setRequestedRoute(parseRequestedRoute());
+      setEntryMode('public');
     }
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => setEntryMode(readInitialEntryMode());
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    const syncRoute = () => {
+      setRequestedRoute(parseRequestedRoute());
+      setEntryMode(readInitialEntryMode());
+    };
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+    };
   }, []);
 
   const resetAllWorkspaceState = useCallback(() => {
@@ -254,6 +440,12 @@ function WorkspaceApp() {
     setCurriculumTemplates([]);
     setEnrollments([]);
     setCurricula([]);
+    setAccessCodes([]);
+    setAdminStudents([]);
+    setAdminEnrollments([]);
+    setAdminCurricula([]);
+    setTeacherApplications([]);
+    setStaffNotifications([]);
     setOwnerUsers([]);
     setOwnerTeacherInvites([]);
     setOwnerStudents([]);
@@ -276,6 +468,16 @@ function WorkspaceApp() {
     setLearnerLinkRequests([]);
     setLearnerEnrollments([]);
     setLearnerCurricula([]);
+    setLearnerAccessCodeBanner(null);
+    setProgrammePricing([]);
+    setPricingHistory([]);
+    setGatewayConfig(null);
+    setParentAgreements([]);
+    setParentTransactions([]);
+    setParentNotifications([]);
+    setOwnerAgreements([]);
+    setOwnerTransactions([]);
+    setPaymentVerifyBanner(null);
     setSelectedStudentId(null);
     setSelectedHomeworkId(null);
     setSelectedMonthlyReportId(null);
@@ -288,30 +490,46 @@ function WorkspaceApp() {
     setSelectedLearnerStudentId('all');
     setWorkspaceError(null);
     lastReconcileSignatureRef.current = '';
+    verifiedReturnRef.current = '';
+    claimedPendingCodeRef.current = '';
+    initializedRoleUidRef.current = '';
+    reportedSecurityRef.current = '';
   }, []);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      const nextUid = firebaseUser?.uid ?? null;
+      const uidChanged = Boolean(lastAuthUidRef.current && lastAuthUidRef.current !== nextUid);
+      lastAuthUidRef.current = nextUid;
+
       setUser(firebaseUser);
+      setEmailVerified(Boolean(firebaseUser?.emailVerified));
       setAuthReady(true);
-      if (!firebaseUser) {
+
+      if (!firebaseUser || uidChanged) {
         setPlatformUser(null);
         setPendingTeacherInvite(null);
-        setPlatformResolving(false);
+        setTeacherApplication(null);
+        setPlatformResolving(Boolean(firebaseUser));
         setPlatformSettings(DEFAULT_PLATFORM_SETTINGS);
         resetAllWorkspaceState();
+        void purgeSensitiveCachesOnAuthChange();
       }
     });
     return () => unsub();
   }, [resetAllWorkspaceState]);
 
   const refreshPlatformResolution = useCallback(async () => {
-    if (!auth.currentUser) return;
+    const current = auth.currentUser;
+    const isVerified = Boolean(current?.emailVerified);
+    setEmailVerified(isVerified);
+    if (!current || !isVerified) return;
     setPlatformResolving(true);
     try {
-      const res = await resolvePlatformUser(auth.currentUser);
+      const res = await resolvePlatformUser(current);
       setPlatformUser(res.profile);
       setPendingTeacherInvite(res.pendingTeacherInvite);
+      setTeacherApplication(res.teacherApplication);
     } catch (err) {
       setWorkspaceError(
         err instanceof Error ? err.message : 'Unable to resolve account role.'
@@ -321,9 +539,16 @@ function WorkspaceApp() {
     }
   }, []);
 
-  // Resolve platformUser & subscribe to live settings + own profile once signed in
+  // Resolve platformUser & subscribe to live settings + own profile once signed in & verified
   useEffect(() => {
     if (!authReady || !user) return;
+    if (!emailVerified) {
+      setPlatformUser(null);
+      setPendingTeacherInvite(null);
+      setTeacherApplication(null);
+      setPlatformResolving(false);
+      return;
+    }
 
     let cancelled = false;
     setPlatformResolving(true);
@@ -332,6 +557,7 @@ function WorkspaceApp() {
         if (cancelled) return;
         setPlatformUser(res.profile);
         setPendingTeacherInvite(res.pendingTeacherInvite);
+        setTeacherApplication(res.teacherApplication);
         setPlatformResolving(false);
       })
       .catch((err) => {
@@ -354,13 +580,111 @@ function WorkspaceApp() {
       unsubSettings();
       unsubProfile();
     };
-  }, [authReady, user]);
+  }, [authReady, user, emailVerified]);
+
+  // Subscribe to applicant's own TeacherApplication status when verified & awaiting review
+  useEffect(() => {
+    if (!authReady || !user || !emailVerified || platformUser) return;
+    const unsub = subscribeOwnTeacherApplication(user.uid, (app) => {
+      setTeacherApplication(app);
+      if (app?.status === 'approved') {
+        void refreshPlatformResolution();
+      }
+    });
+    return () => unsub();
+  }, [authReady, user, emailVerified, platformUser, refreshPlatformResolution]);
+
+  const adminScopesKey = JSON.stringify(platformUser?.adminScopes ?? null);
+
+  // Set default landing tab once per authenticated user/role resolution
+  useEffect(() => {
+    if (!platformUser || platformUser.status !== PlatformAccountStatus.ACTIVE) return;
+    const key = `${platformUser.uid}:${platformUser.role}`;
+    if (initializedRoleUidRef.current === key) return;
+    initializedRoleUidRef.current = key;
+
+    if (platformUser.role === PlatformRole.ADMIN) {
+      if (requestedRoute.tab && isStaffTabPermitted(requestedRoute.tab, platformUser)) {
+        setActiveTab(requestedRoute.tab);
+      } else {
+        setActiveTab('admin-console');
+      }
+    } else if (platformUser.role === PlatformRole.OWNER) {
+      if (requestedRoute.area === 'owner') {
+        setActiveTab('owner-admin');
+      } else if (requestedRoute.area === 'admin') {
+        setActiveTab(
+          requestedRoute.tab === 'access-codes' ? 'access-codes' : 'admin-console'
+        );
+      } else if (requestedRoute.tab && isStaffTabPermitted(requestedRoute.tab, platformUser)) {
+        setActiveTab(requestedRoute.tab);
+      }
+    } else if (
+      platformUser.role === PlatformRole.TEACHER &&
+      requestedRoute.tab &&
+      isStaffTabPermitted(requestedRoute.tab, platformUser)
+    ) {
+      setActiveTab(requestedRoute.tab);
+    }
+  }, [platformUser, requestedRoute]);
+
+  // Auto-claim pre-auth pending Learner Access Code for existing active Student/Parent accounts
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      !user ||
+      !platformUser ||
+      platformUser.status !== PlatformAccountStatus.ACTIVE ||
+      (platformUser.role !== PlatformRole.STUDENT &&
+        platformUser.role !== PlatformRole.PARENT)
+    ) {
+      return;
+    }
+
+    try {
+      const onboardingMsg = sessionStorage.getItem(PENDING_ACCESS_CODE_MSG_KEY);
+      if (onboardingMsg) {
+        sessionStorage.removeItem(PENDING_ACCESS_CODE_MSG_KEY);
+        const parsed = JSON.parse(onboardingMsg) as { type: 'success' | 'error'; text: string };
+        if (parsed?.text) {
+          setLearnerAccessCodeBanner(parsed);
+        }
+      }
+
+      const pendingCode = sessionStorage.getItem(PENDING_ACCESS_CODE_KEY);
+      if (!pendingCode) return;
+      const claimKey = `${user.uid}:${pendingCode}`;
+      if (claimedPendingCodeRef.current === claimKey) return;
+      claimedPendingCodeRef.current = claimKey;
+      sessionStorage.removeItem(PENDING_ACCESS_CODE_KEY);
+
+      void claimLearnerAccessCodeApi(user, pendingCode)
+        .then((res) => {
+          setLearnerAccessCodeBanner({
+            type: 'success',
+            text: `Access code ${res.maskedCode} claimed! Your account is now linked to ${res.studentName}.`,
+          });
+        })
+        .catch((err) => {
+          setLearnerAccessCodeBanner({
+            type: 'error',
+            text:
+              err instanceof Error
+                ? err.message
+                : 'Unable to claim the entered learner access code.',
+          });
+        });
+    } catch {
+      // Ignore storage parsing errors
+    }
+  }, [user, platformUser]);
 
   // Subscribe to appropriate portal workspace based on resolved role & status
   useEffect(() => {
     if (
       !authReady ||
       !user ||
+      !emailVerified ||
       !platformUser ||
       platformUser.status !== PlatformAccountStatus.ACTIVE
     ) {
@@ -406,135 +730,313 @@ function WorkspaceApp() {
         false,
         (reqs) => !cancelled && setLearnerLinkRequests(reqs)
       );
+      const unsubCatalogue = subscribeCourseCatalogue((list) => !cancelled && setCatalogCourses(list));
+      const unsubTemplates = subscribeCurriculumTemplates((list) => !cancelled && setCurriculumTemplates(list));
+      const unsubPricing = subscribeProgrammePricing((list) => !cancelled && setProgrammePricing(list));
+      const unsubGateway = subscribePaymentGatewayConfig((cfg) => !cancelled && setGatewayConfig(cfg));
+
+      let unsubAgr: (() => void) | undefined;
+      let unsubTx: (() => void) | undefined;
+      let unsubPayNotif: (() => void) | undefined;
+      if (platformUser.role === PlatformRole.PARENT) {
+        unsubAgr = subscribeParentPaymentAgreements(user.uid, (list) => !cancelled && setParentAgreements(list));
+        unsubTx = subscribeParentPaymentTransactions(user.uid, (list) => !cancelled && setParentTransactions(list));
+        unsubPayNotif = subscribeParentPaymentNotifications(user.uid, (list) => !cancelled && setParentNotifications(list));
+      }
 
       return () => {
         cancelled = true;
         unsubLearner();
         unsubReq();
+        unsubCatalogue();
+        unsubTemplates();
+        unsubPricing();
+        unsubGateway();
+        unsubAgr?.();
+        unsubTx?.();
+        unsubPayNotif?.();
       };
     }
 
-    // Teacher or Owner Staff Workspace
+    // Teacher, Admin, or Owner Staff Workspace
     const isBootstrapOwner = isBootstrapOwnerEmail(user.email);
+    const isOwnerUser = platformUser.role === PlatformRole.OWNER || isBootstrapOwner;
+    const isAdminUser = platformUser.role === PlatformRole.ADMIN;
+    const adminScopes = platformUser.adminScopes ?? NONE_ADMIN_SCOPES;
+
     let cancelled = false;
     let unsubWorkspace: (() => void) | undefined;
-    let unsubInvites: (() => void) | undefined;
+    let unsubAdminWs: (() => void) | undefined;
     let unsubReq: (() => void) | undefined;
     let unsubStaffAnn: (() => void) | undefined;
     let unsubOwner: (() => void) | undefined;
+    let unsubAccessCodes: (() => void) | undefined;
     let unsubCatalogue: (() => void) | undefined;
     let unsubTemplates: (() => void) | undefined;
     let unsubEnrollments: (() => void) | undefined;
     let unsubCurricula: (() => void) | undefined;
+    let unsubPricing: (() => void) | undefined;
+    let unsubGateway: (() => void) | undefined;
+    let unsubPriceHistory: (() => void) | undefined;
+    let unsubOwnerAgr: (() => void) | undefined;
+    let unsubOwnerTx: (() => void) | undefined;
+    let unsubTeacherApps: (() => void) | undefined;
+    let unsubStaffNotifs: (() => void) | undefined;
 
-    ensureTeacherAndPreloadedStudents(user, { isBootstrapOwner })
-      .then(() => {
-        if (cancelled) return;
+    if (isAdminUser) {
+      unsubCatalogue = subscribeCourseCatalogue(setCatalogCourses);
+      unsubTemplates = subscribeCurriculumTemplates(setCurriculumTemplates);
+      unsubPricing = subscribeProgrammePricing(setProgrammePricing);
+      unsubStaffAnn = subscribeStaffAnnouncements(user.uid, false, setStaffAnnouncements);
+      unsubStaffNotifs = subscribeStaffNotifications(user.uid, false, true, setStaffNotifications);
+      if (adminScopes.canManageTeachers) {
+        unsubTeacherApps = subscribeTeacherApplications(user.uid, false, true, setTeacherApplications);
+      }
 
-        void ensureCatalogueAndTemplatesSeeded(user.uid);
-        unsubCatalogue = subscribeCourseCatalogue(setCatalogCourses);
-        unsubTemplates = subscribeCurriculumTemplates(setCurriculumTemplates);
-        unsubEnrollments = subscribeTeacherEnrollments(user.uid, setEnrollments);
-        unsubCurricula = subscribeTeacherCurricula(user.uid, setCurricula);
-
-        unsubWorkspace = subscribeTeacherWorkspace(user.uid, {
-          onStudents: (list) => {
-            setStudents(list);
-            setWorkspaceLoading(false);
-          },
-          onLessonPlans: setLessonPlans,
-          onClassReports: setClassReports,
-          onAiReports: setAiReports,
-          onHomework: setHomework,
-          onResources: setResources,
-          onMonthlyReports: setMonthlyReports,
-          onIntegrations: setIntegrations,
-          onIntegrationResources: setIntegrationResources,
-          onCaptureSessions: setCaptureSessions,
-          onCapturedActivities: setCapturedActivities,
-          onError: (msg) => {
-            setWorkspaceError(msg);
-            setWorkspaceLoading(false);
-          },
-        });
-
-        unsubInvites = subscribeStudentInvites(
-          user.uid,
-          isBootstrapOwner,
-          setStudentInvites
-        );
-        unsubReq = subscribeLearnerLinkRequests(
-          user.uid,
-          true,
-          isBootstrapOwner,
-          setLinkRequests
-        );
-        unsubStaffAnn = subscribeStaffAnnouncements(
-          user.uid,
-          isBootstrapOwner,
-          setStaffAnnouncements
-        );
-
-        if (isBootstrapOwner) {
-          unsubOwner = subscribeOwnerGovernance(true, {
-            onUsers: setOwnerUsers,
-            onTeacherInvites: setOwnerTeacherInvites,
-            onAllStudents: setOwnerStudents,
-            onAllLessonPlans: setOwnerLessonPlans,
-            onAllClassReports: setOwnerClassReports,
-            onAllHomework: setOwnerHomework,
-            onAllAiReports: setOwnerAiReports,
-            onAllMonthlyReports: setOwnerMonthlyReports,
-            onAllEnrollments: setOwnerEnrollments,
-            onAllCurricula: setOwnerCurricula,
-            onAuditLogs: setAuditLogs,
-          });
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setWorkspaceError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to initialize your teaching workspace.'
-        );
+      if (
+        !adminScopes.canManageStudents &&
+        !adminScopes.canManageAccessCodes &&
+        !adminScopes.canManageLinkRequests
+      ) {
         setWorkspaceLoading(false);
+      }
+
+      unsubAdminWs = subscribeAdminWorkspace(user.uid, adminScopes, {
+        onStudents: (list) => {
+          setAdminStudents(list);
+          setWorkspaceLoading(false);
+        },
+        onEnrollments: setAdminEnrollments,
+        onCurricula: setAdminCurricula,
+        onLinkRequests: setLinkRequests,
+        onAccessCodes: setAccessCodes,
       });
+
+      if (adminScopes.canManagePricing) {
+        unsubPriceHistory = subscribePricingHistory(false, setPricingHistory, user.uid);
+      }
+      if (adminScopes.canManagePayments) {
+        unsubOwnerAgr = subscribeAllPaymentAgreements(false, setOwnerAgreements, user.uid);
+        unsubOwnerTx = subscribeAllPaymentTransactions(false, setOwnerTransactions, user.uid);
+      }
+    } else {
+      ensureTeacherAndPreloadedStudents(user, { isBootstrapOwner })
+        .then(() => {
+          if (cancelled) return;
+
+          void ensureCatalogueAndTemplatesSeeded(user.uid);
+          unsubCatalogue = subscribeCourseCatalogue(setCatalogCourses);
+          unsubTemplates = subscribeCurriculumTemplates(setCurriculumTemplates);
+          unsubEnrollments = subscribeTeacherEnrollments(user.uid, setEnrollments);
+          unsubCurricula = subscribeTeacherCurricula(user.uid, setCurricula);
+          unsubPricing = subscribeProgrammePricing(setProgrammePricing);
+          unsubGateway = subscribePaymentGatewayConfig(setGatewayConfig);
+
+          unsubWorkspace = subscribeTeacherWorkspace(user.uid, {
+            onStudents: (list) => {
+              setStudents(list);
+              setWorkspaceLoading(false);
+            },
+            onLessonPlans: setLessonPlans,
+            onClassReports: setClassReports,
+            onAiReports: setAiReports,
+            onHomework: setHomework,
+            onResources: setResources,
+            onMonthlyReports: setMonthlyReports,
+            onIntegrations: setIntegrations,
+            onIntegrationResources: setIntegrationResources,
+            onCaptureSessions: setCaptureSessions,
+            onCapturedActivities: setCapturedActivities,
+            onError: (msg) => {
+              setWorkspaceError(msg);
+              setWorkspaceLoading(false);
+            },
+          });
+
+          unsubReq = subscribeLearnerLinkRequests(
+            user.uid,
+            true,
+            isOwnerUser,
+            setLinkRequests
+          );
+          unsubStaffAnn = subscribeStaffAnnouncements(
+            user.uid,
+            isOwnerUser,
+            setStaffAnnouncements
+          );
+
+          if (isOwnerUser) {
+            unsubOwner = subscribeOwnerGovernance(true, {
+              onUsers: setOwnerUsers,
+              onTeacherInvites: setOwnerTeacherInvites,
+              onAllStudents: setOwnerStudents,
+              onAllLessonPlans: setOwnerLessonPlans,
+              onAllClassReports: setOwnerClassReports,
+              onAllHomework: setOwnerHomework,
+              onAllAiReports: setOwnerAiReports,
+              onAllMonthlyReports: setOwnerMonthlyReports,
+              onAllEnrollments: setOwnerEnrollments,
+              onAllCurricula: setOwnerCurricula,
+              onAuditLogs: setAuditLogs,
+            });
+            unsubAccessCodes = subscribeLearnerAccessCodes(
+              user.uid,
+              true,
+              true,
+              setAccessCodes
+            );
+            unsubTeacherApps = subscribeTeacherApplications(
+              user.uid,
+              true,
+              false,
+              setTeacherApplications
+            );
+            unsubStaffNotifs = subscribeStaffNotifications(
+              user.uid,
+              true,
+              false,
+              setStaffNotifications
+            );
+            unsubPriceHistory = subscribePricingHistory(true, setPricingHistory);
+            unsubOwnerAgr = subscribeAllPaymentAgreements(true, setOwnerAgreements);
+            unsubOwnerTx = subscribeAllPaymentTransactions(true, setOwnerTransactions);
+          }
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setWorkspaceError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to initialize your teaching workspace.'
+          );
+          setWorkspaceLoading(false);
+        });
+    }
 
     return () => {
       cancelled = true;
       unsubWorkspace?.();
-      unsubInvites?.();
+      unsubAdminWs?.();
       unsubReq?.();
       unsubStaffAnn?.();
       unsubOwner?.();
+      unsubAccessCodes?.();
+      unsubTeacherApps?.();
+      unsubStaffNotifs?.();
       unsubCatalogue?.();
       unsubTemplates?.();
       unsubEnrollments?.();
       unsubCurricula?.();
+      unsubPricing?.();
+      unsubGateway?.();
+      unsubPriceHistory?.();
+      unsubOwnerAgr?.();
+      unsubOwnerTx?.();
     };
-  }, [authReady, user, platformUser?.uid, platformUser?.role, platformUser?.status]);
+  }, [authReady, user, emailVerified, platformUser?.uid, platformUser?.role, platformUser?.status, adminScopesKey]);
 
-  // Propagate newly invite-claimed learnerAccessUids on Student docs to child collections
+  // Automatic return-URL payment verification handler (?payment_verify=1&reference=...)
   useEffect(() => {
     if (
+      typeof window === 'undefined' ||
+      !user ||
       !platformUser ||
-      platformUser.status !== PlatformAccountStatus.ACTIVE ||
-      (platformUser.role !== PlatformRole.TEACHER &&
-        platformUser.role !== PlatformRole.OWNER) ||
-      students.length === 0
+      platformUser.role !== PlatformRole.PARENT ||
+      platformUser.status !== PlatformAccountStatus.ACTIVE
     ) {
       return;
     }
 
-    const sig = students
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('payment_verify') !== '1') return;
+
+    const reference =
+      params.get('reference') || params.get('trxref') || params.get('tx_ref') || '';
+    if (!reference || verifiedReturnRef.current === reference) return;
+
+    // Wait for initial Firestore catalog, templates, and student workspace subscriptions
+    if (workspaceLoading || catalogCourses.length === 0 || curriculumTemplates.length === 0) {
+      setLearnerTab('payments');
+      setPaymentVerifyBanner({
+        type: 'warning',
+        text: `Preparing workspace and verifying payment reference ${reference}...`,
+      });
+      return;
+    }
+
+    verifiedReturnRef.current = reference;
+
+    const requestedGradeOrLevel = params.get('grade') || undefined;
+    const requestedFrameworkId = (params.get('fw') as CurriculumFrameworkId) || undefined;
+
+    setLearnerTab('payments');
+    setPaymentVerifyBanner({
+      type: 'warning',
+      text: `Verifying payment reference ${reference} with payment gateway...`,
+    });
+
+    verifyAndFinalizeCheckout({
+      firebaseUser: user,
+      parentUser: platformUser,
+      reference,
+      students: learnerStudents,
+      courses: catalogCourses,
+      pricingList: programmePricing,
+      templates: curriculumTemplates,
+      existingEnrollments: learnerEnrollments,
+      requestedGradeOrLevel,
+      requestedFrameworkId,
+    })
+      .then((res) => {
+        setPaymentVerifyBanner({
+          type: res.verified ? 'success' : 'warning',
+          text: res.message,
+        });
+      })
+      .catch((err) => {
+        setPaymentVerifyBanner({
+          type: 'error',
+          text: err instanceof Error ? err.message : 'Unable to verify returning payment.',
+        });
+      })
+      .finally(() => {
+        const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+        window.history.replaceState(null, '', cleanUrl || '/');
+      });
+  }, [
+    user,
+    platformUser,
+    workspaceLoading,
+    learnerStudents,
+    catalogCourses,
+    programmePricing,
+    curriculumTemplates,
+    learnerEnrollments,
+  ]);
+
+  // Propagate newly invite-claimed learnerAccessUids on Student docs to child collections
+  useEffect(() => {
+    const targetStudents =
+      platformUser?.role === PlatformRole.ADMIN ? adminStudents : students;
+    if (
+      !platformUser ||
+      platformUser.status !== PlatformAccountStatus.ACTIVE ||
+      (platformUser.role !== PlatformRole.TEACHER &&
+        platformUser.role !== PlatformRole.ADMIN &&
+        platformUser.role !== PlatformRole.OWNER) ||
+      targetStudents.length === 0
+    ) {
+      return;
+    }
+
+    const sig = targetStudents
       .map((s) => `${s.id}:${(s.learnerAccessUids ?? []).join(',')}`)
       .join('|');
     if (sig === lastReconcileSignatureRef.current) return;
     lastReconcileSignatureRef.current = sig;
 
-    void reconcileStudentLearnerAccess(students);
-  }, [platformUser, students]);
+    void reconcileStudentLearnerAccess(targetStudents);
+  }, [platformUser, students, adminStudents]);
 
   // Keep selectedLearnerStudentId valid if linked children change
   useEffect(() => {
@@ -546,15 +1048,16 @@ function WorkspaceApp() {
     }
   }, [learnerStudents, selectedLearnerStudentId]);
 
-  // Keep activeTab inside permitted teacher routes
+  // Keep activeTab inside permitted staff routes
   useEffect(() => {
     if (
       platformUser &&
       (platformUser.role === PlatformRole.TEACHER ||
+        platformUser.role === PlatformRole.ADMIN ||
         platformUser.role === PlatformRole.OWNER) &&
       !isStaffTabPermitted(activeTab, platformUser)
     ) {
-      setActiveTab('dashboard');
+      setActiveTab(platformUser.role === PlatformRole.ADMIN ? 'admin-console' : 'dashboard');
       setSelectedStudentId(null);
     }
   }, [platformUser, activeTab]);
@@ -614,11 +1117,112 @@ function WorkspaceApp() {
     return learnerCurricula.filter((c) => c.studentId === selectedLearnerStudentId);
   }, [learnerCurricula, selectedLearnerStudentId]);
 
+  // Report blocked unauthorized portal access attempts to security telemetry (deduplicated per route)
+  const blockedPortalType = useMemo(() => {
+    if (!user || !emailVerified || !platformUser || platformUser.status !== PlatformAccountStatus.ACTIVE) {
+      return null;
+    }
+    const role = platformUser.role;
+    const scopes = platformUser.adminScopes ?? NONE_ADMIN_SCOPES;
+    if (
+      (role === PlatformRole.STUDENT || role === PlatformRole.PARENT) &&
+      (requestedRoute.area === 'owner' ||
+        requestedRoute.area === 'admin' ||
+        requestedRoute.area === 'teacher')
+    ) {
+      return 'learner_attempted_staff_route';
+    }
+    if (
+      role === PlatformRole.TEACHER &&
+      (requestedRoute.area === 'owner' ||
+        requestedRoute.area === 'admin' ||
+        requestedRoute.tab === 'owner-admin' ||
+        requestedRoute.tab === 'admin-console' ||
+        requestedRoute.tab === 'access-codes')
+    ) {
+      return 'teacher_attempted_admin_route';
+    }
+    if (
+      role === PlatformRole.ADMIN &&
+      (requestedRoute.area === 'owner' || requestedRoute.tab === 'owner-admin')
+    ) {
+      return 'admin_attempted_owner_route';
+    }
+    if (
+      role === PlatformRole.ADMIN &&
+      requestedRoute.tab === 'access-codes' &&
+      !scopes.canManageAccessCodes
+    ) {
+      return 'admin_attempted_unscoped_route';
+    }
+    return null;
+  }, [user, emailVerified, platformUser, requestedRoute]);
+
+  useEffect(() => {
+    if (!blockedPortalType || !user) return;
+    const sig = `${user.uid}:${blockedPortalType}:${requestedRoute.rawPath}`;
+    if (reportedSecurityRef.current === sig) return;
+    reportedSecurityRef.current = sig;
+    void reportSecurityEventBestEffort(user, {
+      eventType: blockedPortalType,
+      attemptedPath: requestedRoute.rawPath,
+      details: `${platformUser?.email || user.email || user.uid} (${platformUser?.role || 'user'}) blocked from ${requestedRoute.rawPath}`,
+    });
+  }, [blockedPortalType, user, platformUser, requestedRoute.rawPath]);
+
   const handleSignOut = async () => {
+    resetAllWorkspaceState();
+    await purgeSensitiveCachesOnAuthChange();
     await signOut(auth);
   };
 
-  if (!authReady || (user && platformResolving && !platformUser)) {
+  if (!isOnline) {
+    if (offlinePublicPreview && entryMode === 'public' && !requestedRoute.area) {
+      return (
+        <>
+          <PWAStatusBanner
+            isOnline={isOnline}
+            onRecheckConnection={recheckConnection}
+            checkingConnection={checkingConnection}
+          />
+          <PortalEntryView
+            mode="public"
+            onChangeMode={handleChangeEntryMode}
+            firebaseUser={null}
+            platformUser={null}
+            pendingTeacherInvite={null}
+            teacherApplication={null}
+            platformSettings={platformSettings}
+            onAuthResolved={refreshPlatformResolution}
+            onSignOut={handleSignOut}
+          />
+        </>
+      );
+    }
+
+    if (user || entryMode !== 'public' || requestedRoute.area !== null) {
+      return (
+        <>
+          <PWAStatusBanner
+            isOnline={isOnline}
+            onRecheckConnection={recheckConnection}
+            checkingConnection={checkingConnection}
+          />
+          <OfflineProtectedGate
+            brandName={platformSettings.platformName}
+            checking={checkingConnection}
+            onRetry={recheckConnection}
+            onGoPublicOffline={() => {
+              clearRestrictedRouteUrl();
+              setOfflinePublicPreview(true);
+            }}
+          />
+        </>
+      );
+    }
+  }
+
+  if (!authReady || (user && emailVerified && platformResolving && !platformUser)) {
     return (
       <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-6">
         <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
@@ -630,28 +1234,136 @@ function WorkspaceApp() {
 
   if (
     !user ||
+    !emailVerified ||
     !platformUser ||
     platformUser.status !== PlatformAccountStatus.ACTIVE
   ) {
     return (
-      <PortalEntryView
-        mode={entryMode}
-        onChangeMode={handleChangeEntryMode}
-        firebaseUser={user}
-        platformUser={platformUser}
-        pendingTeacherInvite={pendingTeacherInvite}
-        platformSettings={platformSettings}
-        onAuthResolved={refreshPlatformResolution}
+      <>
+        <PWAStatusBanner
+          isOnline={isOnline}
+          onRecheckConnection={recheckConnection}
+          checkingConnection={checkingConnection}
+        />
+        <PortalEntryView
+          mode={entryMode}
+          onChangeMode={handleChangeEntryMode}
+          firebaseUser={user}
+          platformUser={platformUser}
+          pendingTeacherInvite={pendingTeacherInvite}
+          teacherApplication={teacherApplication}
+          platformSettings={platformSettings}
+          onAuthResolved={refreshPlatformResolution}
+          onSignOut={handleSignOut}
+        />
+      </>
+    );
+  }
+
+  // --- EXPLICIT ROUTE-LEVEL RBAC GUARDS (FAIL CLOSED) ---
+  const isOwnerUser =
+    platformUser.role === PlatformRole.OWNER || isBootstrapOwnerEmail(user.email);
+  const isAdminUser = platformUser.role === PlatformRole.ADMIN;
+  const isTeacherUser = platformUser.role === PlatformRole.TEACHER;
+  const isLearnerUser =
+    platformUser.role === PlatformRole.STUDENT ||
+    platformUser.role === PlatformRole.PARENT;
+  const currentAdminScopes = platformUser.adminScopes ?? NONE_ADMIN_SCOPES;
+
+  if (
+    isLearnerUser &&
+    (requestedRoute.area === 'owner' ||
+      requestedRoute.area === 'admin' ||
+      requestedRoute.area === 'teacher')
+  ) {
+    return (
+      <AccessDeniedView
+        title="Restricted Staff & Administrative Route"
+        reason="Student and Parent accounts are scoped strictly to the Learner Portal and cannot access Teacher, Admin, or Owner administration routes."
+        requestedArea={requestedRoute.rawPath}
+        userEmail={platformUser.email || user.email}
+        userRoleLabel={platformUser.role}
+        brandName={platformSettings.platformName}
+        returnLabel="Return to Learner Portal"
+        onReturnToPortal={clearRestrictedRouteUrl}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
+  if (
+    isTeacherUser &&
+    (requestedRoute.area === 'owner' ||
+      requestedRoute.area === 'admin' ||
+      requestedRoute.tab === 'owner-admin' ||
+      requestedRoute.tab === 'admin-console' ||
+      requestedRoute.tab === 'access-codes')
+  ) {
+    return (
+      <AccessDeniedView
+        title="Administrative Privileges Required"
+        reason="Instructor accounts cannot access the Admin Console, Owner Governance Console, or Learner Access Code administration."
+        requestedArea={requestedRoute.rawPath}
+        userEmail={platformUser.email || user.email}
+        userRoleLabel="Teacher"
+        brandName={platformSettings.platformName}
+        returnLabel="Return to Teacher Dashboard"
+        onReturnToPortal={() => {
+          clearRestrictedRouteUrl();
+          setActiveTab('dashboard');
+        }}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
+  if (
+    isAdminUser &&
+    (requestedRoute.area === 'owner' || requestedRoute.tab === 'owner-admin')
+  ) {
+    return (
+      <AccessDeniedView
+        title="Owner Console Restricted"
+        reason="Only the Platform Owner can access Owner Governance, gateway credentials, payment refunds, user role promotions, or platform-wide settings."
+        requestedArea={requestedRoute.rawPath}
+        userEmail={platformUser.email || user.email}
+        userRoleLabel="Admin"
+        brandName={platformSettings.platformName}
+        returnLabel="Return to Admin Console"
+        onReturnToPortal={() => {
+          clearRestrictedRouteUrl();
+          setActiveTab('admin-console');
+        }}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
+  if (
+    isAdminUser &&
+    requestedRoute.tab === 'access-codes' &&
+    !currentAdminScopes.canManageAccessCodes
+  ) {
+    return (
+      <AccessDeniedView
+        title="Access Code Scope Not Granted"
+        reason="Your administrator account has not been granted the Learner Access Code management scope. Contact the Platform Owner if you need access."
+        requestedArea={requestedRoute.rawPath}
+        userEmail={platformUser.email || user.email}
+        userRoleLabel="Admin"
+        brandName={platformSettings.platformName}
+        returnLabel="Return to Admin Console"
+        onReturnToPortal={() => {
+          clearRestrictedRouteUrl();
+          setActiveTab('admin-console');
+        }}
         onSignOut={handleSignOut}
       />
     );
   }
 
   // --- LEARNER PORTAL (Students & Parents) ---
-  if (
-    platformUser.role === PlatformRole.STUDENT ||
-    platformUser.role === PlatformRole.PARENT
-  ) {
+  if (isLearnerUser) {
     const today = todayIsoDate();
     const pendingHwCount = scopedLearnerHomework.filter(
       (h) => getEffectiveHomeworkStatus(h, today) !== 'completed'
@@ -665,23 +1377,35 @@ function WorkspaceApp() {
     const approvedMonthlyCount = scopedLearnerMonthlyReports.filter(
       (r) => r.status === MonthlyReportStatus.APPROVED
     ).length;
+    const unreadPaymentCount =
+      platformUser.role === PlatformRole.PARENT
+        ? parentNotifications.filter((n) => !n.read).length
+        : 0;
     const alertCount =
       overdueHwCount +
       upcomingCount +
       approvedMonthlyCount +
+      unreadPaymentCount +
       scopedLearnerAnnouncements.length;
 
     return (
-      <LearnerPortalShell
-        activeTab={learnerTab}
-        onSelectTab={setLearnerTab}
-        platformUser={platformUser}
+      <>
+        <PWAStatusBanner
+          isOnline={isOnline}
+          onRecheckConnection={recheckConnection}
+          checkingConnection={checkingConnection}
+        />
+        <LearnerPortalShell
+          activeTab={learnerTab}
+          onSelectTab={setLearnerTab}
+          platformUser={platformUser}
         platformSettings={platformSettings}
         linkedStudents={learnerStudents}
         selectedStudentId={selectedLearnerStudentId}
         onSelectStudentId={setSelectedLearnerStudentId}
         pendingHomeworkCount={pendingHwCount}
         alertCount={alertCount}
+        unreadPaymentCount={unreadPaymentCount}
         onSignOut={handleSignOut}
       >
         {workspaceError && (
@@ -711,6 +1435,42 @@ function WorkspaceApp() {
             loading={workspaceLoading}
             onNavigate={setLearnerTab}
             onSelectStudentId={setSelectedLearnerStudentId}
+            claimBanner={learnerAccessCodeBanner}
+            onDismissClaimBanner={() => setLearnerAccessCodeBanner(null)}
+          />
+        )}
+
+        {learnerTab === 'enrol' && platformUser.role === PlatformRole.PARENT && (
+          <ParentEnrolmentView
+            firebaseUser={user}
+            platformUser={platformUser}
+            platformSettings={platformSettings}
+            linkedStudents={learnerStudents}
+            courses={catalogCourses}
+            templates={curriculumTemplates}
+            pricingList={programmePricing}
+            enrollments={learnerEnrollments}
+            gatewayConfig={gatewayConfig}
+            onEnrolmentCompleted={() => setLearnerTab('payments')}
+          />
+        )}
+
+        {learnerTab === 'payments' && platformUser.role === PlatformRole.PARENT && (
+          <ParentPaymentsView
+            firebaseUser={user}
+            platformUser={platformUser}
+            platformName={platformSettings.platformName || 'ZetaHub Acad'}
+            students={learnerStudents}
+            courses={catalogCourses}
+            pricingList={programmePricing}
+            templates={curriculumTemplates}
+            enrollments={learnerEnrollments}
+            agreements={parentAgreements}
+            transactions={parentTransactions}
+            notifications={parentNotifications}
+            verificationBanner={paymentVerifyBanner}
+            onDismissBanner={() => setPaymentVerifyBanner(null)}
+            onGoToEnrol={() => setLearnerTab('enrol')}
           />
         )}
 
@@ -772,18 +1532,46 @@ function WorkspaceApp() {
           />
         )}
       </LearnerPortalShell>
+      </>
     );
   }
 
-  // --- TEACHER ADMINISTRATION & OWNER PORTAL ---
+  // --- TEACHER, ADMIN & OWNER PORTAL ---
+  const activeStaffStudents = isOwnerUser
+    ? ownerStudents.length > 0
+      ? ownerStudents
+      : students
+    : isAdminUser
+      ? adminStudents
+      : students;
+  const activeStaffEnrollments = isOwnerUser
+    ? ownerEnrollments.length > 0
+      ? ownerEnrollments
+      : enrollments
+    : isAdminUser
+      ? adminEnrollments
+      : enrollments;
+  const activeStaffCurricula = isOwnerUser
+    ? ownerCurricula.length > 0
+      ? ownerCurricula
+      : curricula
+    : isAdminUser
+      ? adminCurricula
+      : curricula;
+  const canManageAccessCodes =
+    isOwnerUser || (isAdminUser && Boolean(currentAdminScopes.canManageAccessCodes));
+
   const hasLiveClass = classReports.some(
     (r) => r.status === ClassReportStatus.IN_PROGRESS
   );
   const selectedStudent = selectedStudentId
-    ? students.find((s) => s.id === selectedStudentId) ?? null
+    ? activeStaffStudents.find((s) => s.id === selectedStudentId) ?? null
     : null;
   const teacherName =
-    platformUser.displayName || user.displayName || user.email?.split('@')[0] || 'Teacher';
+    platformUser.displayName ||
+    user.displayName ||
+    user.email?.split('@')[0] ||
+    (isAdminUser ? 'Admin' : 'Teacher');
   const pendingLinkRequestsCount = linkRequests.filter(
     (r) => r.status === LearnerLinkRequestStatus.PENDING
   ).length;
@@ -915,7 +1703,13 @@ function WorkspaceApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] text-[#172033] dark:text-slate-100 flex flex-col lg:flex-row transition-colors duration-150">
+    <>
+      <PWAStatusBanner
+        isOnline={isOnline}
+        onRecheckConnection={recheckConnection}
+        checkingConnection={checkingConnection}
+      />
+      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] text-[#172033] dark:text-slate-100 flex flex-col lg:flex-row transition-colors duration-150">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
@@ -942,16 +1736,20 @@ function WorkspaceApp() {
           {activeTab === 'dashboard' && (
             <DashboardView
               teacherName={teacherName}
-              isOwner={platformUser.role === PlatformRole.OWNER}
+              timezone={platformUser.timezone}
+              isOwner={isOwnerUser}
+              isAdmin={isAdminUser}
+              canManageAccessCodes={canManageAccessCodes}
               permissions={platformUser.permissions}
-              students={students}
+              students={activeStaffStudents}
               lessonPlans={lessonPlans}
               classReports={classReports}
               homework={homework}
-              enrollments={enrollments}
+              enrollments={activeStaffEnrollments}
               announcements={staffAnnouncements}
               pendingLinkRequestsCount={
-                platformUser.role === PlatformRole.OWNER ||
+                isOwnerUser ||
+                (isAdminUser && currentAdminScopes.canManageLinkRequests) ||
                 platformUser.permissions.canManageStudents
                   ? pendingLinkRequestsCount
                   : 0
@@ -972,17 +1770,51 @@ function WorkspaceApp() {
             />
           )}
 
+          {activeTab === 'admin-console' &&
+            isStaffTabPermitted('admin-console', platformUser) && (
+              <AdminDashboardView
+                firebaseUser={user}
+                admin={platformUser}
+                platformSettings={platformSettings}
+                students={activeStaffStudents}
+                courses={catalogCourses}
+                templates={curriculumTemplates}
+                enrollments={activeStaffEnrollments}
+                curricula={activeStaffCurricula}
+                pricingList={programmePricing}
+                pricingHistory={pricingHistory}
+                paymentAgreements={ownerAgreements}
+                paymentTransactions={ownerTransactions}
+                linkRequests={linkRequests}
+                accessCodes={accessCodes}
+                teacherApplications={teacherApplications}
+                staffNotifications={staffNotifications}
+                onOpenStudent={handleOpenStudent}
+              />
+            )}
+
+          {activeTab === 'access-codes' &&
+            isStaffTabPermitted('access-codes', platformUser) && (
+              <AccessCodeManagementView
+                firebaseUser={user}
+                staffUser={platformUser}
+                students={activeStaffStudents}
+                accessCodes={accessCodes}
+                onOpenStudent={handleOpenStudent}
+              />
+            )}
+
           {activeTab === 'students' &&
             isStaffTabPermitted('students', platformUser) &&
             !selectedStudent && (
               <StudentsView
                 teacherId={user.uid}
-                students={students}
+                students={activeStaffStudents}
                 classReports={classReports}
                 homework={homework}
                 loading={workspaceLoading}
                 platformSettings={platformSettings}
-                enrollments={enrollments}
+                enrollments={activeStaffEnrollments}
                 onOpenProfile={handleOpenStudent}
               />
             )}
@@ -992,6 +1824,7 @@ function WorkspaceApp() {
             selectedStudent && (
               <StudentProfileView
                 teacherId={user.uid}
+                firebaseUser={user}
                 student={selectedStudent}
                 lessonPlans={lessonPlans}
                 classReports={classReports}
@@ -1012,11 +1845,12 @@ function WorkspaceApp() {
                 onOpenMiroSetup={() => handleOpenIntegrations('miro')}
                 platformUser={platformUser}
                 studentInvites={studentInvites}
+                accessCodes={accessCodes}
                 linkRequests={linkRequests}
                 courses={catalogCourses}
                 templates={curriculumTemplates}
-                enrollments={enrollments}
-                curricula={curricula}
+                enrollments={activeStaffEnrollments}
+                curricula={activeStaffCurricula}
                 platformSettings={platformSettings}
                 onOpenCoursesCatalogue={() => handleSelectTab('courses')}
               />
@@ -1026,24 +1860,12 @@ function WorkspaceApp() {
             isStaffTabPermitted('courses', platformUser) && (
               <CourseCatalogueView
                 staffUid={user.uid}
-                isOwner={platformUser.role === PlatformRole.OWNER}
+                isOwner={isOwnerUser}
                 courses={catalogCourses}
                 templates={curriculumTemplates}
-                enrollments={
-                  platformUser.role === PlatformRole.OWNER && ownerEnrollments.length > 0
-                    ? ownerEnrollments
-                    : enrollments
-                }
-                curricula={
-                  platformUser.role === PlatformRole.OWNER && ownerCurricula.length > 0
-                    ? ownerCurricula
-                    : curricula
-                }
-                students={
-                  platformUser.role === PlatformRole.OWNER && ownerStudents.length > 0
-                    ? ownerStudents
-                    : students
-                }
+                enrollments={activeStaffEnrollments}
+                curricula={activeStaffCurricula}
+                students={activeStaffStudents}
                 platformSettings={platformSettings}
                 onOpenStudent={handleOpenStudent}
               />
@@ -1167,50 +1989,63 @@ function WorkspaceApp() {
           {activeTab === 'profile' && (
             <TeacherProfileView
               platformUser={platformUser}
-              studentsCount={students.length}
+              studentsCount={activeStaffStudents.length}
               onOpenOwnerConsole={
-                platformUser.role === PlatformRole.OWNER
-                  ? () => handleSelectTab('owner-admin')
+                isOwnerUser ? () => handleSelectTab('owner-admin') : undefined
+              }
+              onOpenAdminConsole={
+                isAdminUser || isOwnerUser
+                  ? () => handleSelectTab('admin-console')
                   : undefined
               }
             />
           )}
 
-          {activeTab === 'owner-admin' &&
-            platformUser.role === PlatformRole.OWNER && (
-              <OwnerAdminView
-                owner={platformUser}
-                platformSettings={platformSettings}
-                users={ownerUsers}
-                teacherInvites={ownerTeacherInvites}
-                allStudents={ownerStudents.length > 0 ? ownerStudents : students}
-                allLessonPlans={
-                  ownerLessonPlans.length > 0 ? ownerLessonPlans : lessonPlans
-                }
-                allClassReports={
-                  ownerClassReports.length > 0 ? ownerClassReports : classReports
-                }
-                allHomework={ownerHomework.length > 0 ? ownerHomework : homework}
-                allAiReports={ownerAiReports.length > 0 ? ownerAiReports : aiReports}
-                allMonthlyReports={
-                  ownerMonthlyReports.length > 0
-                    ? ownerMonthlyReports
-                    : monthlyReports
-                }
-                allEnrollments={
-                  ownerEnrollments.length > 0 ? ownerEnrollments : enrollments
-                }
-                allCurricula={
-                  ownerCurricula.length > 0 ? ownerCurricula : curricula
-                }
-                allCoursesCount={catalogCourses.length}
-                linkRequests={linkRequests}
-                auditLogs={auditLogs}
-              />
-            )}
+          {activeTab === 'owner-admin' && isOwnerUser && (
+            <OwnerAdminView
+              firebaseUser={user}
+              owner={platformUser}
+              platformSettings={platformSettings}
+              users={ownerUsers}
+              teacherInvites={ownerTeacherInvites}
+              allStudents={ownerStudents.length > 0 ? ownerStudents : students}
+              allLessonPlans={
+                ownerLessonPlans.length > 0 ? ownerLessonPlans : lessonPlans
+              }
+              allClassReports={
+                ownerClassReports.length > 0 ? ownerClassReports : classReports
+              }
+              allHomework={ownerHomework.length > 0 ? ownerHomework : homework}
+              allAiReports={ownerAiReports.length > 0 ? ownerAiReports : aiReports}
+              allMonthlyReports={
+                ownerMonthlyReports.length > 0
+                  ? ownerMonthlyReports
+                  : monthlyReports
+              }
+              allEnrollments={
+                ownerEnrollments.length > 0 ? ownerEnrollments : enrollments
+              }
+              allCurricula={
+                ownerCurricula.length > 0 ? ownerCurricula : curricula
+              }
+              allCoursesCount={catalogCourses.length}
+              allCourses={catalogCourses}
+              pricingList={programmePricing}
+              pricingHistory={pricingHistory}
+              paymentAgreements={ownerAgreements}
+              paymentTransactions={ownerTransactions}
+              gatewayConfigDoc={gatewayConfig}
+              linkRequests={linkRequests}
+              accessCodes={accessCodes}
+              teacherApplications={teacherApplications}
+              staffNotifications={staffNotifications}
+              auditLogs={auditLogs}
+            />
+          )}
         </div>
       </main>
     </div>
+    </>
   );
 }
 

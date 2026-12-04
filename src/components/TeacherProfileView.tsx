@@ -6,7 +6,14 @@ import {
   ShieldCheck,
   User as UserIcon,
 } from 'lucide-react';
-import { PlatformRole, type PlatformUser, type TeacherPermissions } from '../types/teaching';
+import {
+  NONE_ADMIN_SCOPES,
+  PlatformRole,
+  type AdminScopes,
+  type PlatformUser,
+  type TeacherPermissions,
+} from '../types/teaching';
+import { COMMON_TIMEZONES, getDetectedTimeZone } from '../lib/greeting';
 import { updateOwnPlatformProfile } from '../lib/platformService';
 import { CARD_CLASS, INPUT_CLASS, PRIMARY_BTN_CLASS } from '../lib/uiTokens';
 
@@ -14,6 +21,7 @@ interface TeacherProfileViewProps {
   platformUser: PlatformUser;
   studentsCount: number;
   onOpenOwnerConsole?: () => void;
+  onOpenAdminConsole?: () => void;
 }
 
 const PERMISSION_LABELS: Array<{ key: keyof TeacherPermissions; label: string }> = [
@@ -26,15 +34,27 @@ const PERMISSION_LABELS: Array<{ key: keyof TeacherPermissions; label: string }>
   { key: 'canManageIntegrations', label: 'Manage Integrations & Miro Boards' },
 ];
 
+const ADMIN_SCOPE_LABELS: Array<{ key: keyof AdminScopes; label: string }> = [
+  { key: 'canManageAccessCodes', label: 'Manage Learner Access Codes' },
+  { key: 'canManageStudents', label: 'Manage Students & Profiles' },
+  { key: 'canManageCourses', label: 'Manage Course Catalogue & Schemes' },
+  { key: 'canManageLinkRequests', label: 'Review Parent/Learner Link Requests' },
+  { key: 'canManagePricing', label: 'Manage Programme Pricing' },
+  { key: 'canManagePayments', label: 'View Payments & Balances' },
+  { key: 'canManageTeachers', label: 'View Staff Directory' },
+];
+
 export function TeacherProfileView({
   platformUser,
   studentsCount,
   onOpenOwnerConsole,
+  onOpenAdminConsole,
 }: TeacherProfileViewProps) {
   const [displayName, setDisplayName] = useState(platformUser.displayName);
   const [gradeOrTitle, setGradeOrTitle] = useState(platformUser.gradeOrTitle ?? '');
   const [phone, setPhone] = useState(platformUser.phone ?? '');
   const [bio, setBio] = useState(platformUser.bio ?? '');
+  const [timezone, setTimezone] = useState(platformUser.timezone ?? '');
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [saveErr, setSaveErr] = useState<string | null>(null);
@@ -44,7 +64,10 @@ export function TeacherProfileView({
     setGradeOrTitle(platformUser.gradeOrTitle ?? '');
     setPhone(platformUser.phone ?? '');
     setBio(platformUser.bio ?? '');
+    setTimezone(platformUser.timezone ?? '');
   }, [platformUser]);
+
+  const detectedTz = getDetectedTimeZone();
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,6 +80,7 @@ export function TeacherProfileView({
         gradeOrTitle,
         phone,
         bio,
+        timezone,
       });
       setSaveMsg('Profile settings saved.');
     } catch (err) {
@@ -67,29 +91,43 @@ export function TeacherProfileView({
   };
 
   const isOwner = platformUser.role === PlatformRole.OWNER;
+  const isAdmin = platformUser.role === PlatformRole.ADMIN;
+  const adminScopes = platformUser.adminScopes ?? NONE_ADMIN_SCOPES;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Teacher Profile &amp; Settings
+            {isAdmin ? 'Administrator Profile & Settings' : 'Teacher Profile & Settings'}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
-            Manage your instructor details and review your active workspace permissions.
+            Manage your account details, time zone preference, and review your active permissions.
           </p>
         </div>
 
-        {isOwner && onOpenOwnerConsole && (
-          <button
-            type="button"
-            onClick={onOpenOwnerConsole}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25 rounded-xl transition-colors self-start sm:self-auto"
-          >
-            <Crown className="w-4 h-4" />
-            Open Owner Console
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {(isAdmin || isOwner) && onOpenAdminConsole && (
+            <button
+              type="button"
+              onClick={onOpenAdminConsole}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 hover:bg-[#EDE9FE] dark:hover:bg-[#6D28D9]/30 rounded-xl transition-colors"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              Open Admin Console
+            </button>
+          )}
+          {isOwner && onOpenOwnerConsole && (
+            <button
+              type="button"
+              onClick={onOpenOwnerConsole}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25 rounded-xl transition-colors"
+            >
+              <Crown className="w-4 h-4" />
+              Open Owner Console
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -150,7 +188,9 @@ export function TeacherProfileView({
                 type="text"
                 value={gradeOrTitle}
                 onChange={(e) => setGradeOrTitle(e.target.value)}
-                placeholder="e.g., Mathematics & Python Instructor"
+                placeholder={
+                  isAdmin ? 'e.g., Academic Operations Admin' : 'e.g., Mathematics & Python Instructor'
+                }
                 className={INPUT_CLASS}
               />
             </div>
@@ -170,13 +210,35 @@ export function TeacherProfileView({
 
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-              Instructor Bio
+              Time Zone (Dashboard Greeting)
+            </label>
+            <select
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              className={INPUT_CLASS}
+            >
+              <option value="">Browser / Device Default ({detectedTz})</option>
+              {COMMON_TIMEZONES.map((tz) => (
+                <option key={tz.value} value={tz.value}>
+                  {tz.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              {isAdmin ? 'Administrative Role Notes' : 'Instructor Bio'}
             </label>
             <textarea
               rows={3}
               value={bio}
               onChange={(e) => setBio(e.target.value)}
-              placeholder="Teaching focus, experience, and subject specialties..."
+              placeholder={
+                isAdmin
+                  ? 'Department focus and operational notes...'
+                  : 'Teaching focus, experience, and subject specialties...'
+              }
               className={INPUT_CLASS}
             />
           </div>
@@ -203,35 +265,63 @@ export function TeacherProfileView({
                 Access &amp; Capabilities
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Role: {isOwner ? 'Platform Owner / Super Admin' : 'Teacher'} ·{' '}
-                {studentsCount} accessible {studentsCount === 1 ? 'student' : 'students'}
+                Role:{' '}
+                {isOwner
+                  ? 'Platform Owner / Super Admin'
+                  : isAdmin
+                    ? 'Platform Administrator'
+                    : 'Teacher'}{' '}
+                · {studentsCount} accessible {studentsCount === 1 ? 'student' : 'students'}
               </p>
             </div>
           </div>
 
           <div className="space-y-2.5">
-            {PERMISSION_LABELS.map((item) => {
-              const allowed = isOwner || Boolean(platformUser.permissions[item.key]);
-              return (
-                <div
-                  key={item.key}
-                  className="flex items-center justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-800 last:border-b-0"
-                >
-                  <span className="text-xs sm:text-sm text-slate-700 dark:text-slate-200">
-                    {item.label}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 text-[11px] font-semibold rounded-md border shrink-0 ${
-                      allowed
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
-                        : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                    }`}
-                  >
-                    {allowed ? 'Allowed' : 'Restricted'}
-                  </span>
-                </div>
-              );
-            })}
+            {isAdmin
+              ? ADMIN_SCOPE_LABELS.map((item) => {
+                  const allowed = Boolean(adminScopes[item.key]);
+                  return (
+                    <div
+                      key={item.key}
+                      className="flex items-center justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-800 last:border-b-0"
+                    >
+                      <span className="text-xs sm:text-sm text-slate-700 dark:text-slate-200">
+                        {item.label}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 text-[11px] font-semibold rounded-md border shrink-0 ${
+                          allowed
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+                            : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                        }`}
+                      >
+                        {allowed ? 'Granted' : 'Restricted'}
+                      </span>
+                    </div>
+                  );
+                })
+              : PERMISSION_LABELS.map((item) => {
+                  const allowed = isOwner || Boolean(platformUser.permissions[item.key]);
+                  return (
+                    <div
+                      key={item.key}
+                      className="flex items-center justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-800 last:border-b-0"
+                    >
+                      <span className="text-xs sm:text-sm text-slate-700 dark:text-slate-200">
+                        {item.label}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 text-[11px] font-semibold rounded-md border shrink-0 ${
+                          allowed
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+                            : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                        }`}
+                      >
+                        {allowed ? 'Allowed' : 'Restricted'}
+                      </span>
+                    </div>
+                  );
+                })}
           </div>
         </div>
       </div>

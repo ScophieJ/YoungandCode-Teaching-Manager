@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline · ZetaHub Acad</title>
+    <meta name="theme-color" content="#6D28D9" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f8f7fc;
+        --surface: #ffffff;
+        --ink: #172033;
+        --muted: #475569;
+        --border: rgba(109, 40, 217, 0.14);
+        --panel: #f3e8ff;
+        --panel-ink: #4c1d95;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0f1c;
+          --surface: #111629;
+          --ink: #f8fafc;
+          --muted: #cbd5e1;
+          --border: rgba(255, 255, 255, 0.12);
+          --panel: rgba(109, 40, 217, 0.22);
+          --panel-ink: #ddd6fe;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        width: 100%;
+        max-width: 480px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 20px 50px rgba(23, 32, 51, 0.12);
+      }
+      .banner {
+        background: linear-gradient(135deg, #172033 0%, #4c1d95 55%, #6d28d9 100%);
+        color: #ffffff;
+        padding: 24px 28px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .logo-mark {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .brand {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .brand sup {
+        color: #fb923c;
+        font-size: 11px;
+        margin-left: 2px;
+      }
+      .sub {
+        font-size: 12px;
+        color: #ddd6fe;
+        margin-top: 2px;
+      }
+      .body {
+        padding: 28px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 21px;
+        line-height: 1.25;
+      }
+      p {
+        margin: 0 0 16px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+      .notice {
+        background: var(--panel);
+        color: var(--panel-ink);
+        border-radius: 14px;
+        padding: 14px 16px;
+        font-size: 13px;
+        line-height: 1.5;
+        margin-bottom: 22px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .btn {
+        appearance: none;
+        border: none;
+        cursor: pointer;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 11px 18px;
+        border-radius: 12px;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 42px;
+      }
+      .btn-primary {
+        background: #6d28d9;
+        color: #ffffff;
+        flex: 1;
+      }
+      .btn-secondary {
+        background: transparent;
+        color: var(--ink);
+        border: 1px solid var(--border);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <header class="banner">
+        <div class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <path d="M6.5 7.5H24L12.5 21.5H25V25.5H6.5L18 11.5H6.5V7.5Z" fill="#FFFFFF" />
+            <rect x="22.5" y="4.5" width="5" height="5" rx="1.5" fill="#F97316" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand">ZetaHub<sup>acad</sup></div>
+          <div class="sub">Offline Connection Guard</div>
+        </div>
+      </header>
+      <section class="body">
+        <h1>You are currently offline</h1>
+        <p>
+          ZetaHub Acad requires an active internet connection to sign in, verify your permissions,
+          access live student and parent records, or submit enrolments and payments.
+        </p>
+        <div class="notice">
+          For student privacy and security, private academic records and payment sessions are never
+          stored offline in your browser cache.
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" onclick="window.location.reload()">
+            Retry Connection
+          </button>
+          <a href="/" class="btn btn-secondary">Public Homepage</a>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

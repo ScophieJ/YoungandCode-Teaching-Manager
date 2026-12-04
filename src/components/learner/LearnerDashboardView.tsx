@@ -10,10 +10,12 @@ import {
   CheckSquare,
   FileBarChart2,
   FolderOpen,
+  GraduationCap,
   KeyRound,
   Layers,
   Sparkles,
   Users,
+  Wallet,
 } from 'lucide-react';
 import {
   formatHomeworkStatusLabel,
@@ -35,7 +37,12 @@ import {
   type StudentResource,
 } from '../../types/teaching';
 import { todayIsoDate } from '../../lib/firestoreService';
-import { claimStudentInviteCode, submitLearnerLinkRequest } from '../../lib/platformService';
+import { useTimeAwareGreeting } from '../../lib/greeting';
+import {
+  claimLearnerAccessCodeApi,
+  submitLearnerLinkRequest,
+  validateLearnerAccessCodeApi,
+} from '../../lib/platformService';
 import {
   ACCENT_BTN_CLASS,
   CARD_CLASS,
@@ -51,6 +58,7 @@ import {
   SUBTLE_SURFACE_CLASS,
 } from '../../lib/uiTokens';
 import { VISUAL_ASSETS } from '../../lib/visualAssets';
+import { DashboardHero } from '../DashboardHero';
 
 interface LearnerDashboardViewProps {
   firebaseUser: User;
@@ -68,13 +76,8 @@ interface LearnerDashboardViewProps {
   loading: boolean;
   onNavigate: (tab: LearnerNavTab) => void;
   onSelectStudentId?: (studentId: string) => void;
-}
-
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
+  claimBanner?: { type: 'success' | 'error'; text: string } | null;
+  onDismissClaimBanner?: () => void;
 }
 
 export function LearnerDashboardView({
@@ -91,6 +94,8 @@ export function LearnerDashboardView({
   loading,
   onNavigate,
   onSelectStudentId,
+  claimBanner,
+  onDismissClaimBanner,
 }: LearnerDashboardViewProps) {
   const [inviteCode, setInviteCode] = useState('');
   const [studentNameReq, setStudentNameReq] = useState('');
@@ -100,7 +105,10 @@ export function LearnerDashboardView({
 
   const isParent = platformUser.role === PlatformRole.PARENT;
   const today = todayIsoDate();
-  const firstName = platformUser.displayName.trim().split(/\s+/)[0] || 'Learner';
+  const { headline, formattedDate } = useTimeAwareGreeting(
+    platformUser.displayName,
+    platformUser.timezone
+  );
 
   const upcomingLessons = lessonPlans
     .filter((p) => isScheduledLessonStatus(p.status) && p.scheduledDate >= today)
@@ -119,14 +127,17 @@ export function LearnerDashboardView({
     setLinkStatusMsg(null);
     setLinking(true);
     try {
-      const role = isParent ? PlatformRole.PARENT : PlatformRole.STUDENT;
-      const res = await claimStudentInviteCode(firebaseUser, inviteCode, role);
+      const check = await validateLearnerAccessCodeApi(firebaseUser, inviteCode);
+      if (!check.canClaim) {
+        throw new Error(check.message || 'This learner access code cannot be claimed.');
+      }
+      const res = await claimLearnerAccessCodeApi(firebaseUser, inviteCode);
       setInviteCode('');
       setLinkStatusMsg(
-        `Linked to ${res.studentName}. Lessons, homework, and approved reports are now synced.`
+        `Linked to ${res.studentName} (${res.maskedCode}). Lessons, homework, and approved reports are now synced.`
       );
     } catch (err) {
-      setLinkError(err instanceof Error ? err.message : 'Unable to verify invite code.');
+      setLinkError(err instanceof Error ? err.message : 'Unable to verify learner access code.');
     } finally {
       setLinking(false);
     }
@@ -161,6 +172,26 @@ export function LearnerDashboardView({
     icon: typeof CalendarClock;
     iconWrapClass: string;
   }> = [
+    ...(isParent
+      ? [
+          {
+            tab: 'enrol' as LearnerNavTab,
+            title: 'Online Programme Enrolment',
+            description: 'Add a child, explore courses, and complete online tuition enrolment',
+            icon: GraduationCap,
+            iconWrapClass:
+              'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C]',
+          },
+          {
+            tab: 'payments' as LearnerNavTab,
+            title: 'Payments & Receipts',
+            description: 'Manage monthly payment dates, balances, and official receipts',
+            icon: Wallet,
+            iconWrapClass:
+              'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
+          },
+        ]
+      : []),
     {
       tab: 'schedule',
       title: 'Class Schedule',
@@ -228,91 +259,111 @@ export function LearnerDashboardView({
 
   return (
     <div className="space-y-6">
-      {/* Personalized Role-Specific Greeting Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#172033] via-[#341A6D] to-[#4C1D95] text-white p-6 sm:p-7 shadow-[0_18px_42px_-14px_rgba(23,32,51,0.42)]">
+      {claimBanner && (
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-[#6D28D9]/35 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 left-1/3 w-64 h-64 rounded-full bg-[#F97316]/20 blur-3xl"
-        />
-
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-8 space-y-4">
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#FDBA74]">
-                {isParent ? 'Parent & Guardian Portal' : 'Student Learning Studio'}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                {getGreeting()}, {firstName}
-              </h1>
-              <p className="text-sm text-slate-200 max-w-2xl leading-relaxed">
-                {linkedStudents.length > 0
-                  ? isParent
-                    ? `Welcome back to ZetaHub Acad. Stay up to date with upcoming classes, homework tasks, announcements, and approved progress reports for ${linkedStudents
-                        .map((s) => s.fullName)
-                        .join(', ')}.`
-                    : `Welcome back to your learning studio, ${linkedStudents
-                        .map((s) => s.fullName)
-                        .join(', ')}. Review your upcoming classes, stay on top of homework, and open your courses and study materials.`
-                  : 'Link your student profile with an instructor access code or request teacher approval to unlock schedules, coursework, and progress reports.'}
-              </p>
-            </div>
-
-            {linkedStudents.length > 0 && (
-              <div className="flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('homework')}
-                  className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl shadow-sm transition-colors whitespace-nowrap"
-                >
-                  <CheckSquare className="w-4 h-4" />
-                  Open Homework
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('curriculum')}
-                  className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap"
-                >
-                  <Layers className="w-4 h-4" />
-                  Courses &amp; Schemes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('reports')}
-                  className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap"
-                >
-                  <FileBarChart2 className="w-4 h-4" />
-                  Progress Reports
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="hidden lg:block lg:col-span-4">
-            <div
-              className={`relative aspect-video rounded-xl overflow-hidden ring-1 ring-white/20 shadow-lg bg-gradient-to-br ${VISUAL_ASSETS.mentorshipSession.fallbackGradient}`}
+          role="status"
+          className={`p-4 rounded-xl border text-sm flex items-center justify-between gap-3 ${
+            claimBanner.type === 'success'
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-200'
+              : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200'
+          }`}
+        >
+          <span>{claimBanner.text}</span>
+          {onDismissClaimBanner && (
+            <button
+              type="button"
+              onClick={onDismissClaimBanner}
+              className="text-xs font-semibold underline shrink-0"
             >
-              <img
-                src={VISUAL_ASSETS.mentorshipSession.src}
-                alt={VISUAL_ASSETS.mentorshipSession.alt}
-                loading="eager"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-center"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#172033]/80 via-transparent to-transparent" />
-              <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-semibold text-white">
-                <span className="truncate">
-                  {isParent ? 'Family Academic Space' : 'Personal Learning Studio'}
-                </span>
-                <span className="text-[#FDBA74] shrink-0">ZetaHub Acad</span>
-              </div>
-            </div>
-          </div>
+              Dismiss
+            </button>
+          )}
         </div>
-      </div>
+      )}
+
+      {/* Personalized Role-Specific Welcome Hero */}
+      <DashboardHero
+        eyebrow={isParent ? 'PARENT PORTAL' : 'STUDENT STUDIO'}
+        mainHeading={`${headline}.`}
+        supportingHeading={
+          isParent
+            ? "Stay connected with every step of your family's learning journey."
+            : "Let's make steady progress across today's lessons and goals."
+        }
+        description={
+          linkedStudents.length > 0
+            ? isParent
+              ? `Your family portal is ready for ${linkedStudents
+                  .map((s) => s.fullName)
+                  .join(', ')}. Review upcoming classes, homework updates, programmes and approved progress reports.`
+              : `Your learning studio is ready, ${linkedStudents
+                  .map((s) => s.fullName)
+                  .join(', ')}. Stay on top of upcoming classes, complete homework tasks and explore your course materials.`
+            : 'Link your student profile with an instructor access code or request teacher approval to unlock schedules, coursework and progress reports.'
+        }
+        dateLabel={formattedDate}
+        roleLabel={isParent ? 'Parent & Guardian' : 'Student Learner'}
+        visual={isParent ? VISUAL_ASSETS.mentorshipSession : VISUAL_ASSETS.programmingLab}
+        visualTitle={isParent ? 'Family Academic Space' : 'Personal Learning Studio'}
+        actions={
+          linkedStudents.length > 0 || isParent ? (
+            <>
+              {isParent && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('enrol')}
+                    className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <GraduationCap className="w-4 h-4" />
+                    Enrol a Child
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('payments')}
+                    className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+                  >
+                    <Wallet className="w-4 h-4" />
+                    Payments &amp; Receipts
+                  </button>
+                </>
+              )}
+              {linkedStudents.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('homework')}
+                    className={
+                      isParent
+                        ? 'inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs'
+                        : 'inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0'
+                    }
+                  >
+                    <CheckSquare className="w-4 h-4" />
+                    Open Homework
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('curriculum')}
+                    className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+                  >
+                    <Layers className="w-4 h-4" />
+                    Courses &amp; Schemes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('reports')}
+                    className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+                  >
+                    <FileBarChart2 className="w-4 h-4" />
+                    Progress Reports
+                  </button>
+                </>
+              )}
+            </>
+          ) : undefined
+        }
+      />
 
       {/* Parent Authorized Children Quick Access (No numeric counts or percentages) */}
       {isParent && linkedStudents.length > 0 && (
@@ -399,13 +450,35 @@ export function LearnerDashboardView({
               <div className="space-y-1">
                 <h2 className="text-lg font-bold text-[#172033] dark:text-white flex items-center gap-2">
                   <KeyRound className="w-5 h-5 text-[#6D28D9] dark:text-[#C4B5FD]" />
-                  Activate Student Access
+                  {isParent ? 'Add a Child or Connect Existing Profile' : 'Activate Student Access'}
                 </h2>
                 <p className="text-sm text-slate-600 dark:text-slate-300">
-                  For student privacy, records appear only after linking via an instructor access
-                  code or approved teacher request.
+                  {isParent
+                    ? 'Register your child directly for online programme enrolment, or link an existing profile using an instructor access code.'
+                    : 'For student privacy, records appear only after linking via an instructor access code or approved teacher request.'}
                 </p>
               </div>
+
+              {isParent && (
+                <div className="p-4 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 border border-[#F97316]/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-bold text-[#172033] dark:text-white">
+                      New to ZetaHub Acad? Enrol your child online
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                      Add your child&apos;s profile, choose a technology or academic programme, and select one-time or monthly tuition.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('enrol')}
+                    className={`${ACCENT_BTN_CLASS} shrink-0`}
+                  >
+                    <GraduationCap className="w-4 h-4" />
+                    Add Child &amp; Enrol
+                  </button>
+                </div>
+              )}
 
               {linkError && (
                 <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-sm text-rose-700 dark:text-rose-300">
@@ -422,21 +495,21 @@ export function LearnerDashboardView({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <form onSubmit={handleClaimCode} className={`${LAVENDER_PANEL_CLASS} p-5 space-y-3`}>
                   <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                    Option 1: Enter Student Access Code
+                    Option 1: Enter Learner Access Code
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Paste the invite code shared by your ZetaHub Acad instructor (e.g., YC-TAHIR-4829).
+                    Paste the single-use access code shared by your ZetaHub Acad administrator (e.g., ZHA-XXXX-XXXX-XXXX).
                   </p>
                   <input
                     type="text"
                     required
                     value={inviteCode}
                     onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                    placeholder="YC-STUDENT-1234"
+                    placeholder="ZHA-XXXX-XXXX-XXXX"
                     className={`${INPUT_CLASS} font-mono uppercase`}
                   />
                   <button type="submit" disabled={linking} className={`w-full ${ACCENT_BTN_CLASS}`}>
-                    {linking ? 'Linking...' : 'Claim Access Code'}
+                    {linking ? 'Verifying & Linking...' : 'Claim Access Code'}
                   </button>
                 </form>
 

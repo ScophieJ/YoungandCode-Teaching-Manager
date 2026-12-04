@@ -5,12 +5,14 @@ import {
   ClipboardCheck,
   Crown,
   FileBarChart2,
+  KeyRound,
   Layers,
   LayoutDashboard,
   LogOut,
   Megaphone,
   Menu,
   Plug,
+  ShieldCheck,
   User as UserIcon,
   Users,
   X,
@@ -18,12 +20,14 @@ import {
 import { useState } from 'react';
 import {
   PlatformRole,
+  type AdminScopes,
   type NavTab,
   type PlatformSettings,
   type PlatformUser,
   type TeacherPermissions,
 } from '../types/teaching';
 import { getStudentInitials } from '../lib/uiTokens';
+import { PWAInstallButton } from './PWAInstallButton';
 import { ThemeToggle } from './ThemeToggle';
 import { ZetaHubLogo } from './ZetaHubLogo';
 
@@ -44,7 +48,11 @@ const NAV_ITEMS: Array<{
   icon: typeof LayoutDashboard;
   requiredPermission?: keyof TeacherPermissions;
   requiredAnyPermission?: Array<keyof TeacherPermissions>;
+  requiredAdminScope?: keyof AdminScopes;
   ownerOnly?: boolean;
+  adminOrOwnerOnly?: boolean;
+  accessCodesOnly?: boolean;
+  teacherModuleOnly?: boolean;
 }> = [
   {
     id: 'dashboard',
@@ -52,46 +60,65 @@ const NAV_ITEMS: Array<{
     icon: LayoutDashboard,
   },
   {
+    id: 'admin-console',
+    label: 'Admin Console',
+    icon: ShieldCheck,
+    adminOrOwnerOnly: true,
+  },
+  {
+    id: 'access-codes',
+    label: 'Access Codes',
+    icon: KeyRound,
+    accessCodesOnly: true,
+  },
+  {
     id: 'students',
     label: 'Students',
     icon: Users,
     requiredPermission: 'canManageStudents',
+    requiredAdminScope: 'canManageStudents',
   },
   {
     id: 'courses',
     label: 'Courses & Curriculum',
     icon: Layers,
     requiredAnyPermission: ['canManageStudents', 'canManageLessonPlans'],
+    requiredAdminScope: 'canManageCourses',
   },
   {
     id: 'lesson-plans',
     label: 'Lesson Plans',
     icon: CalendarClock,
     requiredPermission: 'canManageLessonPlans',
+    teacherModuleOnly: true,
   },
   {
     id: 'class-sessions',
     label: 'Class Documentation',
     icon: ClipboardCheck,
     requiredPermission: 'canManageClassReports',
+    teacherModuleOnly: true,
   },
   {
     id: 'homework',
     label: 'Homework',
     icon: CheckSquare,
     requiredPermission: 'canManageHomework',
+    teacherModuleOnly: true,
   },
   {
     id: 'monthly-reports',
     label: 'Reports & Analytics',
     icon: FileBarChart2,
     requiredPermission: 'canManageMonthlyReports',
+    teacherModuleOnly: true,
   },
   {
     id: 'integrations',
     label: 'Integrations',
     icon: Plug,
     requiredPermission: 'canManageIntegrations',
+    teacherModuleOnly: true,
   },
   {
     id: 'announcements',
@@ -125,15 +152,34 @@ export function Sidebar({
   const [signingOut, setSigningOut] = useState(false);
 
   const isOwner = platformUser?.role === PlatformRole.OWNER;
+  const isAdmin = platformUser?.role === PlatformRole.ADMIN;
+  const canManageAccessCodes =
+    isOwner || (isAdmin && Boolean(platformUser?.adminScopes?.canManageAccessCodes));
   const displayName =
-    platformUser?.displayName || user.displayName || user.email?.split('@')[0] || 'Teacher';
+    platformUser?.displayName ||
+    user.displayName ||
+    user.email?.split('@')[0] ||
+    (isAdmin ? 'Admin' : 'Teacher');
   const email = platformUser?.email || user.email || '';
   const initials = getStudentInitials(displayName);
   const brandName = platformSettings?.platformName;
 
   const visibleNavItems = NAV_ITEMS.filter((item) => {
-    if (item.ownerOnly) return isOwner;
-    if (isOwner || !platformUser) return true;
+    if (!platformUser) return false;
+    if (isOwner) return true;
+    if (item.ownerOnly) return false;
+    if (item.adminOrOwnerOnly) return isAdmin;
+    if (item.accessCodesOnly) return canManageAccessCodes;
+
+    if (isAdmin) {
+      if (item.teacherModuleOnly) return false;
+      if (item.requiredAdminScope) {
+        return Boolean(platformUser.adminScopes?.[item.requiredAdminScope]);
+      }
+      return true;
+    }
+
+    if (platformUser.role !== PlatformRole.TEACHER) return false;
     if (item.requiredPermission && !platformUser.permissions[item.requiredPermission]) {
       return false;
     }
@@ -172,7 +218,13 @@ export function Sidebar({
           <ZetaHubLogo
             size="md"
             variant="inverse"
-            subtitle={isOwner ? 'Owner & Super Admin' : 'Teacher Admin Portal'}
+            subtitle={
+              isOwner
+                ? 'Owner & Super Admin'
+                : isAdmin
+                  ? 'Admin Portal'
+                  : 'Teacher Admin Portal'
+            }
             customBrandName={brandName}
           />
         </button>
@@ -216,17 +268,19 @@ export function Sidebar({
                   Live
                 </span>
               )}
-              {item.id === 'owner-admin' && pendingLinkRequestsCount > 0 && (
-                <span className="px-2 py-0.5 text-[11px] font-semibold font-mono tabular-nums rounded-md bg-white text-[#172033] shrink-0">
-                  {pendingLinkRequestsCount}
-                </span>
-              )}
+              {(item.id === 'owner-admin' || item.id === 'admin-console') &&
+                pendingLinkRequestsCount > 0 && (
+                  <span className="px-2 py-0.5 text-[11px] font-semibold font-mono tabular-nums rounded-md bg-white text-[#172033] shrink-0">
+                    {pendingLinkRequestsCount}
+                  </span>
+                )}
             </button>
           );
         })}
       </nav>
 
       <div className="p-4 border-t border-white/10 space-y-3 bg-[#131B2C]/80 dark:bg-[#0A0F1C]/80">
+        <PWAInstallButton variant="sidebar" onAction={() => setMobileOpen(false)} />
         <ThemeToggle variant="full" />
 
         <div className="flex items-center gap-3 px-2.5 py-2 rounded-xl bg-white/5 border border-white/8">

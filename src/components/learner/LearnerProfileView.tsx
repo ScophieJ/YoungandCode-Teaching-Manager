@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { CheckCircle2, KeyRound, Save, User as UserIcon, Users } from 'lucide-react';
+import { Check, CheckCircle2, Copy, KeyRound, Save, User as UserIcon, Users } from 'lucide-react';
 import {
   PlatformRole,
   type LearnerLinkRequest,
   type PlatformUser,
   type Student,
 } from '../../types/teaching';
+import { COMMON_TIMEZONES, getDetectedTimeZone } from '../../lib/greeting';
 import {
-  claimStudentInviteCode,
+  claimLearnerAccessCodeApi,
+  parentIssueStudentAccessCodeApi,
   submitLearnerLinkRequest,
   updateOwnPlatformProfile,
+  validateLearnerAccessCodeApi,
 } from '../../lib/platformService';
 import {
   CARD_CLASS,
@@ -39,6 +42,7 @@ export function LearnerProfileView({
   const [phone, setPhone] = useState(platformUser.phone ?? '');
   const [gradeOrTitle, setGradeOrTitle] = useState(platformUser.gradeOrTitle ?? '');
   const [bio, setBio] = useState(platformUser.bio ?? '');
+  const [timezone, setTimezone] = useState(platformUser.timezone ?? '');
   const [homeworkAlerts, setHomeworkAlerts] = useState(
     platformUser.notificationPrefs?.homeworkAlerts ?? true
   );
@@ -58,11 +62,26 @@ export function LearnerProfileView({
   const [linkErr, setLinkErr] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
 
+  const [selectedChildIdForCode, setSelectedChildIdForCode] = useState(
+    linkedStudents[0]?.id ?? ''
+  );
+  const [issuingChildCode, setIssuingChildCode] = useState(false);
+  const [issuedChildCode, setIssuedChildCode] = useState<{
+    code: string;
+    studentName: string;
+    expiresAtIso: string;
+  } | null>(null);
+  const [childCodeErr, setChildCodeErr] = useState<string | null>(null);
+  const [copiedChildCode, setCopiedChildCode] = useState(false);
+
+  const detectedTz = getDetectedTimeZone();
+
   useEffect(() => {
     setDisplayName(platformUser.displayName);
     setPhone(platformUser.phone ?? '');
     setGradeOrTitle(platformUser.gradeOrTitle ?? '');
     setBio(platformUser.bio ?? '');
+    setTimezone(platformUser.timezone ?? '');
     setHomeworkAlerts(platformUser.notificationPrefs?.homeworkAlerts ?? true);
     setReportAlerts(platformUser.notificationPrefs?.reportAlerts ?? true);
     setAnnouncementAlerts(platformUser.notificationPrefs?.announcementAlerts ?? true);
@@ -79,6 +98,7 @@ export function LearnerProfileView({
         phone,
         gradeOrTitle,
         bio,
+        timezone,
         notificationPrefs: {
           homeworkAlerts,
           reportAlerts,
@@ -99,15 +119,15 @@ export function LearnerProfileView({
     setLinkMsg(null);
     setLinking(true);
     try {
-      const role =
-        platformUser.role === PlatformRole.PARENT
-          ? PlatformRole.PARENT
-          : PlatformRole.STUDENT;
-      const res = await claimStudentInviteCode(firebaseUser, inviteCode, role);
+      const check = await validateLearnerAccessCodeApi(firebaseUser, inviteCode);
+      if (!check.canClaim) {
+        throw new Error(check.message || 'This learner access code cannot be claimed.');
+      }
+      const res = await claimLearnerAccessCodeApi(firebaseUser, inviteCode);
       setInviteCode('');
-      setLinkMsg(`Linked to ${res.studentName}.`);
+      setLinkMsg(`Linked to ${res.studentName} using access code ${res.maskedCode}.`);
     } catch (err) {
-      setLinkErr(err instanceof Error ? err.message : 'Unable to claim invite code.');
+      setLinkErr(err instanceof Error ? err.message : 'Unable to claim learner access code.');
     } finally {
       setLinking(false);
     }
@@ -130,6 +150,42 @@ export function LearnerProfileView({
       setLinkErr(err instanceof Error ? err.message : 'Unable to send link request.');
     } finally {
       setLinking(false);
+    }
+  };
+
+  const handleIssueChildCode = async () => {
+    const targetId = selectedChildIdForCode || linkedStudents[0]?.id || '';
+    if (!targetId) return;
+    setChildCodeErr(null);
+    setIssuingChildCode(true);
+    try {
+      const res = await parentIssueStudentAccessCodeApi(firebaseUser, {
+        studentId: targetId,
+        expiresInDays: 7,
+      });
+      setIssuedChildCode({
+        code: res.code,
+        studentName: res.studentName,
+        expiresAtIso: res.expiresAtIso,
+      });
+      setCopiedChildCode(false);
+    } catch (err) {
+      setChildCodeErr(
+        err instanceof Error ? err.message : 'Unable to generate student access code.'
+      );
+    } finally {
+      setIssuingChildCode(false);
+    }
+  };
+
+  const handleCopyChildCode = async () => {
+    if (!issuedChildCode || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(issuedChildCode.code);
+      setCopiedChildCode(true);
+      setTimeout(() => setCopiedChildCode(false), 2000);
+    } catch {
+      // Clipboard may be restricted inside iframes
     }
   };
 
@@ -213,6 +269,24 @@ export function LearnerProfileView({
                 className={INPUT_CLASS}
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Time Zone (Dashboard Greeting)
+            </label>
+            <select
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              className={INPUT_CLASS}
+            >
+              <option value="">Browser / Device Default ({detectedTz})</option>
+              {COMMON_TIMEZONES.map((tz) => (
+                <option key={tz.value} value={tz.value}>
+                  {tz.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -326,6 +400,71 @@ export function LearnerProfileView({
                 ))}
               </div>
             )}
+
+            {platformUser.role === PlatformRole.PARENT && linkedStudents.length > 0 && (
+              <div className="pt-4 mt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div>
+                  <p className="text-xs font-bold text-[#172033] dark:text-white">
+                    Invite Your Child to Student Portal
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Generate a single-use student access code so your child can log into their own Student account.
+                  </p>
+                </div>
+                {childCodeErr && (
+                  <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300">
+                    {childCodeErr}
+                  </div>
+                )}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    value={selectedChildIdForCode || linkedStudents[0]?.id || ''}
+                    onChange={(e) => setSelectedChildIdForCode(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    {linkedStudents.map((child) => (
+                      <option key={child.id} value={child.id}>
+                        {child.fullName}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={issuingChildCode}
+                    onClick={() => void handleIssueChildCode()}
+                    className={`${PRIMARY_BTN_CLASS} shrink-0`}
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    {issuingChildCode ? 'Generating...' : 'Generate Code'}
+                  </button>
+                </div>
+
+                {issuedChildCode && (
+                  <div className="p-3.5 rounded-xl bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/15 border border-[#6D28D9]/25 dark:border-[#A78BFA]/30 space-y-2">
+                    <p className="text-[11px] font-semibold text-[#4C1D95] dark:text-[#DDD6FE]">
+                      One-time Student Access Code for {issuedChildCode.studentName}
+                    </p>
+                    <div className="flex items-center gap-2 bg-white dark:bg-[#0F1526] border border-[#6D28D9]/20 dark:border-white/10 rounded-lg px-3 py-2">
+                      <code className="flex-1 font-mono text-sm font-bold text-[#172033] dark:text-white select-all">
+                        {issuedChildCode.code}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyChildCode()}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-[#F3E8FF] dark:bg-[#6D28D9]/30 text-[#4C1D95] dark:text-[#DDD6FE]"
+                      >
+                        {copiedChildCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedChildCode ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Copy this code now — for security, the plaintext code is shown once (expires{' '}
+                      {new Date(issuedChildCode.expiresAtIso).toLocaleDateString()}).
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className={`${CARD_CLASS} p-6 space-y-4`}>
@@ -349,7 +488,7 @@ export function LearnerProfileView({
 
             <form onSubmit={handleClaimCode} className="space-y-2.5">
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Claim Student Invite Code
+                Claim Learner Access Code
               </label>
               <div className="flex gap-2">
                 <input
@@ -357,7 +496,7 @@ export function LearnerProfileView({
                   required
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                  placeholder="ZH-STUDENT-1234"
+                  placeholder="ZHA-XXXX-XXXX-XXXX"
                   className={`${INPUT_CLASS} font-mono uppercase`}
                 />
                 <button
@@ -365,7 +504,7 @@ export function LearnerProfileView({
                   disabled={linking}
                   className={PRIMARY_BTN_CLASS}
                 >
-                  Claim
+                  {linking ? 'Claiming...' : 'Claim'}
                 </button>
               </div>
             </form>

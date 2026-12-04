@@ -94,6 +94,36 @@ async function getGooglePublicCerts(): Promise<Record<string, string>> {
   return certs;
 }
 
+export interface AdminScopesPayload {
+  canManageAccessCodes: boolean;
+  canManageStudents: boolean;
+  canManageCourses: boolean;
+  canManageLinkRequests: boolean;
+  canManagePricing: boolean;
+  canManagePayments: boolean;
+  canManageTeachers: boolean;
+}
+
+export const FULL_OWNER_ADMIN_SCOPES: AdminScopesPayload = {
+  canManageAccessCodes: true,
+  canManageStudents: true,
+  canManageCourses: true,
+  canManageLinkRequests: true,
+  canManagePricing: true,
+  canManagePayments: true,
+  canManageTeachers: true,
+};
+
+export const NONE_ADMIN_SCOPES: AdminScopesPayload = {
+  canManageAccessCodes: false,
+  canManageStudents: false,
+  canManageCourses: false,
+  canManageLinkRequests: false,
+  canManagePricing: false,
+  canManagePayments: false,
+  canManageTeachers: false,
+};
+
 export interface VerifiedTeacherToken {
   uid: string;
   email?: string;
@@ -103,9 +133,12 @@ export interface VerifiedTeacherToken {
 export interface VerifiedStaffContext {
   uid: string;
   email?: string;
-  role: 'owner' | 'teacher';
+  displayName?: string;
+  role: 'owner' | 'admin' | 'teacher';
   status: 'active';
   permissions: TeacherPermissionsPayload;
+  adminScopes: AdminScopesPayload;
+  rawToken: string;
 }
 
 export async function verifyFirebaseBearerToken(
@@ -180,7 +213,7 @@ export async function verifyFirebaseBearerToken(
     throw new HttpAuthError(401, 'Authentication token issue time is invalid.');
   }
   if (payload.email_verified !== true) {
-    throw new HttpAuthError(401, 'A verified Google account is required.');
+    throw new HttpAuthError(401, 'A verified email address is required.');
   }
 
   return {
@@ -196,20 +229,71 @@ interface FirestoreRestValue {
   mapValue?: { fields?: Record<string, FirestoreRestValue> };
 }
 
-export async function verifyStaffAuthorization(
+export function getFirebaseConfigForServer(): { projectId: string; firestoreDatabaseId: string } {
+  return readFirebaseConfig();
+}
+
+export type PlatformRoleName = 'owner' | 'admin' | 'teacher' | 'student' | 'parent';
+
+export interface VerifiedUserContext {
+  uid: string;
+  email?: string;
+  displayName?: string;
+  role: PlatformRoleName;
+  status: 'active' | 'pending' | 'suspended';
+  adminScopes: AdminScopesPayload;
+  rawToken: string;
+}
+
+function parseAdminScopesFromFields(
+  fields: Record<string, FirestoreRestValue> | undefined,
+  role: PlatformRoleName
+): AdminScopesPayload {
+  if (role === 'owner') return { ...FULL_OWNER_ADMIN_SCOPES };
+  if (role !== 'admin') return { ...NONE_ADMIN_SCOPES };
+  const scopeFields = fields?.adminScopes?.mapValue?.fields ?? {};
+  return {
+    canManageAccessCodes: Boolean(scopeFields.canManageAccessCodes?.booleanValue),
+    canManageStudents: Boolean(scopeFields.canManageStudents?.booleanValue),
+    canManageCourses: Boolean(scopeFields.canManageCourses?.booleanValue),
+    canManageLinkRequests: Boolean(scopeFields.canManageLinkRequests?.booleanValue),
+    canManagePricing: Boolean(scopeFields.canManagePricing?.booleanValue),
+    canManagePayments: Boolean(scopeFields.canManagePayments?.booleanValue),
+    canManageTeachers: Boolean(scopeFields.canManageTeachers?.booleanValue),
+  };
+}
+
+function parseTeacherPermissionsFromFields(
+  fields: Record<string, FirestoreRestValue> | undefined
+): TeacherPermissionsPayload {
+  const permFields = fields?.permissions?.mapValue?.fields ?? {};
+  return {
+    canManageStudents: Boolean(permFields.canManageStudents?.booleanValue),
+    canManageLessonPlans: Boolean(permFields.canManageLessonPlans?.booleanValue),
+    canManageClassReports: Boolean(permFields.canManageClassReports?.booleanValue),
+    canUseAiReports: Boolean(permFields.canUseAiReports?.booleanValue),
+    canManageHomework: Boolean(permFields.canManageHomework?.booleanValue),
+    canManageMonthlyReports: Boolean(permFields.canManageMonthlyReports?.booleanValue),
+    canManageIntegrations: Boolean(permFields.canManageIntegrations?.booleanValue),
+  };
+}
+
+export async function verifyAuthenticatedUserRole(
   authorizationHeader: string | undefined,
-  requiredPermission?: keyof TeacherPermissionsPayload
-): Promise<VerifiedStaffContext> {
+  allowedRoles: PlatformRoleName[]
+): Promise<VerifiedUserContext> {
   const verified = await verifyFirebaseBearerToken(authorizationHeader);
   const normalizedEmail = (verified.email || '').trim().toLowerCase();
 
-  if (normalizedEmail === BOOTSTRAP_OWNER_EMAIL) {
+  if (normalizedEmail === BOOTSTRAP_OWNER_EMAIL && allowedRoles.includes('owner')) {
     return {
       uid: verified.uid,
       email: verified.email,
+      displayName: 'Platform Owner',
       role: 'owner',
       status: 'active',
-      permissions: FULL_OWNER_PERMISSIONS,
+      adminScopes: { ...FULL_OWNER_ADMIN_SCOPES },
+      rawToken: verified.rawToken,
     };
   }
 
@@ -230,14 +314,114 @@ export async function verifyStaffAuthorization(
   } catch {
     throw new HttpAuthError(
       503,
-      'Unable to verify teacher role permissions right now. Please try again.'
+      'Unable to verify account role right now. Please try again.'
     );
   }
 
   if (resp.status === 404 || resp.status === 403) {
     throw new HttpAuthError(
       403,
-      'Teacher or Owner authorization is required to perform this action.'
+      'Your account profile is not yet registered or lacks permission for this action.'
+    );
+  }
+  if (!resp.ok) {
+    throw new HttpAuthError(503, 'Unable to verify user profile from Firestore.');
+  }
+
+  const docJson = (await resp.json()) as {
+    fields?: Record<string, FirestoreRestValue>;
+  };
+  const fields = docJson.fields ?? {};
+  const role = (fields.role?.stringValue || '') as PlatformRoleName;
+  const status = (fields.status?.stringValue || '') as VerifiedUserContext['status'];
+  const displayName = fields.displayName?.stringValue || verified.email || 'User';
+
+  if (status !== 'active') {
+    throw new HttpAuthError(403, 'This account is suspended or awaiting activation.');
+  }
+  if (!allowedRoles.includes(role)) {
+    throw new HttpAuthError(
+      403,
+      'Your account role does not have permission to perform this action.'
+    );
+  }
+
+  return {
+    uid: verified.uid,
+    email: verified.email,
+    displayName,
+    role,
+    status: 'active',
+    adminScopes: parseAdminScopesFromFields(fields, role),
+    rawToken: verified.rawToken,
+  };
+}
+
+export async function verifyOwnerAuthorization(
+  authorizationHeader: string | undefined
+): Promise<VerifiedUserContext> {
+  return verifyAuthenticatedUserRole(authorizationHeader, ['owner']);
+}
+
+export async function verifyAdminOrOwnerAuthorization(
+  authorizationHeader: string | undefined,
+  requiredScope?: keyof AdminScopesPayload
+): Promise<VerifiedUserContext> {
+  const ctx = await verifyAuthenticatedUserRole(authorizationHeader, ['owner', 'admin']);
+  if (ctx.role === 'admin' && requiredScope && !ctx.adminScopes[requiredScope]) {
+    throw new HttpAuthError(
+      403,
+      'Your administrator scope does not currently permit this operation.'
+    );
+  }
+  return ctx;
+}
+
+export async function verifyStaffAuthorization(
+  authorizationHeader: string | undefined,
+  requiredPermission?: keyof TeacherPermissionsPayload
+): Promise<VerifiedStaffContext> {
+  const verified = await verifyFirebaseBearerToken(authorizationHeader);
+  const normalizedEmail = (verified.email || '').trim().toLowerCase();
+
+  if (normalizedEmail === BOOTSTRAP_OWNER_EMAIL) {
+    return {
+      uid: verified.uid,
+      email: verified.email,
+      displayName: 'Platform Owner',
+      role: 'owner',
+      status: 'active',
+      permissions: FULL_OWNER_PERMISSIONS,
+      adminScopes: { ...FULL_OWNER_ADMIN_SCOPES },
+      rawToken: verified.rawToken,
+    };
+  }
+
+  const { projectId, firestoreDatabaseId } = readFirebaseConfig();
+  const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    projectId
+  )}/databases/${encodeURIComponent(
+    firestoreDatabaseId
+  )}/documents/platformUsers/${encodeURIComponent(verified.uid)}`;
+
+  let resp: Response;
+  try {
+    resp = await fetch(docUrl, {
+      headers: {
+        Authorization: `Bearer ${verified.rawToken}`,
+      },
+    });
+  } catch {
+    throw new HttpAuthError(
+      503,
+      'Unable to verify staff role permissions right now. Please try again.'
+    );
+  }
+
+  if (resp.status === 404 || resp.status === 403) {
+    throw new HttpAuthError(
+      403,
+      'Staff authorization is required to perform this action.'
     );
   }
   if (!resp.ok) {
@@ -250,6 +434,7 @@ export async function verifyStaffAuthorization(
   const fields = docJson.fields ?? {};
   const role = fields.role?.stringValue || '';
   const status = fields.status?.stringValue || '';
+  const displayName = fields.displayName?.stringValue || verified.email || 'Staff';
 
   if (status !== 'active') {
     throw new HttpAuthError(
@@ -257,23 +442,15 @@ export async function verifyStaffAuthorization(
       'This staff account is currently suspended or awaiting activation.'
     );
   }
-  if (role !== 'owner' && role !== 'teacher') {
+  if (role !== 'owner' && role !== 'admin' && role !== 'teacher') {
     throw new HttpAuthError(
       403,
-      'Student and parent accounts cannot access teacher administration or AI generation endpoints.'
+      'Student and parent accounts cannot access staff or administration endpoints.'
     );
   }
 
-  const permFields = fields.permissions?.mapValue?.fields ?? {};
-  const permissions: TeacherPermissionsPayload = {
-    canManageStudents: Boolean(permFields.canManageStudents?.booleanValue),
-    canManageLessonPlans: Boolean(permFields.canManageLessonPlans?.booleanValue),
-    canManageClassReports: Boolean(permFields.canManageClassReports?.booleanValue),
-    canUseAiReports: Boolean(permFields.canUseAiReports?.booleanValue),
-    canManageHomework: Boolean(permFields.canManageHomework?.booleanValue),
-    canManageMonthlyReports: Boolean(permFields.canManageMonthlyReports?.booleanValue),
-    canManageIntegrations: Boolean(permFields.canManageIntegrations?.booleanValue),
-  };
+  const permissions = parseTeacherPermissionsFromFields(fields);
+  const adminScopes = parseAdminScopesFromFields(fields, role as PlatformRoleName);
 
   if (role === 'teacher' && requiredPermission && !permissions[requiredPermission]) {
     throw new HttpAuthError(
@@ -285,8 +462,11 @@ export async function verifyStaffAuthorization(
   return {
     uid: verified.uid,
     email: verified.email,
-    role,
+    displayName,
+    role: role as VerifiedStaffContext['role'],
     status: 'active',
     permissions: role === 'owner' ? FULL_OWNER_PERMISSIONS : permissions,
+    adminScopes,
+    rawToken: verified.rawToken,
   };
 }

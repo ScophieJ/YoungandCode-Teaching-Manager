@@ -3,12 +3,121 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      VitePWA({
+        registerType: 'prompt',
+        manifest: {
+          id: '/',
+          name: 'ZetaHub Acad',
+          short_name: 'ZetaHub',
+          description:
+            'Academic and technology learning management platform for Mathematics, coding, lesson planning, class reports, homework, and parent enrolment.',
+          theme_color: '#6D28D9',
+          background_color: '#F8F7FC',
+          display: 'standalone',
+          orientation: 'any',
+          scope: '/',
+          start_url: '/',
+          categories: ['education', 'productivity'],
+          icons: [
+            {
+              src: '/pwa-192x192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-maskable-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+            {
+              src: '/icon.svg',
+              sizes: 'any',
+              type: 'image/svg+xml',
+              purpose: 'any',
+            },
+          ],
+        },
+        workbox: {
+          cleanupOutdatedCaches: true,
+          clientsClaim: false,
+          skipWaiting: false,
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
+          globIgnores: ['src/assets/**'],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/__\//, /payment_verify=/],
+          runtimeCaching: [
+            {
+              // Never cache first-party API, auth, enrolment, payment, or webhook traffic
+              urlPattern: /^https?:\/\/[^/]+\/(api|__)\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              // Never cache Firebase Auth, Firestore, Installations, Storage, or Google OAuth endpoints
+              urlPattern:
+                /^https:\/\/(identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|firestore\.googleapis\.com|firebase\.googleapis\.com|firebaseinstallations\.googleapis\.com|firebasestorage\.googleapis\.com|oauth2\.googleapis\.com|www\.googleapis\.com|apis\.google\.com|accounts\.google\.com|[^/]+\.firebaseapp\.com|[^/]+\.firebaseio\.com)\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              // Never cache payment gateway or external learning board API calls
+              urlPattern:
+                /^https:\/\/([^/]+\.)?(paystack\.co|paystack\.com|flutterwave\.com|ravepay\.co|miro\.com)\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              // Cache public Google Fonts stylesheets safely
+              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'zetahub-google-fonts-styles',
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              // Cache public Google Fonts webfont binaries safely
+              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'zetahub-google-fonts-webfonts',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
+        },
+        devOptions: {
+          enabled: true,
+          type: 'module',
+          navigateFallback: 'index.html',
+          navigateFallbackAllowlist: [/^\/$/],
+        },
+      }),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="zh-bg" x1="32" y1="24" x2="480" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#172033" />
+      <stop offset="52%" stop-color="#4C1D95" />
+      <stop offset="100%" stop-color="#6D28D9" />
+    </linearGradient>
+    <linearGradient id="zh-exp" x1="344" y1="88" x2="418" y2="162" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C" />
+      <stop offset="100%" stop-color="#F97316" />
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#zh-bg)" />
+  <rect
+    x="22"
+    y="22"
+    width="468"
+    height="468"
+    rx="106"
+    stroke="#FFFFFF"
+    stroke-opacity="0.16"
+    stroke-width="6"
+  />
+  <!-- Stylized geometric Z matching ZetaHubLogo -->
+  <path
+    d="M140 148H352L214 316H364V364H140L278 196H140V148Z"
+    fill="#FFFFFF"
+  />
+  <!-- Academic exponent mark -->
+  <rect x="336" y="96" width="76" height="76" rx="22" fill="url(#zh-exp)" />
+</svg>

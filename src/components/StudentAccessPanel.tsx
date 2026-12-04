@@ -1,46 +1,61 @@
 import { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
+  Ban,
   Check,
   CheckCircle2,
   Copy,
   KeyRound,
+  Lock,
   Mail,
   Plus,
+  RefreshCw,
   ShieldCheck,
-  Trash2,
   UserCheck,
   UserX,
   XCircle,
 } from 'lucide-react';
 import {
+  getEffectiveAccessCodeStatus,
   LearnerLinkRequestStatus,
   PlatformRole,
+  type LearnerAccessCode,
   type LearnerLinkRequest,
   type PlatformUser,
   type Student,
   type StudentInvite,
 } from '../types/teaching';
 import {
-  createStudentInvite,
-  deleteStudentInvite,
+  generateLearnerAccessCodeApi,
+  isBootstrapOwnerEmail,
   recordAuditLog,
   reviewLearnerLinkRequest,
+  revokeLearnerAccessCodeApi,
   syncStudentAccessAcrossCollections,
-  toggleStudentInviteActive,
+  type GeneratedAccessCodeResponse,
 } from '../lib/platformService';
-import { ACCENT_BTN_CLASS, CARD_CLASS, INPUT_CLASS, PRIMARY_BTN_CLASS } from '../lib/uiTokens';
+import {
+  ACCENT_BTN_CLASS,
+  CARD_CLASS,
+  INPUT_CLASS,
+  PRIMARY_BTN_CLASS,
+  SUBTLE_SURFACE_CLASS,
+} from '../lib/uiTokens';
 
 interface StudentAccessPanelProps {
+  firebaseUser?: User;
   staffUser: PlatformUser;
   student: Student;
-  studentInvites: StudentInvite[];
+  accessCodes?: LearnerAccessCode[];
+  studentInvites?: StudentInvite[];
   linkRequests: LearnerLinkRequest[];
 }
 
 export function StudentAccessPanel({
+  firebaseUser,
   staffUser,
   student,
-  studentInvites,
+  accessCodes = [],
   linkRequests,
 }: StudentAccessPanelProps) {
   const [studentEmail, setStudentEmail] = useState(student.studentEmail ?? '');
@@ -52,7 +67,10 @@ export function StudentAccessPanel({
   const [emailErr, setEmailErr] = useState<string | null>(null);
 
   const [allowedRole, setAllowedRole] = useState<'any' | 'student' | 'parent'>('any');
-  const [creatingInvite, setCreatingInvite] = useState(false);
+  const [expiresInDays, setExpiresInDays] = useState<number>(30);
+  const [creatingCode, setCreatingCode] = useState(false);
+  const [busyCodeHash, setBusyCodeHash] = useState<string | null>(null);
+  const [revealedCode, setRevealedCode] = useState<GeneratedAccessCodeResponse | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
@@ -63,9 +81,22 @@ export function StudentAccessPanel({
     setEmailMsg(null);
     setEmailErr(null);
     setActionErr(null);
+    setRevealedCode(null);
   }, [student]);
 
-  const invitesForStudent = studentInvites.filter((inv) => inv.studentId === student.id);
+  const isOwner =
+    staffUser.role === PlatformRole.OWNER || isBootstrapOwnerEmail(staffUser.email);
+  const canManageAccessCodes =
+    isOwner ||
+    (staffUser.role === PlatformRole.ADMIN &&
+      Boolean(staffUser.adminScopes?.canManageAccessCodes));
+  const canManage =
+    isOwner ||
+    (staffUser.role === PlatformRole.ADMIN &&
+      Boolean(staffUser.adminScopes?.canManageStudents)) ||
+    (staffUser.role === PlatformRole.TEACHER && staffUser.permissions.canManageStudents);
+
+  const codesForStudent = accessCodes.filter((c) => c.studentId === student.id);
   const pendingRequests = linkRequests.filter(
     (req) => req.status === LearnerLinkRequestStatus.PENDING
   );
@@ -84,9 +115,7 @@ export function StudentAccessPanel({
         .filter((s) => s.includes('@'));
 
       const combinedAuthorized = Array.from(
-        new Set(
-          [cleanStudentEmail, ...cleanGuardianEmails].filter((s) => s.includes('@'))
-        )
+        new Set([cleanStudentEmail, ...cleanGuardianEmails].filter((s) => s.includes('@')))
       );
 
       await syncStudentAccessAcrossCollections(student.id, {
@@ -117,26 +146,59 @@ export function StudentAccessPanel({
     }
   };
 
-  const handleGenerateInvite = async () => {
+  const handleGenerateCode = async () => {
+    if (!canManageAccessCodes || !firebaseUser) return;
     setActionErr(null);
-    setCreatingInvite(true);
+    setCreatingCode(true);
     try {
-      const code = await createStudentInvite(staffUser.uid, student, allowedRole);
-      await recordAuditLog({
-        actorUid: staffUser.uid,
-        actorEmail: staffUser.email,
-        actorRole: staffUser.role,
-        action: 'student_invite_created',
-        targetType: 'studentInvite',
-        targetId: code,
-        summary: `Generated access code ${code} (${allowedRole}) for ${student.fullName}.`,
+      const generated = await generateLearnerAccessCodeApi(firebaseUser, {
+        studentId: student.id,
+        allowedRole,
+        expiresInDays,
       });
+      setRevealedCode(generated);
     } catch (err) {
       setActionErr(
-        err instanceof Error ? err.message : 'Unable to generate access code.'
+        err instanceof Error ? err.message : 'Unable to generate learner access code.'
       );
     } finally {
-      setCreatingInvite(false);
+      setCreatingCode(false);
+    }
+  };
+
+  const handleReplaceCode = async (code: LearnerAccessCode) => {
+    if (!canManageAccessCodes || !firebaseUser) return;
+    setActionErr(null);
+    setBusyCodeHash(code.id);
+    try {
+      const generated = await generateLearnerAccessCodeApi(firebaseUser, {
+        studentId: student.id,
+        allowedRole: code.allowedRole,
+        expiresInDays,
+        replaceCodeHash: code.id,
+      });
+      setRevealedCode(generated);
+    } catch (err) {
+      setActionErr(
+        err instanceof Error ? err.message : 'Unable to replace access code.'
+      );
+    } finally {
+      setBusyCodeHash(null);
+    }
+  };
+
+  const handleRevokeCode = async (codeHash: string) => {
+    if (!canManageAccessCodes || !firebaseUser) return;
+    setActionErr(null);
+    setBusyCodeHash(codeHash);
+    try {
+      await revokeLearnerAccessCodeApi(firebaseUser, codeHash, 'Revoked from student profile');
+    } catch (err) {
+      setActionErr(
+        err instanceof Error ? err.message : 'Unable to revoke access code.'
+      );
+    } finally {
+      setBusyCodeHash(null);
     }
   };
 
@@ -195,9 +257,6 @@ export function StudentAccessPanel({
       setReviewingId(null);
     }
   };
-
-  const canManage =
-    staffUser.role === PlatformRole.OWNER || staffUser.permissions.canManageStudents;
 
   return (
     <div className="space-y-6">
@@ -283,7 +342,7 @@ export function StudentAccessPanel({
           )}
         </form>
 
-        {/* Student Invite Access Codes */}
+        {/* Learner Access Codes (Owner / Scoped Admin only) */}
         <div className={`lg:col-span-6 ${CARD_CLASS} p-6 space-y-4`}>
           <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
@@ -294,111 +353,161 @@ export function StudentAccessPanel({
                 Learner Portal Access Codes
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Share an active code with a student or parent to link their portal account.
+                Single-use cryptographic onboarding codes managed by Admin/Owner.
               </p>
             </div>
           </div>
 
-          {canManage && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                value={allowedRole}
-                onChange={(e) =>
-                  setAllowedRole(e.target.value as 'any' | 'student' | 'parent')
-                }
-                aria-label="Invite allowed role"
-                className="px-3 py-2 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-blue-500"
-              >
-                <option value="any">Student or Parent</option>
-                <option value="student">Student Only</option>
-                <option value="parent">Parent Only</option>
-              </select>
-              <button
-                type="button"
-                onClick={() => void handleGenerateInvite()}
-                disabled={creatingInvite}
-                className={ACCENT_BTN_CLASS}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {creatingInvite ? 'Generating...' : 'Generate Access Code'}
-              </button>
+          {!canManageAccessCodes ? (
+            <div className={`${SUBTLE_SURFACE_CLASS} p-4 flex items-start gap-3 text-xs text-slate-600 dark:text-slate-300`}>
+              <Lock className="w-4 h-4 text-[#6D28D9] shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold text-[#172033] dark:text-white">
+                  Restricted to Platform Administrators &amp; Owner
+                </p>
+                <p>
+                  Generating or revoking single-use <code className="font-mono">ZHA-XXXX-XXXX-XXXX</code>{' '}
+                  learner portal access codes requires Admin Access Code privileges. You can link families via pre-authorized emails or approve pending link requests below ({linkedUids.length} account(s) currently linked).
+                </p>
+              </div>
             </div>
-          )}
-
-          {invitesForStudent.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              No access codes generated for {student.fullName} yet.
-            </p>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {invitesForStudent.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="py-3 flex flex-wrap items-center justify-between gap-2"
+            <>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  value={allowedRole}
+                  onChange={(e) =>
+                    setAllowedRole(e.target.value as 'any' | 'student' | 'parent')
+                  }
+                  aria-label="Access code allowed role"
+                  className="px-3 py-2 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#6D28D9]"
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <code className="text-sm font-mono font-bold text-slate-900 dark:text-white">
-                        {inv.id}
-                      </code>
-                      <span
-                        className={`px-2 py-0.5 text-[11px] font-semibold rounded-md border ${
-                          inv.active
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
-                            : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                        }`}
-                      >
-                        {inv.active ? 'Active' : 'Paused'}
-                      </span>
-                      <span className="text-xs text-slate-500 dark:text-slate-400 capitalize">
-                        {inv.allowedRole === 'any' ? 'Student/Parent' : `${inv.allowedRole} only`}
-                      </span>
-                    </div>
-                  </div>
+                  <option value="any">Student or Parent</option>
+                  <option value="student">Student Only</option>
+                  <option value="parent">Parent Only</option>
+                </select>
+                <select
+                  value={expiresInDays}
+                  onChange={(e) => setExpiresInDays(Number(e.target.value))}
+                  aria-label="Access code expiry"
+                  className="px-3 py-2 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                >
+                  <option value={7}>7 days</option>
+                  <option value={14}>14 days</option>
+                  <option value={30}>30 days</option>
+                  <option value={90}>90 days</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => void handleGenerateCode()}
+                  disabled={creatingCode || !firebaseUser}
+                  className={ACCENT_BTN_CLASS}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {creatingCode ? 'Generating...' : 'Generate Access Code'}
+                </button>
+              </div>
 
-                  <div className="flex items-center gap-1.5">
+              {revealedCode && (
+                <div className="p-3.5 rounded-xl bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 border border-[#6D28D9]/30 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
+                      Copy Code Now (Shown Once)
+                    </span>
                     <button
                       type="button"
-                      onClick={() => void handleCopyCode(inv.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                      onClick={() => void handleCopyCode(revealedCode.code)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white bg-[#6D28D9] rounded-lg"
                     >
-                      {copiedCode === inv.id ? (
+                      {copiedCode === revealedCode.code ? (
                         <>
-                          <Check className="w-3 h-3 text-emerald-600" />
+                          <Check className="w-3 h-3" />
                           Copied
                         </>
                       ) : (
                         <>
                           <Copy className="w-3 h-3" />
-                          Copy
+                          Copy Code
                         </>
                       )}
                     </button>
-                    {canManage && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void toggleStudentInviteActive(inv.id, !inv.active)
-                          }
-                          className="px-2.5 py-1 text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors"
-                        >
-                          {inv.active ? 'Pause' : 'Resume'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void deleteStudentInvite(inv.id)}
-                          className="p-1 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg"
-                          aria-label={`Delete invite ${inv.id}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
                   </div>
+                  <code className="block text-base font-mono font-bold text-[#172033] dark:text-white tracking-wider select-all">
+                    {revealedCode.code}
+                  </code>
                 </div>
-              ))}
-            </div>
+              )}
+
+              {codesForStudent.length === 0 ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  No access codes generated for {student.fullName} yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto">
+                  {codesForStudent.map((code) => {
+                    const effectiveStatus = getEffectiveAccessCodeStatus(code);
+                    const isBusy = busyCodeHash === code.id;
+                    return (
+                      <div
+                        key={code.id}
+                        className="py-3 flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <code className="text-sm font-mono font-bold text-slate-900 dark:text-white">
+                              {code.maskedCode}
+                            </code>
+                            <span
+                              className={`px-2 py-0.5 text-[11px] font-semibold capitalize rounded-md border ${
+                                effectiveStatus === 'unused'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+                                  : effectiveStatus === 'used'
+                                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                              }`}
+                            >
+                              {effectiveStatus}
+                            </span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400 capitalize">
+                              {code.allowedRole === 'any'
+                                ? 'Student/Parent'
+                                : `${code.allowedRole} only`}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            Expires {new Date(code.expiresAtIso).toLocaleDateString()}
+                            {code.usedByEmail ? ` · Claimed by ${code.usedByEmail}` : ''}
+                          </p>
+                        </div>
+
+                        {effectiveStatus === 'unused' && (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleReplaceCode(code)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg transition-colors disabled:opacity-60"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              Replace
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleRevokeCode(code.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 rounded-lg transition-colors disabled:opacity-60"
+                            >
+                              <Ban className="w-3 h-3" />
+                              Revoke
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

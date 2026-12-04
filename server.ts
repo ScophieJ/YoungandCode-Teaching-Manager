@@ -1,12 +1,39 @@
 import express from 'express';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import {
   HttpAuthError,
+  verifyAdminOrOwnerAuthorization,
+  verifyAuthenticatedUserRole,
+  verifyOwnerAuthorization,
   verifyStaffAuthorization,
   type VerifiedStaffContext,
 } from './server/firebaseAuth.ts';
+import {
+  bulkGenerateLearnerAccessCodesServer,
+  claimLearnerAccessCodeServer,
+  generateLearnerAccessCodeServer,
+  parentIssueStudentAccessCodeServer,
+  revokeLearnerAccessCodeServer,
+  validateLearnerAccessCodeServer,
+  type AccessCodeAllowedRole,
+} from './server/accessCodeService.ts';
+import {
+  reportSecurityEventServer,
+  reviewTeacherApplicationServer,
+} from './server/staffWorkflowService.ts';
+import { assertRateLimit, getClientAttemptKey } from './server/rateLimit.ts';
+import {
+  getRecordedWebhookEvent,
+  getSafeGatewayStatus,
+  initializeCheckoutSession,
+  processProviderRefund,
+  updateAndTestGatewaySettings,
+  verifyAndProcessGatewayWebhook,
+  verifyCheckoutTransaction,
+} from './server/paymentService.ts';
 import {
   AiGenerationError,
   generateStructuredClassReport,
@@ -46,9 +73,28 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 async function createServer() {
   const app = express();
+  const httpServer = http.createServer(app);
 
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      res.setHeader('Vary', 'Authorization');
+    } else if (
+      req.path === '/sw.js' ||
+      req.path === '/registerSW.js' ||
+      req.path === '/manifest.webmanifest'
+    ) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
+    next();
+  });
 
   // Signed webhook endpoint receives raw bytes for HMAC verification before JSON parsing
   app.post(
@@ -90,13 +136,35 @@ async function createServer() {
     }
   );
 
-  app.use(express.json({ limit: '1mb' }));
+  // Payment Gateway Webhooks (raw body required BEFORE express.json() for Paystack HMAC-SHA512 / Flutterwave hash verification)
+  app.post(
+    '/api/payments/webhook/:provider',
+    express.raw({ type: 'application/json', limit: '512kb' }),
+    (req, res) => {
+      const provider = String(req.params.provider || '').toLowerCase();
+      const rawBody = Buffer.isBuffer(req.body)
+        ? req.body
+        : Buffer.from(typeof req.body === 'string' ? req.body : '');
+      const result = verifyAndProcessGatewayWebhook({
+        provider,
+        rawBody,
+        headers: req.headers,
+      });
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.message });
+        return;
+      }
+      res.status(result.status).json({
+        received: true,
+        duplicate: Boolean(result.duplicate),
+        message: result.message,
+        reference: result.event?.reference || '',
+        status: result.event?.canonicalStatus || '',
+      });
+    }
+  );
 
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    next();
-  });
+  app.use(express.json({ limit: '1mb' }));
 
   // Health endpoint for server verification
   app.get('/api/health', (_req, res) => {
@@ -279,7 +347,319 @@ async function createServer() {
     res.json({ snapshot: result.snapshot });
   });
 
-  // Server-side Gemini class report generation (requires verified Teacher or Owner role)
+  // --- Learner Portal Access Code Management Endpoints (Server-Side Hashed & Atomic) ---
+
+  app.post('/api/access-codes/generate', async (req, res) => {
+    try {
+      const caller = await verifyAdminOrOwnerAuthorization(
+        req.headers.authorization,
+        'canManageAccessCodes'
+      );
+      const body = (req.body || {}) as {
+        studentId?: unknown;
+        allowedRole?: unknown;
+        expiresInDays?: unknown;
+        expiresAtIso?: unknown;
+        replaceCodeHash?: unknown;
+        notes?: unknown;
+      };
+      if (typeof body.studentId !== 'string' || !body.studentId.trim()) {
+        res.status(400).json({ error: 'Student ID is required.' });
+        return;
+      }
+      const generated = await generateLearnerAccessCodeServer({
+        caller,
+        studentId: body.studentId.trim(),
+        allowedRole: (typeof body.allowedRole === 'string'
+          ? body.allowedRole
+          : 'any') as AccessCodeAllowedRole,
+        expiresInDays:
+          typeof body.expiresInDays === 'number' ? body.expiresInDays : undefined,
+        expiresAtIso:
+          typeof body.expiresAtIso === 'string' ? body.expiresAtIso : undefined,
+        replaceCodeHash:
+          typeof body.replaceCodeHash === 'string' ? body.replaceCodeHash.trim() : undefined,
+        notes: typeof body.notes === 'string' ? body.notes : undefined,
+      });
+      res.status(201).json(generated);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to generate learner access code.',
+      });
+    }
+  });
+
+  app.post('/api/access-codes/bulk-generate', async (req, res) => {
+    try {
+      const caller = await verifyAdminOrOwnerAuthorization(
+        req.headers.authorization,
+        'canManageAccessCodes'
+      );
+      const body = (req.body || {}) as {
+        studentIds?: unknown;
+        allowedRole?: unknown;
+        expiresInDays?: unknown;
+        expiresAtIso?: unknown;
+        notes?: unknown;
+      };
+      if (!Array.isArray(body.studentIds) || body.studentIds.length === 0) {
+        res.status(400).json({ error: 'Select at least one student to generate access codes.' });
+        return;
+      }
+      const studentIds = body.studentIds.filter(
+        (id): id is string => typeof id === 'string' && id.trim().length > 0
+      );
+      const result = await bulkGenerateLearnerAccessCodesServer({
+        caller,
+        studentIds,
+        allowedRole: (typeof body.allowedRole === 'string'
+          ? body.allowedRole
+          : 'any') as AccessCodeAllowedRole,
+        expiresInDays:
+          typeof body.expiresInDays === 'number' ? body.expiresInDays : undefined,
+        expiresAtIso:
+          typeof body.expiresAtIso === 'string' ? body.expiresAtIso : undefined,
+        notes: typeof body.notes === 'string' ? body.notes : undefined,
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to bulk-generate learner access codes.',
+      });
+    }
+  });
+
+  app.post('/api/access-codes/revoke', async (req, res) => {
+    try {
+      const caller = await verifyAdminOrOwnerAuthorization(
+        req.headers.authorization,
+        'canManageAccessCodes'
+      );
+      const body = (req.body || {}) as { codeHash?: unknown; reason?: unknown };
+      if (typeof body.codeHash !== 'string' || !body.codeHash.trim()) {
+        res.status(400).json({ error: 'Access code hash identifier is required.' });
+        return;
+      }
+      const result = await revokeLearnerAccessCodeServer({
+        caller,
+        codeHash: body.codeHash.trim(),
+        reason: typeof body.reason === 'string' ? body.reason : undefined,
+      });
+      res.json(result);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to revoke learner access code.',
+      });
+    }
+  });
+
+  app.post('/api/access-codes/validate', async (req, res) => {
+    try {
+      const caller = await verifyAuthenticatedUserRole(req.headers.authorization, [
+        'student',
+        'parent',
+        'owner',
+        'admin',
+        'teacher',
+      ]);
+      const body = (req.body || {}) as { code?: unknown };
+      if (typeof body.code !== 'string' || !body.code.trim()) {
+        res.status(400).json({ error: 'Enter a learner access code.' });
+        return;
+      }
+      const result = await validateLearnerAccessCodeServer({
+        caller,
+        rawCode: body.code,
+        attemptKey: `${caller.uid}:${req.ip || 'unknown'}`,
+      });
+      res.json(result);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to validate learner access code.',
+      });
+    }
+  });
+
+  app.post('/api/access-codes/claim', async (req, res) => {
+    try {
+      const caller = await verifyAuthenticatedUserRole(req.headers.authorization, [
+        'student',
+        'parent',
+      ]);
+      const body = (req.body || {}) as { code?: unknown };
+      if (typeof body.code !== 'string' || !body.code.trim()) {
+        res.status(400).json({ error: 'Enter a learner access code.' });
+        return;
+      }
+      const result = await claimLearnerAccessCodeServer({
+        caller,
+        rawCode: body.code,
+        attemptKey: `${caller.uid}:${req.ip || 'unknown'}`,
+      });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof HttpAuthError && err.statusCode === 429) {
+        void reportSecurityEventServer({
+          authorizationHeader: req.headers.authorization,
+          ip: req.ip,
+          eventType: 'access_code_rate_limit_exceeded',
+          attemptedPath: '/api/access-codes/claim',
+          details: err.message,
+        });
+      }
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to claim learner access code.',
+      });
+    }
+  });
+
+  app.post('/api/access-codes/parent-issue-student', async (req, res) => {
+    try {
+      const caller = await verifyAuthenticatedUserRole(req.headers.authorization, ['parent']);
+      assertRateLimit({
+        namespace: 'parent_issue_student_code',
+        key: getClientAttemptKey(req.ip, caller.uid),
+        windowMs: 10 * 60 * 1000,
+        maxRequests: 12,
+        errorMessage: 'Too many student invitation codes generated. Please wait a few minutes.',
+      });
+      const body = (req.body || {}) as {
+        studentId?: unknown;
+        expiresInDays?: unknown;
+        notes?: unknown;
+      };
+      if (typeof body.studentId !== 'string' || !body.studentId.trim()) {
+        res.status(400).json({ error: 'Child student ID is required.' });
+        return;
+      }
+      const generated = await parentIssueStudentAccessCodeServer({
+        caller,
+        studentId: body.studentId.trim(),
+        expiresInDays:
+          typeof body.expiresInDays === 'number' ? body.expiresInDays : undefined,
+        notes: typeof body.notes === 'string' ? body.notes : undefined,
+      });
+      res.status(201).json(generated);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to generate student portal access code.',
+      });
+    }
+  });
+
+  app.post('/api/teacher-applications/review', async (req, res) => {
+    try {
+      const caller = await verifyAdminOrOwnerAuthorization(
+        req.headers.authorization,
+        'canManageTeachers'
+      );
+      assertRateLimit({
+        namespace: 'teacher_application_review',
+        key: getClientAttemptKey(req.ip, caller.uid),
+        windowMs: 5 * 60 * 1000,
+        maxRequests: 40,
+      });
+      const body = (req.body || {}) as {
+        applicationId?: unknown;
+        action?: unknown;
+        permissions?: Record<string, unknown>;
+        reviewNote?: unknown;
+        inviteRole?: unknown;
+      };
+      if (body.inviteRole === 'admin') {
+        void reportSecurityEventServer({
+          authorizationHeader: req.headers.authorization,
+          ip: req.ip,
+          eventType: 'teacher_review_admin_escalation_blocked',
+          attemptedPath: '/api/teacher-applications/review',
+          details: 'Attempted to issue an admin invite via teacher application review.',
+        });
+        res.status(403).json({
+          error: 'Teacher application approvals may only grant the Teacher role.',
+        });
+        return;
+      }
+      if (
+        typeof body.applicationId !== 'string' ||
+        !body.applicationId.trim() ||
+        (body.action !== 'approved' && body.action !== 'rejected')
+      ) {
+        res.status(400).json({
+          error: 'Valid applicationId and review action (approved or rejected) are required.',
+        });
+        return;
+      }
+      const perms = body.permissions && typeof body.permissions === 'object'
+        ? {
+            canManageStudents: body.permissions.canManageStudents !== false,
+            canManageLessonPlans: body.permissions.canManageLessonPlans !== false,
+            canManageClassReports: body.permissions.canManageClassReports !== false,
+            canUseAiReports: body.permissions.canUseAiReports !== false,
+            canManageHomework: body.permissions.canManageHomework !== false,
+            canManageMonthlyReports: body.permissions.canManageMonthlyReports !== false,
+            canManageIntegrations: body.permissions.canManageIntegrations !== false,
+          }
+        : undefined;
+
+      const result = await reviewTeacherApplicationServer({
+        caller,
+        applicationId: body.applicationId.trim(),
+        action: body.action,
+        permissions: perms,
+        reviewNote: typeof body.reviewNote === 'string' ? body.reviewNote : undefined,
+      });
+      res.json(result);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to complete teacher application review.',
+      });
+    }
+  });
+
+  app.post('/api/security/report-event', async (req, res) => {
+    try {
+      assertRateLimit({
+        namespace: 'security_report_event',
+        key: getClientAttemptKey(req.ip),
+        windowMs: 5 * 60 * 1000,
+        maxRequests: 30,
+        errorMessage: 'Too many security telemetry events reported.',
+      });
+      const body = (req.body || {}) as {
+        eventType?: unknown;
+        attemptedPath?: unknown;
+        details?: unknown;
+      };
+      const result = await reportSecurityEventServer({
+        authorizationHeader: req.headers.authorization,
+        ip: req.ip,
+        eventType: typeof body.eventType === 'string' ? body.eventType : 'unauthorized_route_attempt',
+        attemptedPath: typeof body.attemptedPath === 'string' ? body.attemptedPath : '',
+        details: typeof body.details === 'string' ? body.details : 'Blocked restricted action attempt.',
+      });
+      res.status(202).json(result);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to log security event.',
+      });
+    }
+  });
+
+  // Server-side Gemini class report generation (requires verified Teacher, Admin, or Owner role)
   app.post('/api/ai/generate-class-report', async (req, res) => {
     try {
       await verifyStaffAuthorization(req.headers.authorization, 'canUseAiReports');
@@ -387,7 +767,7 @@ async function createServer() {
     }
   });
 
-  // Server-side Gemini monthly academic progress report generation (requires verified Teacher or Owner role)
+  // Server-side Gemini monthly academic progress report generation (requires verified Teacher, Admin, or Owner role)
   app.post('/api/ai/generate-monthly-report', async (req, res) => {
     try {
       await verifyStaffAuthorization(req.headers.authorization, 'canManageMonthlyReports');
@@ -513,7 +893,7 @@ async function createServer() {
     }
   });
 
-  // Server-side Gemini analysis of collected/captured teaching activities (requires verified Teacher or Owner role)
+  // Server-side Gemini analysis of collected/captured teaching activities (requires verified Teacher, Admin, or Owner role)
   app.post('/api/ai/analyze-captured-activity', async (req, res) => {
     try {
       await verifyStaffAuthorization(req.headers.authorization, 'canUseAiReports');
@@ -622,25 +1002,254 @@ async function createServer() {
     }
   });
 
+  // --- ZetaHub Acad Payment Gateway & Verification Endpoints ---
+
+  app.get('/api/payments/gateway-status', async (req, res) => {
+    try {
+      await verifyAuthenticatedUserRole(req.headers.authorization, ['owner', 'admin', 'parent', 'student']);
+      const originBase = resolveRequestOrigin(req);
+      res.json(getSafeGatewayStatus(originBase));
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 401;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to check payment gateway status.',
+      });
+    }
+  });
+
+  app.post('/api/payments/admin/gateway-config', async (req, res) => {
+    try {
+      await verifyOwnerAuthorization(req.headers.authorization);
+      const body = (req.body || {}) as {
+        activeProvider?: 'paystack' | 'flutterwave';
+        mode?: 'test' | 'live';
+        livePaymentsEnabled?: boolean;
+        paystackSecretKey?: string;
+        paystackPublicKey?: string;
+        paystackWebhookSecret?: string;
+        flutterwaveSecretKey?: string;
+        flutterwavePublicKey?: string;
+        flutterwaveWebhookHash?: string;
+        testProviderConnection?: boolean;
+      };
+      const originBase = resolveRequestOrigin(req);
+      const result = await updateAndTestGatewaySettings({
+        ...body,
+        originBase,
+      });
+      res.json(result);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Failed to update gateway configuration.',
+      });
+    }
+  });
+
+  app.post('/api/payments/initialize', async (req, res) => {
+    try {
+      const caller = await verifyAuthenticatedUserRole(req.headers.authorization, ['owner', 'parent']);
+      const body = (req.body || {}) as {
+        studentId?: string;
+        courseId?: string;
+        selectedPlanType?: 'one_time' | 'monthly_recurring' | 'fixed_instalments';
+        kind?: 'one_time' | 'initial_monthly' | 'monthly_instalment' | 'recurring_renewal' | 'retry';
+        agreementId?: string;
+        callbackUrl?: string;
+      };
+      if (
+        !body.studentId ||
+        !body.courseId ||
+        !body.selectedPlanType ||
+        !body.kind ||
+        !['one_time', 'monthly_recurring', 'fixed_instalments'].includes(body.selectedPlanType) ||
+        !['one_time', 'initial_monthly', 'monthly_instalment', 'recurring_renewal', 'retry'].includes(body.kind)
+      ) {
+        res.status(400).json({ error: 'Invalid payment checkout request parameters.' });
+        return;
+      }
+
+      const origin = resolveRequestOrigin(req);
+      const safeCallback =
+        typeof body.callbackUrl === 'string' && body.callbackUrl.startsWith(origin)
+          ? body.callbackUrl
+          : `${origin}/?payment_verify=1`;
+
+      const session = await initializeCheckoutSession({
+        caller,
+        studentId: body.studentId.trim(),
+        courseId: body.courseId.trim(),
+        selectedPlanType: body.selectedPlanType,
+        kind: body.kind,
+        agreementId: body.agreementId?.trim(),
+        callbackUrl: safeCallback,
+      });
+      res.json(session);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to initialize checkout session.',
+      });
+    }
+  });
+
+  app.post('/api/payments/verify', async (req, res) => {
+    try {
+      const caller = await verifyAuthenticatedUserRole(req.headers.authorization, ['owner', 'parent']);
+      const body = (req.body || {}) as { reference?: string };
+      if (!body.reference || typeof body.reference !== 'string') {
+        res.status(400).json({ error: 'Transaction reference is required.' });
+        return;
+      }
+      const verified = await verifyCheckoutTransaction({
+        caller,
+        reference: body.reference.trim(),
+      });
+      res.json(verified);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to verify payment transaction.',
+      });
+    }
+  });
+
+  app.get('/api/payments/webhook-event/:reference', async (req, res) => {
+    try {
+      await verifyAuthenticatedUserRole(req.headers.authorization, ['owner', 'admin', 'parent']);
+      const ref = String(req.params.reference || '').trim();
+      const event = getRecordedWebhookEvent(ref);
+      res.json({ found: Boolean(event), event });
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 401;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unauthorized.',
+      });
+    }
+  });
+
+  app.post('/api/payments/refund', async (req, res) => {
+    try {
+      const caller = await verifyOwnerAuthorization(req.headers.authorization);
+      const body = (req.body || {}) as {
+        reference?: string;
+        amount?: number;
+        reason?: string;
+      };
+      if (!body.reference || !body.reason || body.reason.trim().length < 3) {
+        res.status(400).json({ error: 'Transaction reference and refund reason are required.' });
+        return;
+      }
+      const refund = await processProviderRefund({
+        caller,
+        reference: body.reference.trim(),
+        amount: typeof body.amount === 'number' ? body.amount : undefined,
+        reason: body.reason.trim(),
+      });
+      res.json(refund);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to process refund.',
+      });
+    }
+  });
+
   if (!isProduction) {
+    const disableHmr = process.env.DISABLE_HMR === 'true';
+    if (disableHmr) {
+      app.get('/@vite/client', (_req, res) => {
+        res.type('application/javascript').send(`
+const sheetsMap = new Map();
+let lastInsertedStyle;
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    if (!lastInsertedStyle) {
+      document.head.appendChild(style);
+      setTimeout(() => { lastInsertedStyle = undefined; }, 0);
+    } else {
+      lastInsertedStyle.insertAdjacentElement('afterend', style);
+    }
+    lastInsertedStyle = style;
+  } else if (style.textContent !== content) {
+    style.textContent = content;
+  }
+  sheetsMap.set(id, style);
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    decline() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(id) { return id; }
+`);
+      });
+    }
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR !== 'true',
+        allowedHosts: true,
+        hmr: !disableHmr,
+        ws: disableHmr ? false : { server: httpServer },
       },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          const base = path.basename(filePath);
+          if (
+            base === 'sw.js' ||
+            base === 'registerSW.js' ||
+            base === 'manifest.webmanifest' ||
+            base === 'index.html' ||
+            base === 'offline.html'
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+          }
+        },
+      })
+    );
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'API endpoint not found.' });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`YoungAndCode Teaching Manager running on http://0.0.0.0:${PORT}`);
   });
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
   Archive,
@@ -44,6 +45,7 @@ import {
   type CurriculumTemplate,
   type Homework,
   type IntegrationResource,
+  type LearnerAccessCode,
   type LearnerLinkRequest,
   type LessonPlan,
   type MonthlyReport,
@@ -121,7 +123,9 @@ interface StudentProfileViewProps {
   integrations?: TeacherIntegration[];
   integrationResources?: IntegrationResource[];
   onOpenMiroSetup?: () => void;
+  firebaseUser?: User;
   platformUser?: PlatformUser;
+  accessCodes?: LearnerAccessCode[];
   studentInvites?: StudentInvite[];
   linkRequests?: LearnerLinkRequest[];
   courses?: CatalogCourse[];
@@ -152,7 +156,9 @@ export function StudentProfileView({
   integrations = [],
   integrationResources = [],
   onOpenMiroSetup,
+  firebaseUser,
   platformUser,
+  accessCodes = [],
   studentInvites = [],
   linkRequests = [],
   courses = [],
@@ -1871,8 +1877,10 @@ export function StudentProfileView({
 
       {tab === 'learner-access' && platformUser && (
         <StudentAccessPanel
+          firebaseUser={firebaseUser}
           staffUser={platformUser}
           student={student}
+          accessCodes={accessCodes}
           studentInvites={studentInvites}
           linkRequests={linkRequests}
         />

@@ -11,7 +11,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { todayIsoDate } from './firestoreService';
+import { fetchActiveAdminUidsBestEffort, todayIsoDate } from './firestoreService';
 import {
   ALL_SEED_CURRICULUM_TEMPLATES,
   CURRICULUM_FRAMEWORKS,
@@ -696,7 +696,7 @@ export function findMatchingCurriculumTemplate(
   };
 }
 
-function buildStudentTopicsFromTemplate(
+export function buildStudentTopicsFromTemplate(
   tpl: CurriculumTemplate,
   existingTopics: StudentTopicProgress[] = [],
   preserveProgress: boolean = false
@@ -793,6 +793,7 @@ export async function enrollStudentInCourse(params: {
   const studentTopics = template ? buildStudentTopicsFromTemplate(template) : [];
   const stats = computeTopicStats(studentTopics);
   const ownerTeacherId = student.teacherId || staffUid;
+  const adminAccessUids = await fetchActiveAdminUidsBestEffort();
 
   try {
     const batch = writeBatch(db);
@@ -823,6 +824,7 @@ export async function enrollStudentInCourse(params: {
     if (curriculumRef) enrollmentPayload.curriculumId = curriculumRef.id;
     if (assignedTeacherIds.length > 0) enrollmentPayload.assignedTeacherIds = assignedTeacherIds;
     if (learnerAccessUids.length > 0) enrollmentPayload.learnerAccessUids = learnerAccessUids;
+    if (adminAccessUids.length > 0) enrollmentPayload.adminAccessUids = adminAccessUids;
 
     batch.set(enrollmentRef, enrollmentPayload);
 
@@ -867,6 +869,7 @@ export async function enrollStudentInCourse(params: {
       };
       if (assignedTeacherIds.length > 0) curriculumPayload.assignedTeacherIds = assignedTeacherIds;
       if (learnerAccessUids.length > 0) curriculumPayload.learnerAccessUids = learnerAccessUids;
+      if (adminAccessUids.length > 0) curriculumPayload.adminAccessUids = adminAccessUids;
 
       batch.set(curriculumRef, curriculumPayload);
     }

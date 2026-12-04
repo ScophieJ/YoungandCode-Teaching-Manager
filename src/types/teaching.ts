@@ -291,12 +291,16 @@ export type NavTab =
   | 'monthly-reports'
   | 'integrations'
   | 'announcements'
+  | 'access-codes'
+  | 'admin-console'
   | 'profile'
   | 'owner-admin';
 
 export type LearnerNavTab =
   | 'dashboard'
+  | 'enrol'
   | 'curriculum'
+  | 'payments'
   | 'schedule'
   | 'homework'
   | 'resources'
@@ -309,6 +313,7 @@ export type PortalExperience = 'public' | 'learner' | 'teacher';
 
 export enum PlatformRole {
   OWNER = 'owner',
+  ADMIN = 'admin',
   TEACHER = 'teacher',
   STUDENT = 'student',
   PARENT = 'parent',
@@ -329,6 +334,46 @@ export interface TeacherPermissions {
   canManageMonthlyReports: boolean;
   canManageIntegrations: boolean;
 }
+
+export interface AdminScopes {
+  canManageAccessCodes: boolean;
+  canManageStudents: boolean;
+  canManageCourses: boolean;
+  canManageLinkRequests: boolean;
+  canManagePricing: boolean;
+  canManagePayments: boolean;
+  canManageTeachers: boolean;
+}
+
+export const DEFAULT_ADMIN_SCOPES: AdminScopes = {
+  canManageAccessCodes: true,
+  canManageStudents: true,
+  canManageCourses: true,
+  canManageLinkRequests: true,
+  canManagePricing: false,
+  canManagePayments: false,
+  canManageTeachers: false,
+};
+
+export const OWNER_ADMIN_SCOPES: AdminScopes = {
+  canManageAccessCodes: true,
+  canManageStudents: true,
+  canManageCourses: true,
+  canManageLinkRequests: true,
+  canManagePricing: true,
+  canManagePayments: true,
+  canManageTeachers: true,
+};
+
+export const NONE_ADMIN_SCOPES: AdminScopes = {
+  canManageAccessCodes: false,
+  canManageStudents: false,
+  canManageCourses: false,
+  canManageLinkRequests: false,
+  canManagePricing: false,
+  canManagePayments: false,
+  canManageTeachers: false,
+};
 
 export const DEFAULT_TEACHER_PERMISSIONS: TeacherPermissions = {
   canManageStudents: true,
@@ -363,11 +408,13 @@ export interface PlatformUser {
   role: PlatformRole;
   status: PlatformAccountStatus;
   permissions: TeacherPermissions;
+  adminScopes?: AdminScopes;
   linkedStudentIds: string[];
   inviteId?: string;
   phone?: string;
   bio?: string;
   gradeOrTitle?: string;
+  timezone?: string;
   notificationPrefs?: NotificationPrefs;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
@@ -384,11 +431,116 @@ export interface TeacherInvite {
   email: string;
   displayName: string;
   status: TeacherInviteStatus;
+  inviteRole?: 'teacher' | 'admin';
   permissions: TeacherPermissions;
+  adminScopes?: AdminScopes;
   invitedByUid: string;
   acceptedByUid?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+export type LearnerAccessCodeStatus = 'unused' | 'used' | 'revoked';
+export type EffectiveAccessCodeStatus = 'unused' | 'used' | 'expired' | 'revoked';
+
+export interface LearnerAccessCode {
+  id: string; // 64-char SHA-256/HMAC hex hash
+  maskedCode: string; // e.g. ZHA-••••-••••-W2VN
+  studentId: string;
+  studentName: string;
+  teacherId: string;
+  adminAccessUids?: string[];
+  allowedRole: 'student' | 'parent' | 'any';
+  status: LearnerAccessCodeStatus;
+  generatedByUid: string;
+  generatedByEmail: string;
+  generatedByName: string;
+  generatedByRole: 'owner' | 'admin' | 'parent';
+  generatedAtIso: string;
+  expiresAtIso: string;
+  expiresAt?: Timestamp;
+  usedAtIso?: string;
+  usedByUid?: string;
+  usedByEmail?: string;
+  revokedAtIso?: string;
+  revokedByUid?: string;
+  revokedByEmail?: string;
+  revokeReason?: string;
+  notes?: string;
+  replacedByCodeHash?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type TeacherApplicationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface TeacherApplication {
+  id: string;
+  applicantUid: string;
+  email: string;
+  displayName: string;
+  phone?: string;
+  subjects: Subject[];
+  qualifications: string;
+  experienceSummary: string;
+  preferredGrades?: string;
+  status: TeacherApplicationStatus;
+  requestedPermissions?: TeacherPermissions;
+  approvedInviteId?: string;
+  reviewedByUid?: string;
+  reviewedByEmail?: string;
+  reviewNote?: string;
+  reviewedAtIso?: string;
+  adminAccessUids?: string[];
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type StaffNotificationCategory =
+  | 'parent_registered'
+  | 'child_profile_created'
+  | 'teacher_application'
+  | 'link_request'
+  | 'enrolment_created'
+  | 'payment_event'
+  | 'security_alert';
+
+export type StaffNotificationSeverity = 'info' | 'warning' | 'alert';
+export type StaffNotificationActionStatus = 'info' | 'pending' | 'resolved' | 'dismissed';
+
+export interface StaffNotification {
+  id: string;
+  category: StaffNotificationCategory;
+  severity: StaffNotificationSeverity;
+  actionStatus: StaffNotificationActionStatus;
+  title: string;
+  message: string;
+  actorUid: string;
+  actorEmail?: string;
+  actorName?: string;
+  actorRole?: PlatformRole;
+  targetType?: string;
+  targetId?: string;
+  readByUids: string[];
+  adminAccessUids?: string[];
+  resolvedByUid?: string;
+  resolvedAtIso?: string;
+  createdAtIso: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export function getEffectiveAccessCodeStatus(
+  code: Pick<LearnerAccessCode, 'status' | 'expiresAtIso'>,
+  nowMs: number = Date.now()
+): EffectiveAccessCodeStatus {
+  if (code.status === 'used') return 'used';
+  if (code.status === 'revoked') return 'revoked';
+  const expMs = Date.parse(code.expiresAtIso);
+  if (Number.isFinite(expMs) && expMs <= nowMs) {
+    return 'expired';
+  }
+  return 'unused';
 }
 
 export interface StudentInvite {
@@ -959,8 +1111,267 @@ export interface StudentEnrollment {
   customizedManually: boolean;
   reviewPendingGradeChange?: boolean;
   previousGradeOrLevel?: string;
+  paymentAgreementId?: string;
+  paymentStatus?: 'paid' | 'active_subscription' | 'past_due' | 'staff_assigned' | 'refunded';
+  enrolmentSource?: 'staff' | 'parent_checkout';
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+// --- Parent Enrolment, Payment & Pricing Management System ---
+
+export type PaymentGatewayProvider = 'paystack' | 'flutterwave';
+
+export type PaymentCurrency = 'NGN' | 'USD' | 'GBP' | 'GHS' | 'KES' | 'EUR';
+
+export type PaymentArrangementType =
+  | 'one_time'
+  | 'monthly_recurring'
+  | 'fixed_instalments'
+  | 'both';
+
+export type MonthlyPaymentMode = 'monthly_recurring' | 'fixed_instalments';
+
+export type SelectedCheckoutPlanType =
+  | 'one_time'
+  | 'monthly_recurring'
+  | 'fixed_instalments';
+
+export type BillingStartRule = 'immediate' | 'first_of_next_month' | 'custom_days';
+
+export type PaymentTransactionStatus =
+  | 'initialized'
+  | 'pending'
+  | 'abandoned'
+  | 'failed'
+  | 'cancelled'
+  | 'succeeded'
+  | 'refunded'
+  | 'partially_refunded';
+
+export type PaymentAgreementStatus =
+  | 'active'
+  | 'completed'
+  | 'past_due'
+  | 'paused'
+  | 'cancelled'
+  | 'refunded';
+
+export type PaymentTransactionKind =
+  | 'one_time'
+  | 'initial_monthly'
+  | 'monthly_instalment'
+  | 'recurring_renewal'
+  | 'retry';
+
+export type PaymentNotificationType =
+  | 'payment_succeeded'
+  | 'enrolment_confirmed'
+  | 'upcoming_monthly'
+  | 'payment_failed'
+  | 'payment_overdue'
+  | 'retry_prompt'
+  | 'refund_processed'
+  | 'agreement_updated';
+
+export interface ProgrammePricing {
+  id: string; // matches courseId
+  courseId: string;
+  courseTitle: string;
+  currency: PaymentCurrency;
+  oneTimeAmount: number | null;
+  monthlyAmount: number | null;
+  registrationFee: number | null;
+  paymentArrangement: PaymentArrangementType;
+  monthlyMode: MonthlyPaymentMode;
+  instalmentCount: number | null;
+  durationLabel: string;
+  billingStartRule: BillingStartRule;
+  billingCycleDays: number;
+  billingScheduleNotes: string;
+  isOpenForEnrolment: boolean;
+  oneTimeEnabled: boolean;
+  monthlyEnabled: boolean;
+  pricingStatus: 'configured' | 'unconfigured';
+  visibility: 'catalog';
+  updatedByUid: string;
+  updatedByEmail: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PricingHistoryRecord {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  currency: PaymentCurrency;
+  previousSnapshotJson: string;
+  newSnapshotJson: string;
+  changeSummary: string;
+  reason: string;
+  changedByUid: string;
+  changedByEmail: string;
+  createdAt?: Timestamp;
+}
+
+export interface PaymentAgreement {
+  id: string;
+  parentUid: string;
+  parentEmail: string;
+  parentName: string;
+  studentId: string;
+  studentName: string;
+  courseId: string;
+  courseTitle: string;
+  enrolmentId: string;
+  provider: PaymentGatewayProvider;
+  selectedPlanType: SelectedCheckoutPlanType;
+  currency: PaymentCurrency;
+  agreedOneTimeAmount: number | null;
+  agreedMonthlyAmount: number | null;
+  agreedRegistrationFee: number | null;
+  agreedTotalAmount: number | null;
+  totalInstalments: number | null;
+  paidInstalmentsCount: number;
+  amountPaidTotal: number;
+  outstandingBalance: number | null;
+  nextPaymentDateIso: string;
+  billingStartRule: BillingStartRule;
+  billingCycleDays: number;
+  gatewayCustomerCode: string;
+  gatewayPlanCode: string;
+  gatewaySubscriptionCode: string;
+  status: PaymentAgreementStatus;
+  priceLockedAtIso: string;
+  overrideReason: string;
+  overrideByUid: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PaymentTransaction {
+  id: string; // matches reference
+  reference: string;
+  receiptNumber: string;
+  parentUid: string;
+  parentEmail: string;
+  parentName: string;
+  studentId: string;
+  studentName: string;
+  courseId: string;
+  courseTitle: string;
+  enrolmentId: string;
+  paymentAgreementId: string;
+  provider: PaymentGatewayProvider;
+  providerTransactionId: string;
+  kind: PaymentTransactionKind;
+  selectedPlanType: SelectedCheckoutPlanType;
+  currency: PaymentCurrency;
+  amount: number;
+  registrationFeeComponent: number;
+  instalmentNumber: number;
+  status: PaymentTransactionStatus;
+  gatewayStatusDetail: string;
+  paidAtIso: string;
+  refundedAmount: number;
+  refundedAtIso: string;
+  refundReason: string;
+  refundedByUid: string;
+  webhookVerified: boolean;
+  serverVerifiedAtIso: string;
+  verificationAttestation: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PaymentNotification {
+  id: string;
+  parentUid: string;
+  studentId: string;
+  studentName: string;
+  courseTitle: string;
+  transactionId: string;
+  enrolmentId: string;
+  type: PaymentNotificationType;
+  title: string;
+  message: string;
+  read: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PaymentGatewayConfig {
+  id: string; // 'active'
+  activeProvider: PaymentGatewayProvider;
+  mode: 'test' | 'live';
+  livePaymentsEnabled: boolean;
+  paystackReady: boolean;
+  flutterwaveReady: boolean;
+  defaultCurrency: PaymentCurrency;
+  webhookEndpointPath: string;
+  lastVerifiedAtIso: string;
+  updatedByUid: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export const SUPPORTED_PAYMENT_CURRENCIES: PaymentCurrency[] = [
+  'NGN',
+  'USD',
+  'GBP',
+  'GHS',
+  'KES',
+  'EUR',
+];
+
+export function isFeeConfigured(amount: number | null | undefined): amount is number {
+  return typeof amount === 'number' && Number.isFinite(amount) && amount > 0;
+}
+
+export function formatProgrammeFee(
+  amount: number | null | undefined,
+  currency: string = 'NGN'
+): string {
+  if (!isFeeConfigured(amount)) {
+    return 'Price to be announced';
+  }
+  try {
+    return new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toLocaleString()}`;
+  }
+}
+
+export function isPricingOptionCheckoutReady(
+  pricing: ProgrammePricing | null | undefined,
+  planType: SelectedCheckoutPlanType
+): boolean {
+  if (!pricing || !pricing.isOpenForEnrolment) return false;
+  if (planType === 'one_time') {
+    const allowsOneTime =
+      pricing.paymentArrangement === 'one_time' || pricing.paymentArrangement === 'both';
+    return allowsOneTime && pricing.oneTimeEnabled && isFeeConfigured(pricing.oneTimeAmount);
+  }
+  const allowsMonthly =
+    pricing.paymentArrangement === 'monthly_recurring' ||
+    pricing.paymentArrangement === 'fixed_instalments' ||
+    pricing.paymentArrangement === 'both';
+  if (!allowsMonthly || !pricing.monthlyEnabled || !isFeeConfigured(pricing.monthlyAmount)) {
+    return false;
+  }
+  if (planType === 'fixed_instalments') {
+    return (
+      typeof pricing.instalmentCount === 'number' &&
+      Number.isFinite(pricing.instalmentCount) &&
+      pricing.instalmentCount >= 2
+    );
+  }
+  return true;
 }
 
 export type CurriculumPaceStatus = 'on_track' | 'accelerated' | 'needs_reinforcement';
@@ -1026,6 +1437,8 @@ export const BLUEPRINT_LIMITS = {
     maxAssignedTeachers: 5,
     maxLearnerAccessUids: 6,
     maxAuthorizedEmails: 6,
+    maxAdminAccessUids: 20,
+    lastClaimedInviteCodeMax: 80,
   },
   platformUser: {
     displayNameMax: 120,
@@ -1033,7 +1446,15 @@ export const BLUEPRINT_LIMITS = {
     phoneMax: 40,
     bioMax: 1000,
     gradeOrTitleMax: 120,
+    timezoneMax: 80,
     maxLinkedStudents: 20,
+  },
+  learnerAccessCode: {
+    maskedCodeMax: 40,
+    notesMax: 200,
+    revokeReasonMax: 240,
+    isoTimestampMax: 40,
+    maxAdminAccessUids: 20,
   },
   announcement: {
     titleMax: 180,
@@ -1056,7 +1477,7 @@ export const BLUEPRINT_LIMITS = {
   },
   learnerLinkRequest: {
     requestedStudentNameMax: 120,
-    inviteCodeMax: 60,
+    inviteCodeMax: 80,
     reviewNoteMax: 500,
   },
   lessonPlan: {
@@ -1232,5 +1653,59 @@ export const BLUEPRINT_LIMITS = {
     paceNotesMax: 1500,
     maxModules: 20,
     maxTopics: 60,
+  },
+  programmePricing: {
+    courseTitleMax: 140,
+    durationLabelMax: 120,
+    scheduleNotesMax: 500,
+    emailMax: 160,
+  },
+  pricingHistory: {
+    courseTitleMax: 140,
+    snapshotJsonMax: 3000,
+    changeSummaryMax: 500,
+    reasonMax: 500,
+  },
+  paymentAgreement: {
+    emailMax: 160,
+    nameMax: 120,
+    courseTitleMax: 140,
+    codeMax: 160,
+    isoMax: 40,
+    reasonMax: 500,
+  },
+  paymentTransaction: {
+    referenceMax: 128,
+    receiptMax: 80,
+    detailMax: 500,
+    reasonMax: 500,
+    attestationMax: 256,
+  },
+  paymentNotification: {
+    titleMax: 180,
+    messageMax: 1000,
+  },
+  teacherApplication: {
+    displayNameMax: 120,
+    emailMax: 160,
+    phoneMax: 40,
+    qualificationsMax: 600,
+    experienceSummaryMax: 1500,
+    preferredGradesMax: 160,
+    reviewNoteMax: 500,
+    isoTimestampMax: 40,
+    maxSubjects: 4,
+    maxAdminAccessUids: 20,
+  },
+  staffNotification: {
+    titleMax: 180,
+    messageMax: 1000,
+    actorNameMax: 120,
+    actorEmailMax: 160,
+    targetTypeMax: 60,
+    targetIdMax: 128,
+    isoTimestampMax: 40,
+    maxReadByUids: 30,
+    maxAdminAccessUids: 20,
   },
 } as const;

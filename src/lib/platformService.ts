@@ -16,20 +16,28 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { sanitizeHttpUrl, todayIsoDate } from './firestoreService';
+import {
+  fetchActiveAdminUidsBestEffort,
+  sanitizeHttpUrl,
+  todayIsoDate,
+} from './firestoreService';
 import {
   BLUEPRINT_LIMITS,
   CurriculumFrameworkId,
+  DEFAULT_ADMIN_SCOPES,
   DEFAULT_TEACHER_PERMISSIONS,
   HomeworkLinkKind,
   HomeworkStatus,
   LEARNER_NO_TEACHER_PERMISSIONS,
   LearnerLinkRequestStatus,
+  NONE_ADMIN_SCOPES,
+  OWNER_ADMIN_SCOPES,
   PlatformAccountStatus,
   PlatformRole,
   Subject,
   TeacherInviteStatus,
   type ActivityAuditLog,
+  type AdminScopes,
   type AnnouncementAudience,
   type AnnouncementCategory,
   type ApprovedAiReport,
@@ -37,6 +45,7 @@ import {
   type Homework,
   type HomeworkLink,
   type IntegrationResource,
+  type LearnerAccessCode,
   type LearnerLinkRequest,
   type LessonPlan,
   type MonthlyReport,
@@ -44,11 +53,16 @@ import {
   type PlatformAnnouncement,
   type PlatformSettings,
   type PlatformUser,
+  type StaffNotification,
+  type StaffNotificationActionStatus,
+  type StaffNotificationCategory,
+  type StaffNotificationSeverity,
   type Student,
   type StudentCurriculum,
   type StudentEnrollment,
   type StudentInvite,
   type StudentResource,
+  type TeacherApplication,
   type TeacherInvite,
   type TeacherPermissions,
 } from '../types/teaching';
@@ -121,9 +135,49 @@ export async function recordAuditLog(params: {
   }
 }
 
+export async function createStaffNotificationBestEffort(params: {
+  actorUid: string;
+  actorEmail?: string;
+  actorName?: string;
+  actorRole?: PlatformRole;
+  category: StaffNotificationCategory;
+  severity: StaffNotificationSeverity;
+  actionStatus: StaffNotificationActionStatus;
+  title: string;
+  message: string;
+  targetType?: string;
+  targetId?: string;
+}): Promise<void> {
+  try {
+    const adminAccessUids = await fetchActiveAdminUidsBestEffort();
+    const payload: Record<string, unknown> = {
+      category: params.category,
+      severity: params.severity,
+      actionStatus: params.actionStatus === 'resolved' || params.actionStatus === 'dismissed' ? 'info' : params.actionStatus,
+      title: clampStr(params.title, BLUEPRINT_LIMITS.staffNotification.titleMax) || 'Platform Notification',
+      message: clampStr(params.message, BLUEPRINT_LIMITS.staffNotification.messageMax) || 'Activity recorded.',
+      actorUid: params.actorUid,
+      ...(params.actorEmail ? { actorEmail: clampStr(params.actorEmail, BLUEPRINT_LIMITS.staffNotification.actorEmailMax).toLowerCase() } : {}),
+      ...(params.actorName ? { actorName: clampStr(params.actorName, BLUEPRINT_LIMITS.staffNotification.actorNameMax) } : {}),
+      ...(params.actorRole ? { actorRole: params.actorRole } : {}),
+      ...(params.targetType ? { targetType: clampStr(params.targetType, BLUEPRINT_LIMITS.staffNotification.targetTypeMax) } : {}),
+      ...(params.targetId ? { targetId: clampStr(params.targetId, BLUEPRINT_LIMITS.staffNotification.targetIdMax) } : {}),
+      readByUids: [],
+      ...(adminAccessUids.length > 0 ? { adminAccessUids } : {}),
+      createdAtIso: new Date().toISOString(),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await addDoc(collection(db, 'staffNotifications'), payload);
+  } catch {
+    // Non-blocking notification
+  }
+}
+
 export interface PlatformResolutionResult {
   profile: PlatformUser | null;
   pendingTeacherInvite: TeacherInvite | null;
+  teacherApplication: TeacherApplication | null;
 }
 
 export async function resolvePlatformUser(user: User): Promise<PlatformResolutionResult> {
@@ -132,7 +186,7 @@ export async function resolvePlatformUser(user: User): Promise<PlatformResolutio
 
   if (snap.exists()) {
     const profile = snap.data() as PlatformUser;
-    return { profile, pendingTeacherInvite: null };
+    return { profile, pendingTeacherInvite: null, teacherApplication: null };
   }
 
   if (isBootstrapOwnerEmail(user.email)) {
@@ -161,6 +215,7 @@ export async function resolvePlatformUser(user: User): Promise<PlatformResolutio
     return {
       profile: (createdSnap.exists() ? (createdSnap.data() as PlatformUser) : (ownerDoc as unknown as PlatformUser)),
       pendingTeacherInvite: null,
+      teacherApplication: null,
     };
   }
 
@@ -182,7 +237,20 @@ export async function resolvePlatformUser(user: User): Promise<PlatformResolutio
     }
   }
 
-  return { profile: null, pendingTeacherInvite };
+  let teacherApplication: TeacherApplication | null = null;
+  try {
+    const appSnap = await getDocs(
+      query(collection(db, 'teacherApplications'), where('applicantUid', '==', user.uid))
+    );
+    const sorted = appSnap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<TeacherApplication, 'id'>) }))
+      .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+    teacherApplication = sorted[0] ?? null;
+  } catch {
+    // Ignore if user cannot read applications
+  }
+
+  return { profile: null, pendingTeacherInvite, teacherApplication };
 }
 
 export async function acceptTeacherInviteAndCreateProfile(
@@ -190,29 +258,45 @@ export async function acceptTeacherInviteAndCreateProfile(
   invite: TeacherInvite
 ): Promise<PlatformUser> {
   const userRef = doc(db, 'platformUsers', user.uid);
-  const displayName =
-    clampStr(user.displayName || invite.displayName || user.email?.split('@')[0] || 'Teacher', BLUEPRINT_LIMITS.platformUser.displayNameMax);
-  const email = clampStr(user.email || invite.email, BLUEPRINT_LIMITS.platformUser.emailMax).toLowerCase();
+  const invitedRole =
+    invite.inviteRole === PlatformRole.ADMIN ? PlatformRole.ADMIN : PlatformRole.TEACHER;
+  const displayName = clampStr(
+    user.displayName ||
+      invite.displayName ||
+      user.email?.split('@')[0] ||
+      (invitedRole === PlatformRole.ADMIN ? 'Administrator' : 'Teacher'),
+    BLUEPRINT_LIMITS.platformUser.displayNameMax
+  );
+  const email = clampStr(
+    user.email || invite.email,
+    BLUEPRINT_LIMITS.platformUser.emailMax
+  ).toLowerCase();
+
+  const userPayload: Record<string, unknown> = {
+    uid: user.uid,
+    email,
+    displayName,
+    role: invitedRole,
+    status: PlatformAccountStatus.ACTIVE,
+    permissions: invite.permissions,
+    linkedStudentIds: [],
+    inviteId: invite.id,
+    gradeOrTitle: invitedRole === PlatformRole.ADMIN ? 'Platform Administrator' : 'Instructor',
+    notificationPrefs: {
+      homeworkAlerts: true,
+      reportAlerts: true,
+      announcementAlerts: true,
+    },
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (invitedRole === PlatformRole.ADMIN) {
+    userPayload.adminScopes = invite.adminScopes ?? { ...DEFAULT_ADMIN_SCOPES };
+  }
 
   try {
-    await setDoc(userRef, {
-      uid: user.uid,
-      email,
-      displayName,
-      role: PlatformRole.TEACHER,
-      status: PlatformAccountStatus.ACTIVE,
-      permissions: invite.permissions,
-      linkedStudentIds: [],
-      inviteId: invite.id,
-      gradeOrTitle: 'Instructor',
-      notificationPrefs: {
-        homeworkAlerts: true,
-        reportAlerts: true,
-        announcementAlerts: true,
-      },
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    await setDoc(userRef, userPayload);
 
     await updateDoc(doc(db, 'teacherInvites', invite.id), {
       status: TeacherInviteStatus.ACCEPTED,
@@ -223,11 +307,14 @@ export async function acceptTeacherInviteAndCreateProfile(
     await recordAuditLog({
       actorUid: user.uid,
       actorEmail: email,
-      actorRole: PlatformRole.TEACHER,
-      action: 'teacher_invite_accepted',
+      actorRole: invitedRole,
+      action:
+        invitedRole === PlatformRole.ADMIN
+          ? 'admin_invite_accepted'
+          : 'teacher_invite_accepted',
       targetType: 'teacherInvite',
       targetId: invite.id,
-      summary: `${displayName} (${email}) activated their teacher account.`,
+      summary: `${displayName} (${email}) activated their ${invitedRole} account.`,
     });
 
     const snap = await getDoc(userRef);
@@ -282,6 +369,22 @@ export async function registerLearnerAccount(
       summary: `${displayName} registered as a ${role} account.`,
     });
 
+    if (role === PlatformRole.PARENT) {
+      await createStaffNotificationBestEffort({
+        actorUid: user.uid,
+        actorEmail: email,
+        actorName: displayName,
+        actorRole: PlatformRole.PARENT,
+        category: 'parent_registered',
+        severity: 'info',
+        actionStatus: 'info',
+        title: `New parent registered: ${displayName}`,
+        message: `${displayName} (${email}) completed self-registration and unlocked the Parent Dashboard.`,
+        targetType: 'platformUser',
+        targetId: user.uid,
+      });
+    }
+
     const snap = await getDoc(userRef);
     return snap.data() as PlatformUser;
   } catch (error) {
@@ -296,6 +399,7 @@ export async function updateOwnPlatformProfile(
     phone?: string;
     bio?: string;
     gradeOrTitle?: string;
+    timezone?: string;
     notificationPrefs?: NotificationPrefs;
   }
 ): Promise<void> {
@@ -316,6 +420,9 @@ export async function updateOwnPlatformProfile(
   }
   if (updates.gradeOrTitle !== undefined) {
     payload.gradeOrTitle = clampStr(updates.gradeOrTitle, BLUEPRINT_LIMITS.platformUser.gradeOrTitleMax);
+  }
+  if (updates.timezone !== undefined) {
+    payload.timezone = clampStr(updates.timezone, BLUEPRINT_LIMITS.platformUser.timezoneMax);
   }
   if (updates.notificationPrefs !== undefined) {
     payload.notificationPrefs = {
@@ -623,6 +730,209 @@ export async function autoLinkPreAuthorizedStudents(user: User): Promise<string[
   }
 }
 
+// --- Server-Backed Learner Access Code API & Subscriptions ---
+
+export interface GeneratedAccessCodeResponse {
+  code: string;
+  maskedCode: string;
+  codeHash: string;
+  studentId: string;
+  studentName: string;
+  teacherId: string;
+  allowedRole: 'student' | 'parent' | 'any';
+  status: 'unused';
+  expiresAtIso: string;
+  generatedAtIso: string;
+  generatedByUid: string;
+  generatedByEmail: string;
+  generatedByName: string;
+  notes?: string;
+}
+
+export interface ValidateAccessCodeResponse {
+  valid: boolean;
+  canClaim: boolean;
+  status: 'unused' | 'used' | 'expired' | 'revoked' | 'role_mismatch' | 'invalid';
+  maskedCode: string;
+  studentName?: string;
+  allowedRole?: 'student' | 'parent' | 'any';
+  expiresAtIso?: string;
+  message: string;
+}
+
+export interface ClaimAccessCodeResponse {
+  claimed: boolean;
+  studentId: string;
+  studentName: string;
+  maskedCode: string;
+  codeHash: string;
+  usedAtIso: string;
+}
+
+export async function generateLearnerAccessCodeApi(
+  user: User,
+  payload: {
+    studentId: string;
+    allowedRole?: 'student' | 'parent' | 'any';
+    expiresInDays?: number;
+    expiresAtIso?: string;
+    replaceCodeHash?: string;
+    notes?: string;
+  }
+): Promise<GeneratedAccessCodeResponse> {
+  const token = await user.getIdToken();
+  const resp = await fetch('/api/access-codes/generate', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as GeneratedAccessCodeResponse & {
+    error?: string;
+  };
+  if (!resp.ok) {
+    throw new Error(data.error || 'Unable to generate learner access code.');
+  }
+  return data;
+}
+
+export async function bulkGenerateLearnerAccessCodesApi(
+  user: User,
+  payload: {
+    studentIds: string[];
+    allowedRole?: 'student' | 'parent' | 'any';
+    expiresInDays?: number;
+    expiresAtIso?: string;
+    notes?: string;
+  }
+): Promise<{
+  generated: GeneratedAccessCodeResponse[];
+  errors: Array<{ studentId: string; message: string }>;
+}> {
+  const token = await user.getIdToken();
+  const resp = await fetch('/api/access-codes/bulk-generate', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    generated: GeneratedAccessCodeResponse[];
+    errors: Array<{ studentId: string; message: string }>;
+    error?: string;
+  };
+  if (!resp.ok) {
+    throw new Error(data.error || 'Unable to bulk-generate learner access codes.');
+  }
+  return {
+    generated: data.generated || [],
+    errors: data.errors || [],
+  };
+}
+
+export async function revokeLearnerAccessCodeApi(
+  user: User,
+  codeHash: string,
+  reason?: string
+): Promise<{ revoked: boolean; codeHash: string; revokedAtIso: string }> {
+  const token = await user.getIdToken();
+  const resp = await fetch('/api/access-codes/revoke', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ codeHash, reason }),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    revoked: boolean;
+    codeHash: string;
+    revokedAtIso: string;
+    error?: string;
+  };
+  if (!resp.ok) {
+    throw new Error(data.error || 'Unable to revoke learner access code.');
+  }
+  return data;
+}
+
+export async function validateLearnerAccessCodeApi(
+  user: User,
+  code: string
+): Promise<ValidateAccessCodeResponse> {
+  const token = await user.getIdToken();
+  const resp = await fetch('/api/access-codes/validate', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ code }),
+  });
+  const data = (await resp.json().catch(() => ({}))) as ValidateAccessCodeResponse & {
+    error?: string;
+  };
+  if (!resp.ok) {
+    throw new Error(data.error || 'Unable to validate learner access code.');
+  }
+  return data;
+}
+
+export async function claimLearnerAccessCodeApi(
+  user: User,
+  code: string
+): Promise<ClaimAccessCodeResponse> {
+  const token = await user.getIdToken();
+  const resp = await fetch('/api/access-codes/claim', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ code }),
+  });
+  const data = (await resp.json().catch(() => ({}))) as ClaimAccessCodeResponse & {
+    error?: string;
+  };
+  if (!resp.ok) {
+    throw new Error(data.error || 'Unable to claim learner access code.');
+  }
+  return data;
+}
+
+export function subscribeLearnerAccessCodes(
+  uid: string,
+  isOwnerUser: boolean,
+  canManageCodes: boolean,
+  onData: (codes: LearnerAccessCode[]) => void
+): () => void {
+  if (!isOwnerUser && !canManageCodes) {
+    onData([]);
+    return () => {};
+  }
+  const q = isOwnerUser
+    ? query(collection(db, 'learnerAccessCodes'))
+    : query(
+        collection(db, 'learnerAccessCodes'),
+        where('adminAccessUids', 'array-contains', uid)
+      );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<LearnerAccessCode, 'id'>) }))
+        .sort((a, b) => (b.generatedAtIso || '').localeCompare(a.generatedAtIso || ''));
+      onData(list);
+    },
+    () => onData([])
+  );
+}
+
 // --- Learner Link Requests ---
 
 export async function submitLearnerLinkRequest(
@@ -637,8 +947,10 @@ export async function submitLearnerLinkRequest(
   );
   if (!cleanName) throw new Error('Enter the student full name.');
 
+  const adminAccessUids = await fetchActiveAdminUidsBestEffort();
+
   try {
-    const ref = await addDoc(collection(db, 'learnerLinkRequests'), {
+    const payload: Record<string, unknown> = {
       requesterUid: user.uid,
       requesterEmail: clampStr(user.email || '', 160).toLowerCase(),
       requesterName: clampStr(user.displayName || user.email?.split('@')[0] || 'Learner', 120),
@@ -648,6 +960,21 @@ export async function submitLearnerLinkRequest(
       status: LearnerLinkRequestStatus.PENDING,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
+    };
+    if (adminAccessUids.length > 0) payload.adminAccessUids = adminAccessUids;
+    const ref = await addDoc(collection(db, 'learnerLinkRequests'), payload);
+    await createStaffNotificationBestEffort({
+      actorUid: user.uid,
+      actorEmail: clampStr(user.email || '', 160).toLowerCase(),
+      actorName: clampStr(user.displayName || user.email?.split('@')[0] || 'Learner', 120),
+      actorRole: requesterRole,
+      category: 'link_request',
+      severity: 'info',
+      actionStatus: 'pending',
+      title: `New student link request for ${cleanName}`,
+      message: `${user.displayName || user.email} (${requesterRole}) requested access to link with "${cleanName}".`,
+      targetType: 'learnerLinkRequest',
+      targetId: ref.id,
     });
     return ref.id;
   } catch (error) {
@@ -655,14 +982,297 @@ export async function submitLearnerLinkRequest(
   }
 }
 
+export async function parentIssueStudentAccessCodeApi(
+  user: User,
+  payload: {
+    studentId: string;
+    expiresInDays?: number;
+    notes?: string;
+  }
+): Promise<GeneratedAccessCodeResponse> {
+  const token = await user.getIdToken();
+  const resp = await fetch('/api/access-codes/parent-issue-student', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as GeneratedAccessCodeResponse & {
+    error?: string;
+  };
+  if (!resp.ok) {
+    throw new Error(data.error || 'Unable to generate student access code.');
+  }
+  return data;
+}
+
+export async function submitTeacherApplication(params: {
+  user: User;
+  displayName: string;
+  phone?: string;
+  subjects: Subject[];
+  qualifications: string;
+  experienceSummary: string;
+  preferredGrades?: string;
+}): Promise<TeacherApplication> {
+  const { user } = params;
+  const displayName = clampStr(
+    params.displayName || user.displayName || user.email?.split('@')[0] || '',
+    BLUEPRINT_LIMITS.teacherApplication.displayNameMax
+  );
+  if (!displayName) throw new Error('Your full name is required.');
+  const email = clampStr(user.email || '', BLUEPRINT_LIMITS.teacherApplication.emailMax).toLowerCase();
+  if (!email) throw new Error('A verified email address is required.');
+
+  const qualifications = clampStr(
+    params.qualifications,
+    BLUEPRINT_LIMITS.teacherApplication.qualificationsMax
+  );
+  const experienceSummary = clampStr(
+    params.experienceSummary,
+    BLUEPRINT_LIMITS.teacherApplication.experienceSummaryMax
+  );
+  if (!qualifications) throw new Error('Please list your academic or technical qualifications.');
+  if (!experienceSummary) throw new Error('Please share a brief summary of your teaching experience.');
+
+  const subjects =
+    params.subjects && params.subjects.length > 0
+      ? params.subjects.slice(0, 2)
+      : [Subject.TECHNOLOGY];
+  const adminAccessUids = await fetchActiveAdminUidsBestEffort();
+  const appRef = doc(collection(db, 'teacherApplications'));
+
+  const docPayload: Record<string, unknown> = {
+    applicantUid: user.uid,
+    email,
+    displayName,
+    phone: clampStr(params.phone, BLUEPRINT_LIMITS.teacherApplication.phoneMax),
+    subjects,
+    qualifications,
+    experienceSummary,
+    preferredGrades: clampStr(
+      params.preferredGrades,
+      BLUEPRINT_LIMITS.teacherApplication.preferredGradesMax
+    ),
+    status: 'pending',
+    ...(adminAccessUids.length > 0 ? { adminAccessUids } : {}),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(appRef, docPayload);
+    await createStaffNotificationBestEffort({
+      actorUid: user.uid,
+      actorEmail: email,
+      actorName: displayName,
+      actorRole: PlatformRole.TEACHER,
+      category: 'teacher_application',
+      severity: 'info',
+      actionStatus: 'pending',
+      title: `New teacher application: ${displayName}`,
+      message: `${displayName} (${email}) applied to teach ${subjects.join(', ')}. Review in Applications & Notifications.`,
+      targetType: 'teacherApplication',
+      targetId: appRef.id,
+    });
+    const snap = await getDoc(appRef);
+    return {
+      id: appRef.id,
+      ...(snap.exists()
+        ? (snap.data() as Omit<TeacherApplication, 'id'>)
+        : (docPayload as unknown as Omit<TeacherApplication, 'id'>)),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'teacherApplications');
+  }
+}
+
+export function subscribeOwnTeacherApplication(
+  uid: string,
+  onData: (application: TeacherApplication | null) => void
+): () => void {
+  if (!uid) {
+    onData(null);
+    return () => {};
+  }
+  return onSnapshot(
+    query(collection(db, 'teacherApplications'), where('applicantUid', '==', uid)),
+    (snap) => {
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<TeacherApplication, 'id'>) }))
+        .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+      onData(list[0] ?? null);
+    },
+    () => onData(null)
+  );
+}
+
+export function subscribeTeacherApplications(
+  uid: string,
+  isOwnerUser: boolean,
+  canManageTeachers: boolean,
+  onData: (apps: TeacherApplication[]) => void
+): () => void {
+  if (!isOwnerUser && !canManageTeachers) {
+    onData([]);
+    return () => {};
+  }
+  const q = isOwnerUser
+    ? query(collection(db, 'teacherApplications'))
+    : query(
+        collection(db, 'teacherApplications'),
+        where('adminAccessUids', 'array-contains', uid)
+      );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<TeacherApplication, 'id'>) }))
+        .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+      onData(list);
+    },
+    () => onData([])
+  );
+}
+
+export async function reviewTeacherApplicationApi(
+  user: User,
+  payload: {
+    applicationId: string;
+    action: 'approved' | 'rejected';
+    permissions?: TeacherPermissions;
+    reviewNote?: string;
+  }
+): Promise<{
+  applicationId: string;
+  status: 'approved' | 'rejected';
+  inviteId?: string;
+  applicantEmail: string;
+  applicantName: string;
+  reviewedAtIso: string;
+}> {
+  const token = await user.getIdToken();
+  const resp = await fetch('/api/teacher-applications/review', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    applicationId: string;
+    status: 'approved' | 'rejected';
+    inviteId?: string;
+    applicantEmail: string;
+    applicantName: string;
+    reviewedAtIso: string;
+    error?: string;
+  };
+  if (!resp.ok) {
+    throw new Error(data.error || 'Unable to review teacher application.');
+  }
+  return data;
+}
+
+export function subscribeStaffNotifications(
+  uid: string,
+  isOwnerUser: boolean,
+  isAdminUser: boolean,
+  onData: (notifications: StaffNotification[]) => void
+): () => void {
+  if (!isOwnerUser && !isAdminUser) {
+    onData([]);
+    return () => {};
+  }
+  const q = isOwnerUser
+    ? query(collection(db, 'staffNotifications'))
+    : query(
+        collection(db, 'staffNotifications'),
+        where('adminAccessUids', 'array-contains', uid)
+      );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<StaffNotification, 'id'>) }))
+        .sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
+      onData(list);
+    },
+    () => onData([])
+  );
+}
+
+export async function markStaffNotificationRead(
+  notifId: string,
+  uid: string
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'staffNotifications', notifId), {
+      readByUids: arrayUnion(uid),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking UI ack
+  }
+}
+
+export async function resolveStaffNotification(
+  notifId: string,
+  uid: string,
+  actionStatus: 'resolved' | 'dismissed' = 'resolved'
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'staffNotifications', notifId), {
+      actionStatus,
+      resolvedByUid: uid,
+      resolvedAtIso: new Date().toISOString(),
+      readByUids: arrayUnion(uid),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking UI ack
+  }
+}
+
+export async function reportSecurityEventBestEffort(
+  user: User | null,
+  payload: {
+    eventType: string;
+    attemptedPath?: string;
+    details: string;
+  }
+): Promise<void> {
+  try {
+    const token = user && user.emailVerified ? await user.getIdToken().catch(() => '') : '';
+    await fetch('/api/security/report-event', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // Best-effort telemetry
+  }
+}
+
 export function subscribeLearnerLinkRequests(
   uid: string,
   isStaff: boolean,
-  isBootstrapOwner: boolean,
-  onData: (requests: LearnerLinkRequest[]) => void
+  isOwnerUser: boolean,
+  onData: (requests: LearnerLinkRequest[]) => void,
+  isAdminUser: boolean = false
 ): () => void {
-  const q = isStaff && isBootstrapOwner
+  const q = isStaff && isOwnerUser
     ? query(collection(db, 'learnerLinkRequests'))
+    : isStaff && isAdminUser
+    ? query(collection(db, 'learnerLinkRequests'), where('adminAccessUids', 'array-contains', uid))
     : isStaff
     ? query(collection(db, 'learnerLinkRequests'), where('teacherId', '==', uid))
     : query(collection(db, 'learnerLinkRequests'), where('requesterUid', '==', uid));
@@ -1308,7 +1918,7 @@ export function subscribeStaffAnnouncements(
   };
 }
 
-// --- Owner / Super Admin Governance ---
+// --- Owner / Super Admin Governance & Admin Directory Sync ---
 
 export interface OwnerGovernanceData {
   users: PlatformUser[];
@@ -1325,7 +1935,7 @@ export interface OwnerGovernanceData {
 }
 
 export function subscribeOwnerGovernance(
-  isBootstrapOwner: boolean,
+  isOwnerUser: boolean,
   callbacks: {
     onUsers: (users: PlatformUser[]) => void;
     onTeacherInvites: (invites: TeacherInvite[]) => void;
@@ -1340,7 +1950,7 @@ export function subscribeOwnerGovernance(
     onAuditLogs: (logs: ActivityAuditLog[]) => void;
   }
 ): () => void {
-  if (!isBootstrapOwner) {
+  if (!isOwnerUser) {
     return () => {};
   }
 
@@ -1478,36 +2088,198 @@ export function subscribeOwnerGovernance(
   };
 }
 
+const ADMIN_SCOPED_COLLECTIONS = [
+  'students',
+  'learnerAccessCodes',
+  'learnerLinkRequests',
+  'studentEnrollments',
+  'studentCurricula',
+  'paymentAgreements',
+  'paymentTransactions',
+  'pricingHistory',
+  'teacherApplications',
+  'staffNotifications',
+] as const;
+
+export async function syncAdminDirectoryAndAccess(
+  ownerUid: string,
+  activeAdminUids: string[]
+): Promise<void> {
+  const cleanAdminUids = sanitizeUidList(
+    activeAdminUids,
+    BLUEPRINT_LIMITS.student.maxAdminAccessUids
+  );
+
+  try {
+    const dirRef = doc(db, 'adminDirectory', 'active');
+    const existingDir = await getDoc(dirRef);
+    if (!existingDir.exists()) {
+      await setDoc(dirRef, {
+        activeAdminUids: cleanAdminUids,
+        updatedByUid: ownerUid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(dirRef, {
+        activeAdminUids: cleanAdminUids,
+        updatedByUid: ownerUid,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const ops: Array<{ ref: ReturnType<typeof doc>; data: Record<string, unknown> }> = [];
+    for (const colName of ADMIN_SCOPED_COLLECTIONS) {
+      try {
+        const snap = await getDocs(query(collection(db, colName)));
+        for (const d of snap.docs) {
+          const cur = Array.isArray((d.data() as { adminAccessUids?: unknown }).adminAccessUids)
+            ? ((d.data() as { adminAccessUids: string[] }).adminAccessUids)
+            : [];
+          const same =
+            cur.length === cleanAdminUids.length &&
+            cleanAdminUids.every((id) => cur.includes(id));
+          if (!same) {
+            ops.push({
+              ref: d.ref,
+              data: {
+                adminAccessUids: cleanAdminUids,
+                ...(colName !== 'pricingHistory' ? { updatedAt: serverTimestamp() } : {}),
+              },
+            });
+          }
+        }
+      } catch {
+        // Ignore single-collection failure
+      }
+    }
+
+    for (let i = 0; i < ops.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const op of ops.slice(i, i + 400)) {
+        batch.update(op.ref, op.data);
+      }
+      await batch.commit();
+    }
+  } catch {
+    // Best-effort sync
+  }
+}
+
+export function subscribeAdminWorkspace(
+  adminUid: string,
+  scopes: AdminScopes,
+  callbacks: {
+    onStudents: (students: Student[]) => void;
+    onEnrollments: (enrollments: StudentEnrollment[]) => void;
+    onCurricula: (curricula: StudentCurriculum[]) => void;
+    onLinkRequests: (requests: LearnerLinkRequest[]) => void;
+    onAccessCodes: (codes: LearnerAccessCode[]) => void;
+  }
+): () => void {
+  const unsubStudents =
+    scopes.canManageStudents || scopes.canManageAccessCodes || scopes.canManageLinkRequests
+      ? onSnapshot(
+          query(collection(db, 'students'), where('adminAccessUids', 'array-contains', adminUid)),
+          (snap) => {
+            callbacks.onStudents(
+              snap.docs
+                .map((d) => ({ id: d.id, ...(d.data() as Omit<Student, 'id'>) }))
+                .sort((a, b) => a.fullName.localeCompare(b.fullName))
+            );
+          },
+          () => callbacks.onStudents([])
+        )
+      : undefined;
+
+  const unsubEnrollments =
+    scopes.canManageStudents || scopes.canManageCourses
+      ? onSnapshot(
+          query(
+            collection(db, 'studentEnrollments'),
+            where('adminAccessUids', 'array-contains', adminUid)
+          ),
+          (snap) => {
+            callbacks.onEnrollments(
+              snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudentEnrollment, 'id'>) }))
+            );
+          },
+          () => callbacks.onEnrollments([])
+        )
+      : undefined;
+
+  const unsubCurricula =
+    scopes.canManageStudents || scopes.canManageCourses
+      ? onSnapshot(
+          query(
+            collection(db, 'studentCurricula'),
+            where('adminAccessUids', 'array-contains', adminUid)
+          ),
+          (snap) => {
+            callbacks.onCurricula(
+              snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudentCurriculum, 'id'>) }))
+            );
+          },
+          () => callbacks.onCurricula([])
+        )
+      : undefined;
+
+  const unsubRequests = scopes.canManageLinkRequests
+    ? subscribeLearnerLinkRequests(adminUid, true, false, callbacks.onLinkRequests, true)
+    : undefined;
+
+  const unsubCodes = scopes.canManageAccessCodes
+    ? subscribeLearnerAccessCodes(adminUid, false, true, callbacks.onAccessCodes)
+    : undefined;
+
+  return () => {
+    unsubStudents?.();
+    unsubEnrollments?.();
+    unsubCurricula?.();
+    unsubRequests?.();
+    unsubCodes?.();
+  };
+}
+
 export async function createTeacherInvite(params: {
   owner: PlatformUser;
   email: string;
   displayName: string;
   permissions: TeacherPermissions;
+  inviteRole?: PlatformRole.TEACHER | PlatformRole.ADMIN;
+  adminScopes?: AdminScopes;
 }): Promise<string> {
   const email = params.email.trim().toLowerCase();
-  if (!email || !email.includes('@')) throw new Error('Enter a valid teacher email address.');
+  if (!email || !email.includes('@')) throw new Error('Enter a valid staff email address.');
   const displayName = clampStr(params.displayName, 120);
-  if (!displayName) throw new Error('Teacher full name is required.');
+  if (!displayName) throw new Error('Staff member full name is required.');
+  const inviteRole =
+    params.inviteRole === PlatformRole.ADMIN ? PlatformRole.ADMIN : PlatformRole.TEACHER;
 
   try {
-    const ref = await addDoc(collection(db, 'teacherInvites'), {
+    const payload: Record<string, unknown> = {
       email,
       displayName,
       status: TeacherInviteStatus.PENDING,
+      inviteRole,
       permissions: params.permissions,
       invitedByUid: params.owner.uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (inviteRole === PlatformRole.ADMIN) {
+      payload.adminScopes = params.adminScopes ?? { ...DEFAULT_ADMIN_SCOPES };
+    }
+    const ref = await addDoc(collection(db, 'teacherInvites'), payload);
 
     await recordAuditLog({
       actorUid: params.owner.uid,
       actorEmail: params.owner.email,
       actorRole: params.owner.role,
-      action: 'teacher_invited',
+      action: inviteRole === PlatformRole.ADMIN ? 'admin_invited' : 'teacher_invited',
       targetType: 'teacherInvite',
       targetId: ref.id,
-      summary: `Authorized teacher invite for ${displayName} (${email}).`,
+      summary: `Authorized ${inviteRole} invite for ${displayName} (${email}).`,
     });
 
     return ref.id;
@@ -1521,13 +2293,15 @@ export async function updateTeacherInvitePermissionsOrStatus(params: {
   invite: TeacherInvite;
   status?: TeacherInviteStatus;
   permissions?: TeacherPermissions;
+  adminScopes?: AdminScopes;
 }): Promise<void> {
-  const { owner, invite, status, permissions } = params;
+  const { owner, invite, status, permissions, adminScopes } = params;
   const payload: Record<string, unknown> = {
     updatedAt: serverTimestamp(),
   };
   if (status !== undefined) payload.status = status;
   if (permissions !== undefined) payload.permissions = permissions;
+  if (adminScopes !== undefined) payload.adminScopes = adminScopes;
 
   try {
     await updateDoc(doc(db, 'teacherInvites', invite.id), payload);
@@ -1551,21 +2325,64 @@ export async function updatePlatformUserAdmin(params: {
   role?: PlatformRole;
   status?: PlatformAccountStatus;
   permissions?: TeacherPermissions;
+  adminScopes?: AdminScopes;
+  allUsersSnapshot?: PlatformUser[];
 }): Promise<void> {
-  const { owner, targetUser, role, status, permissions } = params;
-  if (isBootstrapOwnerEmail(targetUser.email) && (role && role !== PlatformRole.OWNER || status === PlatformAccountStatus.SUSPENDED)) {
+  const { owner, targetUser, role, status, permissions, adminScopes, allUsersSnapshot } = params;
+  if (owner.role !== PlatformRole.OWNER && !isBootstrapOwnerEmail(owner.email)) {
+    throw new Error('Only the Platform Owner may modify user roles, permissions, or account status.');
+  }
+  if (
+    isBootstrapOwnerEmail(targetUser.email) &&
+    ((role && role !== PlatformRole.OWNER) || status === PlatformAccountStatus.SUSPENDED)
+  ) {
     throw new Error('The primary platform owner account cannot be downgraded or suspended.');
   }
 
+  const nextRole = role ?? targetUser.role;
+  const nextStatus = status ?? targetUser.status;
   const payload: Record<string, unknown> = {
     updatedAt: serverTimestamp(),
   };
   if (role !== undefined) payload.role = role;
   if (status !== undefined) payload.status = status;
   if (permissions !== undefined) payload.permissions = permissions;
+  if (adminScopes !== undefined) {
+    payload.adminScopes = adminScopes;
+  } else if (role === PlatformRole.ADMIN && !targetUser.adminScopes) {
+    payload.adminScopes = { ...DEFAULT_ADMIN_SCOPES };
+  } else if (role === PlatformRole.OWNER) {
+    payload.adminScopes = { ...OWNER_ADMIN_SCOPES };
+  } else if (role && role !== PlatformRole.ADMIN) {
+    payload.adminScopes = { ...NONE_ADMIN_SCOPES };
+  }
 
   try {
     await updateDoc(doc(db, 'platformUsers', targetUser.uid), payload);
+
+    // Sync active Admin UIDs directory whenever role/status involves admin
+    const touchesAdmin =
+      targetUser.role === PlatformRole.ADMIN || nextRole === PlatformRole.ADMIN;
+    if (touchesAdmin) {
+      const baseUsers = allUsersSnapshot ?? [];
+      const activeAdmins = baseUsers
+        .map((u) =>
+          u.uid === targetUser.uid ? { ...u, role: nextRole, status: nextStatus } : u
+        )
+        .filter(
+          (u) => u.role === PlatformRole.ADMIN && u.status === PlatformAccountStatus.ACTIVE
+        )
+        .map((u) => u.uid);
+      if (
+        nextRole === PlatformRole.ADMIN &&
+        nextStatus === PlatformAccountStatus.ACTIVE &&
+        !activeAdmins.includes(targetUser.uid)
+      ) {
+        activeAdmins.push(targetUser.uid);
+      }
+      await syncAdminDirectoryAndAccess(owner.uid, activeAdmins);
+    }
+
     await recordAuditLog({
       actorUid: owner.uid,
       actorEmail: owner.email,
@@ -1573,7 +2390,7 @@ export async function updatePlatformUserAdmin(params: {
       action: 'user_permissions_updated',
       targetType: 'platformUser',
       targetId: targetUser.uid,
-      summary: `Updated ${targetUser.email}: role=${role ?? targetUser.role}, status=${status ?? targetUser.status}.`,
+      summary: `Updated ${targetUser.email}: role=${nextRole}, status=${nextStatus}.`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `platformUsers/${targetUser.uid}`);

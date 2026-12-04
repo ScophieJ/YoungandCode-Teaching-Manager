@@ -123,9 +123,13 @@
           "type": "array",
           "description": "Linked Firebase UIDs of the student and authorized parents/guardians (max 6)."
         },
+        "adminAccessUids": {
+          "type": "array",
+          "description": "Active Admin UIDs mirrored from adminDirectory/active for scoped admin list queries (max 20)."
+        },
         "lastClaimedInviteCode": {
           "type": "string",
-          "maxLength": 60
+          "maxLength": 80
         },
         "status": {
           "type": "string",
@@ -1381,13 +1385,13 @@
     },
     "PlatformUser": {
       "title": "Platform User",
-      "description": "Verified role, account status, permissions, and profile metadata for Owners, Teachers, Students, and Parents.",
+      "description": "Verified role, account status, permissions, admin scopes, timezone, and profile metadata for Owners, Admins, Teachers, Students, and Parents.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "email": { "type": "string", "minLength": 3, "maxLength": 160 },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "role": { "type": "string", "enum": ["owner", "teacher", "student", "parent"] },
+        "role": { "type": "string", "enum": ["owner", "admin", "teacher", "student", "parent"] },
         "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
         "permissions": {
           "type": "object",
@@ -1401,11 +1405,24 @@
             "canManageIntegrations": { "type": "boolean" }
           }
         },
+        "adminScopes": {
+          "type": "object",
+          "properties": {
+            "canManageAccessCodes": { "type": "boolean" },
+            "canManageStudents": { "type": "boolean" },
+            "canManageCourses": { "type": "boolean" },
+            "canManageLinkRequests": { "type": "boolean" },
+            "canManagePricing": { "type": "boolean" },
+            "canManagePayments": { "type": "boolean" },
+            "canManageTeachers": { "type": "boolean" }
+          }
+        },
         "linkedStudentIds": { "type": "array" },
         "inviteId": { "type": "string", "maxLength": 128 },
         "phone": { "type": "string", "maxLength": 40 },
         "bio": { "type": "string", "maxLength": 1000 },
         "gradeOrTitle": { "type": "string", "maxLength": 120 },
+        "timezone": { "type": "string", "maxLength": 80 },
         "notificationPrefs": {
           "type": "object",
           "properties": {
@@ -1420,14 +1437,16 @@
       "required": ["uid", "email", "displayName", "role", "status", "permissions", "linkedStudentIds", "createdAt", "updatedAt"]
     },
     "TeacherInvite": {
-      "title": "Teacher Invite",
-      "description": "Owner-issued teacher account authorization and default permissions.",
+      "title": "Teacher & Admin Staff Invite",
+      "description": "Owner-issued teacher or scoped admin account authorization and default permissions.",
       "type": "object",
       "properties": {
         "email": { "type": "string", "minLength": 3, "maxLength": 160 },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "inviteRole": { "type": "string", "enum": ["teacher", "admin"] },
         "permissions": { "type": "object" },
+        "adminScopes": { "type": "object" },
         "invitedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "acceptedByUid": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -1462,9 +1481,10 @@
         "requesterName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "requesterRole": { "type": "string", "enum": ["student", "parent"] },
         "requestedStudentName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "inviteCode": { "type": "string", "maxLength": 60 },
+        "inviteCode": { "type": "string", "maxLength": 80 },
         "studentId": { "type": "string", "maxLength": 128 },
         "teacherId": { "type": "string", "maxLength": 128 },
+        "adminAccessUids": { "type": "array", "maxItems": 20 },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
         "reviewNote": { "type": "string", "maxLength": 500 },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -1523,7 +1543,7 @@
       "properties": {
         "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "actorEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
-        "actorRole": { "type": "string", "enum": ["owner", "teacher", "student", "parent"] },
+        "actorRole": { "type": "string", "enum": ["owner", "admin", "teacher", "student", "parent"] },
         "action": { "type": "string", "minLength": 1, "maxLength": 80 },
         "targetType": { "type": "string", "minLength": 1, "maxLength": 60 },
         "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
@@ -1597,6 +1617,7 @@
         "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "assignedTeacherIds": { "type": "array", "maxItems": 5 },
         "learnerAccessUids": { "type": "array", "maxItems": 6 },
+        "adminAccessUids": { "type": "array", "maxItems": 20 },
         "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -1617,6 +1638,9 @@
         "customizedManually": { "type": "boolean" },
         "reviewPendingGradeChange": { "type": "boolean" },
         "previousGradeOrLevel": { "type": "string", "maxLength": 60 },
+        "paymentAgreementId": { "type": "string", "maxLength": 128 },
+        "paymentStatus": { "type": "string", "enum": ["paid", "active_subscription", "past_due", "staff_assigned", "refunded"] },
+        "enrolmentSource": { "type": "string", "enum": ["staff", "parent_checkout"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -1635,6 +1659,7 @@
         "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "assignedTeacherIds": { "type": "array", "maxItems": 5 },
         "learnerAccessUids": { "type": "array", "maxItems": 6 },
+        "adminAccessUids": { "type": "array", "maxItems": 20 },
         "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "enrollmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -1668,6 +1693,324 @@
         "termOrDuration", "learningObjectives", "expectedOutcomes", "paceStatus",
         "customizedManually", "status", "modules", "topics", "completedTopicsCount",
         "totalTopicsCount", "progressPercent", "createdAt", "updatedAt"
+      ]
+    },
+    "ProgrammePricing": {
+      "title": "Programme Pricing Configuration",
+      "description": "Admin-managed pricing, billing schedules, and enrolment availability for each course programme. Unset prices are stored as null and never hardcoded.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "currency": { "type": "string", "enum": ["NGN", "USD", "GBP", "GHS", "KES", "EUR"] },
+        "oneTimeAmount": { "type": ["number", "null"] },
+        "monthlyAmount": { "type": ["number", "null"] },
+        "registrationFee": { "type": ["number", "null"] },
+        "paymentArrangement": { "type": "string", "enum": ["one_time", "monthly_recurring", "fixed_instalments", "both"] },
+        "monthlyMode": { "type": "string", "enum": ["monthly_recurring", "fixed_instalments"] },
+        "instalmentCount": { "type": ["number", "null"] },
+        "durationLabel": { "type": "string", "maxLength": 120 },
+        "billingStartRule": { "type": "string", "enum": ["immediate", "first_of_next_month", "custom_days"] },
+        "billingCycleDays": { "type": "number" },
+        "billingScheduleNotes": { "type": "string", "maxLength": 500 },
+        "isOpenForEnrolment": { "type": "boolean" },
+        "oneTimeEnabled": { "type": "boolean" },
+        "monthlyEnabled": { "type": "boolean" },
+        "pricingStatus": { "type": "string", "enum": ["configured", "unconfigured"] },
+        "visibility": { "type": "string", "enum": ["catalog"] },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "courseId", "courseTitle", "currency", "oneTimeAmount", "monthlyAmount", "registrationFee",
+        "paymentArrangement", "monthlyMode", "instalmentCount", "durationLabel", "billingStartRule",
+        "billingCycleDays", "billingScheduleNotes", "isOpenForEnrolment", "oneTimeEnabled",
+        "monthlyEnabled", "pricingStatus", "visibility", "updatedByUid", "updatedByEmail",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "PricingHistoryRecord": {
+      "title": "Immutable Pricing History Record",
+      "description": "Append-only historical log of Admin pricing updates for grandfathering transparency.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "currency": { "type": "string", "enum": ["NGN", "USD", "GBP", "GHS", "KES", "EUR"] },
+        "previousSnapshotJson": { "type": "string", "maxLength": 3000 },
+        "newSnapshotJson": { "type": "string", "maxLength": 3000 },
+        "changeSummary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "changedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "changedByEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "adminAccessUids": { "type": "array", "maxItems": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "courseId", "courseTitle", "currency", "previousSnapshotJson", "newSnapshotJson",
+        "changeSummary", "reason", "changedByUid", "changedByEmail", "createdAt"
+      ]
+    },
+    "PaymentAgreement": {
+      "title": "Grandfathered Parent Payment Agreement",
+      "description": "Locked pricing and billing schedule terms agreed at the time of a child's enrolment.",
+      "type": "object",
+      "properties": {
+        "parentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "parentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "enrolmentId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["paystack", "flutterwave"] },
+        "selectedPlanType": { "type": "string", "enum": ["one_time", "monthly_recurring", "fixed_instalments"] },
+        "currency": { "type": "string", "enum": ["NGN", "USD", "GBP", "GHS", "KES", "EUR"] },
+        "agreedOneTimeAmount": { "type": ["number", "null"] },
+        "agreedMonthlyAmount": { "type": ["number", "null"] },
+        "agreedRegistrationFee": { "type": ["number", "null"] },
+        "agreedTotalAmount": { "type": ["number", "null"] },
+        "totalInstalments": { "type": ["number", "null"] },
+        "paidInstalmentsCount": { "type": "number" },
+        "amountPaidTotal": { "type": "number" },
+        "outstandingBalance": { "type": ["number", "null"] },
+        "nextPaymentDateIso": { "type": "string", "maxLength": 10 },
+        "billingStartRule": { "type": "string", "enum": ["immediate", "first_of_next_month", "custom_days"] },
+        "billingCycleDays": { "type": "number" },
+        "gatewayCustomerCode": { "type": "string", "maxLength": 160 },
+        "gatewayPlanCode": { "type": "string", "maxLength": 160 },
+        "gatewaySubscriptionCode": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["active", "completed", "past_due", "paused", "cancelled", "refunded"] },
+        "priceLockedAtIso": { "type": "string", "maxLength": 40 },
+        "overrideReason": { "type": "string", "maxLength": 500 },
+        "overrideByUid": { "type": "string", "maxLength": 128 },
+        "adminAccessUids": { "type": "array", "maxItems": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "parentUid", "parentEmail", "parentName", "studentId", "studentName", "courseId", "courseTitle",
+        "enrolmentId", "provider", "selectedPlanType", "currency", "agreedOneTimeAmount",
+        "agreedMonthlyAmount", "agreedRegistrationFee", "agreedTotalAmount", "totalInstalments",
+        "paidInstalmentsCount", "amountPaidTotal", "outstandingBalance", "nextPaymentDateIso",
+        "billingStartRule", "billingCycleDays", "gatewayCustomerCode", "gatewayPlanCode",
+        "gatewaySubscriptionCode", "status", "priceLockedAtIso", "overrideReason", "overrideByUid",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "PaymentTransaction": {
+      "title": "Payment Transaction & Receipt",
+      "description": "Idempotent gateway transaction record keyed by unique checkout reference.",
+      "type": "object",
+      "properties": {
+        "reference": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiptNumber": { "type": "string", "maxLength": 80 },
+        "parentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "parentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "enrolmentId": { "type": "string", "maxLength": 128 },
+        "paymentAgreementId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["paystack", "flutterwave"] },
+        "providerTransactionId": { "type": "string", "maxLength": 160 },
+        "kind": { "type": "string", "enum": ["one_time", "initial_monthly", "monthly_instalment", "recurring_renewal", "retry"] },
+        "selectedPlanType": { "type": "string", "enum": ["one_time", "monthly_recurring", "fixed_instalments"] },
+        "currency": { "type": "string", "enum": ["NGN", "USD", "GBP", "GHS", "KES", "EUR"] },
+        "amount": { "type": "number" },
+        "registrationFeeComponent": { "type": "number" },
+        "instalmentNumber": { "type": "number" },
+        "status": { "type": "string", "enum": ["initialized", "pending", "abandoned", "failed", "cancelled", "succeeded", "refunded", "partially_refunded"] },
+        "gatewayStatusDetail": { "type": "string", "maxLength": 500 },
+        "paidAtIso": { "type": "string", "maxLength": 40 },
+        "refundedAmount": { "type": "number" },
+        "refundedAtIso": { "type": "string", "maxLength": 40 },
+        "refundReason": { "type": "string", "maxLength": 500 },
+        "refundedByUid": { "type": "string", "maxLength": 128 },
+        "webhookVerified": { "type": "boolean" },
+        "serverVerifiedAtIso": { "type": "string", "maxLength": 40 },
+        "verificationAttestation": { "type": "string", "maxLength": 256 },
+        "adminAccessUids": { "type": "array", "maxItems": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reference", "receiptNumber", "parentUid", "parentEmail", "parentName", "studentId",
+        "studentName", "courseId", "courseTitle", "enrolmentId", "paymentAgreementId", "provider",
+        "providerTransactionId", "kind", "selectedPlanType", "currency", "amount",
+        "registrationFeeComponent", "instalmentNumber", "status", "gatewayStatusDetail",
+        "paidAtIso", "refundedAmount", "refundedAtIso", "refundReason", "refundedByUid",
+        "webhookVerified", "serverVerifiedAtIso", "verificationAttestation", "createdAt", "updatedAt"
+      ]
+    },
+    "PaymentNotification": {
+      "title": "Parent Payment & Enrolment Notification",
+      "description": "Scoped billing, receipt, failure, and enrolment confirmation notifications for parents.",
+      "type": "object",
+      "properties": {
+        "parentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "transactionId": { "type": "string", "maxLength": 128 },
+        "enrolmentId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["payment_succeeded", "enrolment_confirmed", "upcoming_monthly", "payment_failed", "payment_overdue", "retry_prompt", "refund_processed", "agreement_updated"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "parentUid", "studentId", "studentName", "courseTitle", "transactionId", "enrolmentId",
+        "type", "title", "message", "read", "createdAt", "updatedAt"
+      ]
+    },
+    "PaymentGatewayConfig": {
+      "title": "Payment Gateway Non-Secret Status",
+      "description": "Gateway provider, test/live readiness, and default currency flags. Never contains secret keys.",
+      "type": "object",
+      "properties": {
+        "activeProvider": { "type": "string", "enum": ["paystack", "flutterwave"] },
+        "mode": { "type": "string", "enum": ["test", "live"] },
+        "livePaymentsEnabled": { "type": "boolean" },
+        "paystackReady": { "type": "boolean" },
+        "flutterwaveReady": { "type": "boolean" },
+        "defaultCurrency": { "type": "string", "enum": ["NGN", "USD", "GBP", "GHS", "KES", "EUR"] },
+        "webhookEndpointPath": { "type": "string", "maxLength": 200 },
+        "lastVerifiedAtIso": { "type": "string", "maxLength": 40 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "activeProvider", "mode", "livePaymentsEnabled", "paystackReady", "flutterwaveReady",
+        "defaultCurrency", "webhookEndpointPath", "lastVerifiedAtIso", "updatedByUid",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AdminDirectory": {
+      "title": "Active Admin Directory",
+      "description": "Owner-maintained directory of active Administrator UIDs used for scoped admin access propagation.",
+      "type": "object",
+      "properties": {
+        "activeAdminUids": { "type": "array", "maxItems": 20 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activeAdminUids", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "LearnerAccessCode": {
+      "title": "Single-Use Learner Access Code (Hashed)",
+      "description": "HMAC-SHA256 hashed single-use learner/parent portal access code metadata. Never stores plaintext codes.",
+      "type": "object",
+      "properties": {
+        "codeHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "maskedCode": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "allowedRole": { "type": "string", "enum": ["student", "parent", "any"] },
+        "status": { "type": "string", "enum": ["unused", "used", "revoked"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "expiresAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "generatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "generatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "generatedByEmail": { "type": "string", "maxLength": 160 },
+        "generatedByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "generatedByRole": { "type": "string", "enum": ["owner", "admin", "parent"] },
+        "notes": { "type": "string", "maxLength": 200 },
+        "adminAccessUids": { "type": "array", "maxItems": 20 },
+        "usedAtIso": { "type": "string", "maxLength": 40 },
+        "usedByUid": { "type": "string", "maxLength": 128 },
+        "usedByEmail": { "type": "string", "maxLength": 160 },
+        "revokedAtIso": { "type": "string", "maxLength": 40 },
+        "revokedByUid": { "type": "string", "maxLength": 128 },
+        "revokedByEmail": { "type": "string", "maxLength": 160 },
+        "revokeReason": { "type": "string", "maxLength": 240 },
+        "replacedByCodeHash": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "codeHash", "maskedCode", "studentId", "studentName", "teacherId",
+        "allowedRole", "status", "expiresAt", "expiresAtIso", "generatedAtIso",
+        "generatedByUid", "generatedByEmail", "generatedByName", "createdAt", "updatedAt"
+      ]
+    },
+    "TeacherApplication": {
+      "title": "Teacher Registration Application",
+      "description": "Self-submitted prospective teacher application requiring Owner or scoped Admin approval.",
+      "type": "object",
+      "properties": {
+        "applicantUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "subjects": { "type": "array", "maxItems": 4 },
+        "qualifications": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "experienceSummary": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "preferredGrades": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "requestedPermissions": { "$ref": "#/entities/TeacherPermissions" },
+        "approvedInviteId": { "type": "string", "maxLength": 128 },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedByEmail": { "type": "string", "maxLength": 160 },
+        "reviewNote": { "type": "string", "maxLength": 500 },
+        "reviewedAtIso": { "type": "string", "maxLength": 40 },
+        "adminAccessUids": { "type": "array", "maxItems": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "applicantUid", "email", "displayName", "subjects", "qualifications",
+        "experienceSummary", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "StaffNotification": {
+      "title": "Owner & Admin Notification Event",
+      "description": "Operational and security notifications surfaced in the Owner and Admin notifications feed.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "parent_registered",
+            "child_profile_created",
+            "teacher_application",
+            "link_request",
+            "enrolment_created",
+            "payment_event",
+            "security_alert"
+          ]
+        },
+        "severity": { "type": "string", "enum": ["info", "warning", "alert"] },
+        "actionStatus": { "type": "string", "enum": ["info", "pending", "resolved", "dismissed"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["owner", "admin", "teacher", "student", "parent"] },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "readByUids": { "type": "array", "maxItems": 30 },
+        "adminAccessUids": { "type": "array", "maxItems": 20 },
+        "resolvedByUid": { "type": "string", "maxLength": 128 },
+        "resolvedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "category", "severity", "actionStatus", "title", "message",
+        "actorUid", "readByUids", "createdAtIso", "createdAt", "updatedAt"
       ]
     }
   },
@@ -1722,15 +2065,23 @@
     },
     "/platformUsers/{uid}": {
       "schema": { "$ref": "#/entities/PlatformUser" },
-      "description": "Role, status, permissions, and profile settings for every platform user."
+      "description": "Role, status, permissions, admin scopes, timezone, and profile settings for every platform user."
     },
     "/teacherInvites/{inviteId}": {
       "schema": { "$ref": "#/entities/TeacherInvite" },
-      "description": "Owner-issued teacher invitations and assigned permissions."
+      "description": "Owner-issued teacher and admin invitations and assigned permissions."
     },
     "/studentInvites/{inviteCode}": {
       "schema": { "$ref": "#/entities/StudentInvite" },
-      "description": "Student/parent enrollment invite codes issued by teachers or owner."
+      "description": "Legacy student/parent invite codes (deprecated in favor of hashed learnerAccessCodes)."
+    },
+    "/learnerAccessCodes/{codeHash}": {
+      "schema": { "$ref": "#/entities/LearnerAccessCode" },
+      "description": "HMAC-SHA256 hashed single-use learner access codes managed by Owner and scoped Admins."
+    },
+    "/adminDirectory/{docId}": {
+      "schema": { "$ref": "#/entities/AdminDirectory" },
+      "description": "Active Admin UID directory maintained by Owner for scoped list access propagation."
     },
     "/learnerLinkRequests/{requestId}": {
       "schema": { "$ref": "#/entities/LearnerLinkRequest" },
@@ -1763,6 +2114,38 @@
     "/studentCurricula/{curriculumId}": {
       "schema": { "$ref": "#/entities/StudentCurriculum" },
       "description": "Independent student schemes of work with per-topic progress and pace adjustments."
+    },
+    "/programmePricing/{courseId}": {
+      "schema": { "$ref": "#/entities/ProgrammePricing" },
+      "description": "Admin-managed fee rules, currencies, billing schedules, and enrolment status per programme."
+    },
+    "/pricingHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/PricingHistoryRecord" },
+      "description": "Immutable history log of Admin pricing updates."
+    },
+    "/paymentAgreements/{agreementId}": {
+      "schema": { "$ref": "#/entities/PaymentAgreement" },
+      "description": "Grandfathered payment terms and balance state locked at child enrolment."
+    },
+    "/paymentTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/PaymentTransaction" },
+      "description": "Server-verified payment transactions and receipt records."
+    },
+    "/paymentNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/PaymentNotification" },
+      "description": "Parent-scoped payment confirmation, monthly billing, failure, and refund notifications."
+    },
+    "/paymentGatewayConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PaymentGatewayConfig" },
+      "description": "Non-secret payment gateway readiness configuration."
+    },
+    "/teacherApplications/{appId}": {
+      "schema": { "$ref": "#/entities/TeacherApplication" },
+      "description": "Prospective teacher applications held pending review by Owner or scoped Admin."
+    },
+    "/staffNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/StaffNotification" },
+      "description": "Operational and security alerts for Owner and active Admins."
     }
   }
 }

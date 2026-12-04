@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   Activity,
   ArrowRight,
@@ -6,20 +7,24 @@ import {
   Bell,
   CheckCircle2,
   Crown,
+  KeyRound,
   Link2,
   Plus,
   Save,
   Settings,
   ShieldAlert,
+  Sliders,
   Sparkles,
   UserCheck,
   UserPlus,
   Users,
+  Wallet,
   XCircle,
 } from 'lucide-react';
 import {
   ClassReportStatus,
   CurriculumFrameworkId,
+  DEFAULT_ADMIN_SCOPES,
   DEFAULT_TEACHER_PERMISSIONS,
   isHomeworkCompleted,
   LearnerLinkRequestStatus,
@@ -31,21 +36,32 @@ import {
   TeacherInviteStatus,
   UnderstandingLevel,
   type ActivityAuditLog,
+  type AdminScopes,
   type ApprovedAiReport,
+  type CatalogCourse,
   type ClassReport,
   type Homework,
+  type LearnerAccessCode,
   type LearnerLinkRequest,
   type LessonPlan,
   type MonthlyReport,
+  type PaymentAgreement,
+  type PaymentGatewayConfig,
+  type PaymentTransaction,
   type PlatformSettings,
   type PlatformUser,
+  type PricingHistoryRecord,
+  type ProgrammePricing,
+  type StaffNotification,
   type Student,
   type StudentCurriculum,
   type StudentEnrollment,
+  type TeacherApplication,
   type TeacherInvite,
   type TeacherPermissions,
 } from '../types/teaching';
 import { CURRICULUM_FRAMEWORKS } from '../lib/courseCatalogueData';
+import { useTimeAwareGreeting } from '../lib/greeting';
 import {
   createTeacherInvite,
   isBootstrapOwnerEmail,
@@ -67,17 +83,27 @@ import {
   SUBTLE_SURFACE_CLASS,
 } from '../lib/uiTokens';
 import { VISUAL_ASSETS } from '../lib/visualAssets';
+import { AccessCodeManagementView } from './AccessCodeManagementView';
+import { DashboardHero } from './DashboardHero';
+import { StaffNotificationsPanel } from './StaffNotificationsPanel';
+import { AdminPricingManagementView } from './payments/AdminPricingManagementView';
+import { AdminPaymentsDashboardView } from './payments/AdminPaymentsDashboardView';
 
-type OwnerTab =
+export type OwnerTab =
   | 'welcome'
   | 'overview'
+  | 'access-codes'
+  | 'pricing'
+  | 'payments'
   | 'teachers'
   | 'assignments'
   | 'requests'
+  | 'notifications'
   | 'settings'
   | 'audit';
 
 interface OwnerAdminViewProps {
+  firebaseUser?: User;
   owner: PlatformUser;
   platformSettings: PlatformSettings;
   users: PlatformUser[];
@@ -91,8 +117,18 @@ interface OwnerAdminViewProps {
   allEnrollments?: StudentEnrollment[];
   allCurricula?: StudentCurriculum[];
   allCoursesCount?: number;
+  allCourses?: CatalogCourse[];
+  pricingList?: ProgrammePricing[];
+  pricingHistory?: PricingHistoryRecord[];
+  paymentAgreements?: PaymentAgreement[];
+  paymentTransactions?: PaymentTransaction[];
+  gatewayConfigDoc?: PaymentGatewayConfig | null;
   linkRequests: LearnerLinkRequest[];
   auditLogs: ActivityAuditLog[];
+  accessCodes?: LearnerAccessCode[];
+  teacherApplications?: TeacherApplication[];
+  staffNotifications?: StaffNotification[];
+  initialTab?: OwnerTab;
 }
 
 const PERMISSION_FIELDS: Array<{ key: keyof TeacherPermissions; label: string }> = [
@@ -105,7 +141,18 @@ const PERMISSION_FIELDS: Array<{ key: keyof TeacherPermissions; label: string }>
   { key: 'canManageIntegrations', label: 'Integrations' },
 ];
 
+const ADMIN_SCOPE_FIELDS: Array<{ key: keyof AdminScopes; label: string }> = [
+  { key: 'canManageAccessCodes', label: 'Learner Access Codes' },
+  { key: 'canManageStudents', label: 'Students' },
+  { key: 'canManageCourses', label: 'Course Catalogue' },
+  { key: 'canManageLinkRequests', label: 'Link Requests' },
+  { key: 'canManagePricing', label: 'Programme Pricing' },
+  { key: 'canManagePayments', label: 'Payments Ledger' },
+  { key: 'canManageTeachers', label: 'Teacher Oversight' },
+];
+
 export function OwnerAdminView({
+  firebaseUser,
   owner,
   platformSettings,
   users,
@@ -119,27 +166,54 @@ export function OwnerAdminView({
   allEnrollments = [],
   allCurricula = [],
   allCoursesCount = 0,
+  allCourses = [],
+  pricingList = [],
+  pricingHistory = [],
+  paymentAgreements = [],
+  paymentTransactions = [],
+  gatewayConfigDoc = null,
   linkRequests,
   auditLogs,
+  accessCodes = [],
+  teacherApplications = [],
+  staffNotifications = [],
+  initialTab = 'welcome',
 }: OwnerAdminViewProps) {
-  const [tab, setTab] = useState<OwnerTab>('welcome');
+  const [tab, setTab] = useState<OwnerTab>(initialTab);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [bannerErr, setBannerErr] = useState<string | null>(null);
-  const ownerFirstName = owner.displayName.trim().split(/\s+/)[0] || 'Owner';
+  const {
+    headline: ownerGreetingHeadline,
+    formattedDate: ownerFormattedDate,
+    timeZone: ownerTimeZone,
+  } = useTimeAwareGreeting(owner.displayName, owner.timezone);
 
-  // Invite Teacher form
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  // Invite Staff (Teacher or Admin) form
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
+  const [inviteRole, setInviteRole] = useState<PlatformRole.TEACHER | PlatformRole.ADMIN>(
+    PlatformRole.TEACHER
+  );
   const [invitePerms, setInvitePerms] = useState<TeacherPermissions>({
     ...DEFAULT_TEACHER_PERMISSIONS,
   });
+  const [inviteAdminScopes, setInviteAdminScopes] = useState<AdminScopes>({
+    ...DEFAULT_ADMIN_SCOPES,
+  });
   const [inviting, setInviting] = useState(false);
 
-  // User filter + permission editor state
+  // User filter + permission/scope editor state
   const [userRoleFilter, setUserRoleFilter] = useState<'all' | PlatformRole>('all');
   const [editingUserUid, setEditingUserUid] = useState<string | null>(null);
   const [editUserPerms, setEditUserPerms] = useState<TeacherPermissions>({
     ...DEFAULT_TEACHER_PERMISSIONS,
+  });
+  const [editUserScopes, setEditUserScopes] = useState<AdminScopes>({
+    ...DEFAULT_ADMIN_SCOPES,
   });
   const [savingUser, setSavingUser] = useState(false);
 
@@ -236,6 +310,10 @@ export function OwnerAdminView({
   const pendingLinkRequests = linkRequests.filter(
     (r) => r.status === LearnerLinkRequestStatus.PENDING
   );
+  const pendingTeacherApps = teacherApplications.filter((a) => a.status === 'pending');
+  const unreadNotificationsCount = staffNotifications.filter(
+    (n) => !(n.readByUids || []).includes(owner.uid)
+  ).length;
 
   const understandingSummary = {
     mastered: allClassReports.filter(
@@ -263,14 +341,23 @@ export function OwnerAdminView({
         email: inviteEmail,
         displayName: inviteName,
         permissions: invitePerms,
+        inviteRole,
+        adminScopes:
+          inviteRole === PlatformRole.ADMIN ? inviteAdminScopes : undefined,
       });
       setInviteEmail('');
       setInviteName('');
+      setInviteRole(PlatformRole.TEACHER);
       setInvitePerms({ ...DEFAULT_TEACHER_PERMISSIONS });
-      setBannerMsg('Teacher invitation created. They can now sign in via Teacher Login.');
+      setInviteAdminScopes({ ...DEFAULT_ADMIN_SCOPES });
+      setBannerMsg(
+        inviteRole === PlatformRole.ADMIN
+          ? 'Administrator invitation created. They can now sign in via Admin Console Login.'
+          : 'Teacher invitation created. They can now sign in via Teacher Login.'
+      );
     } catch (err) {
       setBannerErr(
-        err instanceof Error ? err.message : 'Unable to invite teacher.'
+        err instanceof Error ? err.message : 'Unable to send staff invitation.'
       );
     } finally {
       setInviting(false);
@@ -289,12 +376,35 @@ export function OwnerAdminView({
         owner,
         targetUser: target,
         status: nextStatus,
+        allUsersSnapshot: users,
       });
       setBannerMsg(`${target.displayName} is now ${nextStatus}.`);
     } catch (err) {
       setBannerErr(
         err instanceof Error ? err.message : 'Unable to update user status.'
       );
+    }
+  };
+
+  const handleChangeUserRole = async (target: PlatformUser, nextRole: PlatformRole) => {
+    if (nextRole === target.role) return;
+    setBannerMsg(null);
+    setBannerErr(null);
+    setSavingUser(true);
+    try {
+      await updatePlatformUserAdmin({
+        owner,
+        targetUser: target,
+        role: nextRole,
+        allUsersSnapshot: users,
+      });
+      setBannerMsg(`Updated ${target.displayName} role to ${nextRole}.`);
+    } catch (err) {
+      setBannerErr(
+        err instanceof Error ? err.message : 'Unable to update user role.'
+      );
+    } finally {
+      setSavingUser(false);
     }
   };
 
@@ -307,6 +417,9 @@ export function OwnerAdminView({
         owner,
         targetUser: target,
         permissions: editUserPerms,
+        adminScopes:
+          target.role === PlatformRole.ADMIN ? editUserScopes : target.adminScopes,
+        allUsersSnapshot: users,
       });
       setEditingUserUid(null);
       setBannerMsg(`Updated permissions for ${target.displayName}.`);
@@ -440,42 +553,87 @@ export function OwnerAdminView({
 
   return (
     <div className="space-y-6">
-      <div className={`${NAVY_PANEL_CLASS} overflow-hidden relative`}>
-        <div
-          className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(109,40,217,0.38),transparent_58%)] pointer-events-none"
-          aria-hidden="true"
+      {tab === 'welcome' ? (
+        <DashboardHero
+          eyebrow="OWNER WORKSPACE"
+          mainHeading={`${ownerGreetingHeadline}.`}
+          supportingHeading="Let's make today a productive learning day."
+          description="Your academic workspace is ready. Manage your programmes, stay on top of lessons and keep track of learning progress."
+          dateLabel={ownerFormattedDate}
+          roleLabel="Owner & Institution Governance"
+          secondaryContext={ownerTimeZone}
+          visual={VISUAL_ASSETS.educatorAnalytics}
+          visualTitle={platformSettings.platformName || 'Executive Academic Studio'}
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={() => setTab('access-codes')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0"
+              >
+                <KeyRound className="w-4 h-4" />
+                Learner Access Codes
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('teachers')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+              >
+                <UserPlus className="w-4 h-4" />
+                Invite Staff
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('overview')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+              >
+                <BarChart3 className="w-4 h-4" />
+                Platform Analytics
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('pricing')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+              >
+                <Sliders className="w-4 h-4" />
+                Payment &amp; Pricing
+              </button>
+            </>
+          }
         />
-        <div className="relative p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#FDBA74]">
-              <Crown className="w-4 h-4 text-[#F97316]" />
-              <span>Executive Platform Governance</span>
-            </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">
-              Owner &amp; Institution Console
-            </h1>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Monitor institution-wide enrollment, teacher workloads, academic progress,
-              learner access requests, and platform audit trails.
-            </p>
-          </div>
-
+      ) : (
+        <div className={`${NAVY_PANEL_CLASS} overflow-hidden relative`}>
           <div
-            className={`hidden sm:block w-52 h-28 rounded-xl overflow-hidden border border-white/15 shrink-0 bg-gradient-to-br ${VISUAL_ASSETS.educatorAnalytics.fallbackGradient} relative`}
-          >
-            <img
-              src={VISUAL_ASSETS.educatorAnalytics.src}
-              alt={VISUAL_ASSETS.educatorAnalytics.alt}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#172033]/85 via-transparent to-transparent" />
-            <span className="absolute bottom-2 left-2.5 right-2.5 text-[11px] font-semibold text-white truncate">
-              {platformSettings.platformName || 'ZetaHub Acad'}
-            </span>
+            className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(109,40,217,0.38),transparent_58%)] pointer-events-none"
+            aria-hidden="true"
+          />
+          <div className="relative px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#FDBA74]">
+                <Crown className="w-3.5 h-3.5 text-[#F97316]" />
+                <span>OWNER WORKSPACE</span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                Owner &amp; Institution Console
+              </h1>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-xs font-medium text-slate-300/85 tabular-nums">
+                {ownerFormattedDate} · {ownerTimeZone} ·{' '}
+                {platformSettings.platformName || 'ZetaHub Acad'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setTab('welcome')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#FDBA74]" />
+                Welcome Overview
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {bannerErr && (
         <div
@@ -498,13 +656,22 @@ export function OwnerAdminView({
           [
             { id: 'welcome', label: 'Welcome', icon: Sparkles },
             { id: 'overview', label: 'Platform Analytics', icon: BarChart3 },
-            { id: 'teachers', label: 'Teachers & Users', icon: Users },
+            { id: 'access-codes', label: 'Learner Access Codes', icon: KeyRound },
+            { id: 'pricing', label: 'Payment & Pricing', icon: Sliders },
+            { id: 'payments', label: 'Payments & Balances', icon: Wallet },
+            { id: 'teachers', label: 'Staff & Users', icon: Users },
             { id: 'assignments', label: 'Student Assignments', icon: Link2 },
             {
               id: 'requests',
               label: 'Link Requests',
               icon: UserCheck,
               hasDot: pendingLinkRequests.length > 0,
+            },
+            {
+              id: 'notifications',
+              label: 'Applications & Alerts',
+              icon: Bell,
+              hasDot: unreadNotificationsCount > 0 || pendingTeacherApps.length > 0,
             },
             { id: 'settings', label: 'Platform Settings', icon: Settings },
             { id: 'audit', label: 'Activity Audit', icon: Activity },
@@ -546,37 +713,34 @@ export function OwnerAdminView({
       {/* 0. Privacy-First Owner Welcome & Quick Actions */}
       {tab === 'welcome' && (
         <div className="space-y-6">
-          <div className={`${LAVENDER_PANEL_CLASS} p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4`}>
-            <div className="space-y-1 max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#6D28D9] dark:text-[#C4B5FD]">
-                ZetaHub Acad Governance
-              </p>
-              <h2 className="text-xl font-bold text-[#172033] dark:text-white">
-                Welcome back, {ownerFirstName}
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Manage teacher authorizations, review family access requests, configure institution branding, or open Platform Analytics when you want to inspect institution-wide figures.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+
+          {(pendingTeacherApps.length > 0 || unreadNotificationsCount > 0) && (
+            <div className={`${ELEVATED_CARD_CLASS} p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3`}>
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
+                  <Bell className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-[#172033] dark:text-white">
+                    {pendingTeacherApps.length > 0
+                      ? 'Teacher Applications & Platform Alerts Ready for Review'
+                      : 'Unread Platform Activity & Security Alerts'}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Review prospective instructor applications, new parent signups, child enrolments, and security alerts.
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setTab('overview')}
+                onClick={() => setTab('notifications')}
                 className={PRIMARY_BTN_CLASS}
               >
-                <BarChart3 className="w-4 h-4" />
-                Open Platform Analytics
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('teachers')}
-                className={ACCENT_BTN_CLASS}
-              >
-                <UserPlus className="w-4 h-4" />
-                Invite Teacher
+                Open Notifications
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-          </div>
+          )}
 
           {pendingLinkRequests.length > 0 && (
             <div className={`${ELEVATED_CARD_CLASS} p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3`}>
@@ -618,6 +782,33 @@ export function OwnerAdminView({
                     'bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#6D28D9] dark:text-[#C4B5FD]',
                 },
                 {
+                  id: 'access-codes',
+                  title: 'Learner Access Codes',
+                  description:
+                    'Generate single or bulk cryptographic onboarding codes, export CSVs, and revoke unused tokens.',
+                  icon: KeyRound,
+                  iconBox:
+                    'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
+                },
+                {
+                  id: 'pricing',
+                  title: 'Payment & Pricing Setup',
+                  description:
+                    'Edit programme fees, monthly instalment plans, enrolment switches, and gateway keys.',
+                  icon: Sliders,
+                  iconBox:
+                    'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C]',
+                },
+                {
+                  id: 'payments',
+                  title: 'Payments & Balances Ledger',
+                  description:
+                    'Inspect parent transactions, overdue balances, refunds, receipts, and CSV exports.',
+                  icon: Wallet,
+                  iconBox:
+                    'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
+                },
+                {
                   id: 'teachers',
                   title: 'Teachers & Access Roles',
                   description:
@@ -630,7 +821,7 @@ export function OwnerAdminView({
                   id: 'assignments',
                   title: 'Student Teacher Routing',
                   description:
-                    'Assign primary instructors and co-teachers across active student profiles.',
+                    'Assign primary instructors and co-teachers across enrolled student profiles.',
                   icon: Link2,
                   iconBox:
                     'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300',
@@ -645,6 +836,15 @@ export function OwnerAdminView({
                     'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
                 },
                 {
+                  id: 'notifications',
+                  title: 'Applications & Notifications',
+                  description:
+                    'Review teacher applications, parent registrations, child profiles, payments, and security alerts.',
+                  icon: Bell,
+                  iconBox:
+                    'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C]',
+                },
+                {
                   id: 'settings',
                   title: 'Platform Branding & Policy',
                   description:
@@ -657,7 +857,7 @@ export function OwnerAdminView({
                   id: 'audit',
                   title: 'Security & Activity Audit',
                   description:
-                    'Inspect governance actions, account changes, and administrative logs.',
+                    'Inspect governance actions, pricing updates, and administrative logs.',
                   icon: Activity,
                   iconBox:
                     'bg-slate-100 dark:bg-white/10 text-[#172033] dark:text-slate-200',
@@ -925,17 +1125,35 @@ export function OwnerAdminView({
                 </div>
                 <div>
                   <h2 className="text-base font-semibold text-[#172033] dark:text-white">
-                    Invite Teacher Account
+                    Invite Teacher or Admin Account
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Authorize a teacher email and select permitted modules.
+                    Authorize a staff Google email and assign role permissions.
                   </p>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  Teacher Full Name *
+                  Account Role *
+                </label>
+                <select
+                  value={inviteRole}
+                  onChange={(e) =>
+                    setInviteRole(
+                      e.target.value as PlatformRole.TEACHER | PlatformRole.ADMIN
+                    )
+                  }
+                  className={INPUT_CLASS}
+                >
+                  <option value={PlatformRole.TEACHER}>Teacher / Instructor</option>
+                  <option value={PlatformRole.ADMIN}>Scoped Administrator (Admin)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Full Name *
                 </label>
                 <input
                   type="text"
@@ -956,37 +1174,66 @@ export function OwnerAdminView({
                   required
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="teacher@gmail.com"
+                  placeholder="staff@gmail.com"
                   className={INPUT_CLASS}
                 />
               </div>
 
-              <div className="space-y-2 pt-1">
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  Teacher Permissions
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {PERMISSION_FIELDS.map((pf) => (
-                    <label
-                      key={pf.key}
-                      className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={invitePerms[pf.key]}
-                        onChange={(e) =>
-                          setInvitePerms((prev) => ({
-                            ...prev,
-                            [pf.key]: e.target.checked,
-                          }))
-                        }
-                        className="rounded border-slate-300 text-[#6D28D9]"
-                      />
-                      <span>{pf.label}</span>
-                    </label>
-                  ))}
+              {inviteRole === PlatformRole.ADMIN ? (
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Delegated Admin Scopes
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {ADMIN_SCOPE_FIELDS.map((sf) => (
+                      <label
+                        key={sf.key}
+                        className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={inviteAdminScopes[sf.key]}
+                          onChange={(e) =>
+                            setInviteAdminScopes((prev) => ({
+                              ...prev,
+                              [sf.key]: e.target.checked,
+                            }))
+                          }
+                          className="rounded border-slate-300 text-[#6D28D9]"
+                        />
+                        <span>{sf.label}</span>
+                      </label>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Teacher Permissions
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {PERMISSION_FIELDS.map((pf) => (
+                      <label
+                        key={pf.key}
+                        className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={invitePerms[pf.key]}
+                          onChange={(e) =>
+                            setInvitePerms((prev) => ({
+                              ...prev,
+                              [pf.key]: e.target.checked,
+                            }))
+                          }
+                          className="rounded border-slate-300 text-[#6D28D9]"
+                        />
+                        <span>{pf.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <button
                 type="submit"
@@ -994,7 +1241,11 @@ export function OwnerAdminView({
                 className={`w-full ${PRIMARY_BTN_CLASS}`}
               >
                 <Plus className="w-4 h-4" />
-                {inviting ? 'Sending Invite...' : 'Authorize Teacher Email'}
+                {inviting
+                  ? 'Sending Invite...'
+                  : inviteRole === PlatformRole.ADMIN
+                  ? 'Authorize Admin Email'
+                  : 'Authorize Teacher Email'}
               </button>
             </form>
 
@@ -1024,6 +1275,9 @@ export function OwnerAdminView({
                           <p className="text-sm font-semibold text-slate-900 dark:text-white">
                             {inv.displayName}
                           </p>
+                          <span className="px-2 py-0.5 text-[11px] font-semibold uppercase rounded-md border bg-[#F3E8FF] text-[#4C1D95] border-[#6D28D9]/20 dark:bg-[#6D28D9]/20 dark:text-[#DDD6FE] dark:border-[#A78BFA]/30">
+                            {inv.inviteRole || 'teacher'}
+                          </span>
                           <span
                             className={`px-2 py-0.5 text-[11px] font-semibold capitalize rounded-md border ${
                               inv.status === TeacherInviteStatus.ACCEPTED
@@ -1077,6 +1331,7 @@ export function OwnerAdminView({
               >
                 <option value="all">All Roles</option>
                 <option value={PlatformRole.OWNER}>Owners</option>
+                <option value={PlatformRole.ADMIN}>Admins</option>
                 <option value={PlatformRole.TEACHER}>Teachers</option>
                 <option value={PlatformRole.STUDENT}>Students</option>
                 <option value={PlatformRole.PARENT}>Parents</option>
@@ -1088,7 +1343,9 @@ export function OwnerAdminView({
                 const isPrimaryOwner = isBootstrapOwnerEmail(u.email);
                 const isEditingPerms = editingUserUid === u.uid;
                 const isStaff =
-                  u.role === PlatformRole.TEACHER || u.role === PlatformRole.OWNER;
+                  u.role === PlatformRole.TEACHER ||
+                  u.role === PlatformRole.ADMIN ||
+                  u.role === PlatformRole.OWNER;
 
                 return (
                   <div key={u.uid} className="px-5 py-4 space-y-3">
@@ -1119,6 +1376,21 @@ export function OwnerAdminView({
 
                       {!isPrimaryOwner && (
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <select
+                            value={u.role}
+                            disabled={savingUser}
+                            onChange={(e) =>
+                              void handleChangeUserRole(u, e.target.value as PlatformRole)
+                            }
+                            aria-label={`Change role for ${u.displayName}`}
+                            className="px-2.5 py-1.5 min-h-[36px] text-xs font-semibold bg-white dark:bg-[#0F1526] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/15 rounded-lg"
+                          >
+                            <option value={PlatformRole.STUDENT}>Student</option>
+                            <option value={PlatformRole.PARENT}>Parent</option>
+                            <option value={PlatformRole.TEACHER}>Teacher</option>
+                            <option value={PlatformRole.ADMIN}>Admin</option>
+                            <option value={PlatformRole.OWNER}>Owner</option>
+                          </select>
                           {isStaff && (
                             <button
                               type="button"
@@ -1128,11 +1400,20 @@ export function OwnerAdminView({
                                 } else {
                                   setEditingUserUid(u.uid);
                                   setEditUserPerms({ ...u.permissions });
+                                  setEditUserScopes(
+                                    u.adminScopes
+                                      ? { ...u.adminScopes }
+                                      : { ...DEFAULT_ADMIN_SCOPES }
+                                  );
                                 }
                               }}
                               className="px-3 py-1.5 min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
                             >
-                              {isEditingPerms ? 'Close Permissions' : 'Edit Permissions'}
+                              {isEditingPerms
+                                ? 'Close Scopes'
+                                : u.role === PlatformRole.ADMIN
+                                ? 'Edit Admin Scopes'
+                                : 'Edit Permissions'}
                             </button>
                           )}
                           <button
@@ -1153,27 +1434,60 @@ export function OwnerAdminView({
                     </div>
 
                     {isEditingPerms && (
-                      <div className="p-4 rounded-xl bg-[#F8F7FC] dark:bg-[#0F1526] border border-[#6D28D9]/15 dark:border-white/10 space-y-3">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                          {PERMISSION_FIELDS.map((pf) => (
-                            <label
-                              key={pf.key}
-                              className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={editUserPerms[pf.key]}
-                                onChange={(e) =>
-                                  setEditUserPerms((prev) => ({
-                                    ...prev,
-                                    [pf.key]: e.target.checked,
-                                  }))
-                                }
-                                className="rounded border-slate-300 text-[#6D28D9]"
-                              />
-                              <span>{pf.label}</span>
-                            </label>
-                          ))}
+                      <div className="p-4 rounded-xl bg-[#F8F7FC] dark:bg-[#0F1526] border border-[#6D28D9]/15 dark:border-white/10 space-y-4">
+                        {u.role === PlatformRole.ADMIN && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD]">
+                              Administrator Scopes
+                            </p>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                              {ADMIN_SCOPE_FIELDS.map((sf) => (
+                                <label
+                                  key={sf.key}
+                                  className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={editUserScopes[sf.key]}
+                                    onChange={(e) =>
+                                      setEditUserScopes((prev) => ({
+                                        ...prev,
+                                        [sf.key]: e.target.checked,
+                                      }))
+                                    }
+                                    className="rounded border-slate-300 text-[#6D28D9]"
+                                  />
+                                  <span>{sf.label}</span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            Teaching Module Permissions
+                          </p>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            {PERMISSION_FIELDS.map((pf) => (
+                              <label
+                                key={pf.key}
+                                className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={editUserPerms[pf.key]}
+                                  onChange={(e) =>
+                                    setEditUserPerms((prev) => ({
+                                      ...prev,
+                                      [pf.key]: e.target.checked,
+                                    }))
+                                  }
+                                  className="rounded border-slate-300 text-[#6D28D9]"
+                                />
+                                <span>{pf.label}</span>
+                              </label>
+                            ))}
+                          </div>
                         </div>
                         <div className="flex justify-end">
                           <button
@@ -1183,7 +1497,7 @@ export function OwnerAdminView({
                             className={PRIMARY_BTN_CLASS}
                           >
                             <Save className="w-3.5 h-3.5" />
-                            {savingUser ? 'Saving...' : 'Save Permissions'}
+                            {savingUser ? 'Saving...' : 'Save Permissions & Scopes'}
                           </button>
                         </div>
                       </div>
@@ -1225,9 +1539,16 @@ export function OwnerAdminView({
                   <div key={student.id} className="p-5 space-y-3">
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                       <div>
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                          {student.fullName}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {student.fullName}
+                          </p>
+                          {student.teacherId === 'platform_owner' && (
+                            <span className="px-2 py-0.5 text-[10px] font-semibold rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50">
+                              Online Enrolment · Assign Teacher
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                           {student.subjects.join(' · ')}
                           {student.grade ? ` · ${student.grade}` : ''}
@@ -1632,6 +1953,49 @@ export function OwnerAdminView({
             </div>
           )}
         </div>
+      )}
+      {/* Learner Access Codes Management */}
+      {tab === 'access-codes' && firebaseUser && (
+        <AccessCodeManagementView
+          firebaseUser={firebaseUser}
+          staffUser={owner}
+          students={allStudents}
+          accessCodes={accessCodes}
+        />
+      )}
+
+      {/* Payment & Pricing Setup */}
+      {tab === 'pricing' && firebaseUser && (
+        <AdminPricingManagementView
+          firebaseUser={firebaseUser}
+          owner={owner}
+          courses={allCourses}
+          pricingList={pricingList}
+          pricingHistory={pricingHistory}
+          gatewayConfigDoc={gatewayConfigDoc}
+        />
+      )}
+
+      {/* Payments, Balances & Refunds Dashboard */}
+      {tab === 'payments' && firebaseUser && (
+        <AdminPaymentsDashboardView
+          firebaseUser={firebaseUser}
+          owner={owner}
+          transactions={paymentTransactions}
+          agreements={paymentAgreements}
+          platformName={platformSettings.platformName || 'ZetaHub Acad'}
+        />
+      )}
+
+      {/* Teacher Applications & Security Notifications */}
+      {tab === 'notifications' && firebaseUser && (
+        <StaffNotificationsPanel
+          firebaseUser={firebaseUser}
+          currentUser={owner}
+          notifications={staffNotifications}
+          teacherApplications={teacherApplications}
+          canReviewTeachers
+        />
       )}
     </div>
   );
