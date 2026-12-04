@@ -242,7 +242,7 @@ export function AccessCodeManagementView({
       setRevealedCodes((prev) => [created, ...prev]);
       setNotes('');
       setFeedback(
-        `Generated single-use learner access code for ${created.studentName}. Copy it now—plaintext codes are shown only once.`
+        `Generated single-use learner access code for ${created.studentName}. Copy it now—you can retrieve active codes later from this list.`
       );
     } catch (err) {
       setErrorMsg(
@@ -282,7 +282,7 @@ export function AccessCodeManagementView({
         );
       } else {
         setFeedback(
-          `Generated ${res.generated.length} single-use learner access code(s). Download CSV or copy them now—plaintext codes are never stored.`
+          `Generated ${res.generated.length} single-use learner access code(s). Download CSV or copy them now—codes are encrypted at rest and can be retrieved by authorised staff while active.`
         );
       }
       setBulkStudentIds([]);
@@ -428,7 +428,7 @@ export function AccessCodeManagementView({
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
             Issue single-use, time-limited <code className="font-mono text-xs">ZHA-XXXX-XXXX-XXXX</code>{' '}
-            codes for students or parents. Only HMAC-SHA256 hashes and masked previews are stored; plaintext codes appear once upon creation.
+            codes for students or parents. HMAC-SHA256 hashes and encrypted code values are stored. Only authorised staff can retrieve an active, unused code.
           </p>
         </div>
 
@@ -466,10 +466,10 @@ export function AccessCodeManagementView({
               <ShieldCheck className="w-5 h-5 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                  One-Time Access Code Reveal ({revealedCodes.length})
+                  Recently Generated Access Codes ({revealedCodes.length})
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Copy or export these codes now. Once dismissed or reloaded, plaintext codes cannot be recovered—only replaced.
+                  Copy or export these codes now. Active codes can also be retrieved from the access-code list after a refresh.
                 </p>
               </div>
             </div>
