@@ -430,7 +430,7 @@ export function StudentAccessPanel({
                 <div className="p-3.5 rounded-xl bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 border border-[#6D28D9]/30 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
-                      Copy Code Now (Shown Once)
+                      Access Code
                     </span>
                     <button
                       type="button"
