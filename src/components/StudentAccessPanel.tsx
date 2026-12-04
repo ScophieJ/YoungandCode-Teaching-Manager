@@ -31,6 +31,7 @@ import {
   recordAuditLog,
   reviewLearnerLinkRequest,
   revokeLearnerAccessCodeApi,
+  retrieveLearnerAccessCodeApi,
   syncStudentAccessAcrossCollections,
   type GeneratedAccessCodeResponse,
 } from '../lib/platformService';
@@ -72,6 +73,8 @@ export function StudentAccessPanel({
   const [busyCodeHash, setBusyCodeHash] = useState<string | null>(null);
   const [revealedCode, setRevealedCode] = useState<GeneratedAccessCodeResponse | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [recoveredCodes, setRecoveredCodes] = useState<Record<string, string>>({});
+  const [revealingHash, setRevealingHash] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
 
@@ -97,6 +100,20 @@ export function StudentAccessPanel({
     (staffUser.role === PlatformRole.TEACHER && staffUser.permissions.canManageStudents);
 
   const codesForStudent = accessCodes.filter((c) => c.studentId === student.id);
+
+  const handleRevealSavedCode = async (codeHash: string) => {
+    if (!canManageAccessCodes || !firebaseUser || recoveredCodes[codeHash]) return;
+    setActionErr(null);
+    setRevealingHash(codeHash);
+    try {
+      const result = await retrieveLearnerAccessCodeApi(firebaseUser, codeHash);
+      setRecoveredCodes((prev) => ({ ...prev, [codeHash]: result.code }));
+    } catch (err) {
+      setActionErr(err instanceof Error ? err.message : 'Unable to retrieve access code.');
+    } finally {
+      setRevealingHash(null);
+    }
+  };
   const pendingRequests = linkRequests.filter(
     (req) => req.status === LearnerLinkRequestStatus.PENDING
   );
@@ -473,6 +490,11 @@ export function StudentAccessPanel({
                                 ? 'Student/Parent'
                                 : `${code.allowedRole} only`}
                             </span>
+                            {effectiveStatus === 'unused' && recoveredCodes[code.id] && (
+                              <code className="text-xs font-mono font-bold text-[#6D28D9] dark:text-[#C4B5FD] select-all">
+                                {recoveredCodes[code.id]}
+                              </code>
+                            )}
                           </div>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                             Expires {new Date(code.expiresAtIso).toLocaleDateString()}
@@ -482,6 +504,27 @@ export function StudentAccessPanel({
 
                         {effectiveStatus === 'unused' && (
                           <div className="flex items-center gap-1.5">
+                            {!recoveredCodes[code.id] && (
+                              <button
+                                type="button"
+                                disabled={revealingHash === code.id || !firebaseUser}
+                                onClick={() => void handleRevealSavedCode(code.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 rounded-lg disabled:opacity-60"
+                              >
+                                <KeyRound className="w-3 h-3" />
+                                {revealingHash === code.id ? 'Loading...' : 'Show code'}
+                              </button>
+                            )}
+                            {recoveredCodes[code.id] && (
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyCode(recoveredCodes[code.id])}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 rounded-lg"
+                              >
+                                <Copy className="w-3 h-3" />
+                                {copiedCode === recoveredCodes[code.id] ? 'Copied' : 'Copy'}
+                              </button>
+                            )}
                             <button
                               type="button"
                               disabled={isBusy}
