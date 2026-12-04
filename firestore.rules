@@ -490,7 +490,7 @@ service cloud.firestore {
           'generatedByUid', 'generatedByEmail', 'generatedByName', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'codeHash', 'maskedCode', 'studentId', 'studentName', 'teacherId',
+          'codeHash', 'maskedCode', 'encryptedCode', 'studentId', 'studentName', 'teacherId',
           'allowedRole', 'status', 'expiresAt', 'expiresAtIso', 'generatedAtIso',
           'generatedByUid', 'generatedByEmail', 'generatedByName', 'generatedByRole',
           'notes', 'adminAccessUids',
@@ -500,6 +500,7 @@ service cloud.firestore {
         ])
         && data.codeHash is string && data.codeHash.matches('^[a-f0-9]{64}$')
         && data.maskedCode is string && data.maskedCode.size() >= 4 && data.maskedCode.size() <= 40
+        && (!('encryptedCode' in data) || (data.encryptedCode is string && data.encryptedCode.size() <= 512))
         && isValidId(data.studentId)
         && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
         && isValidId(data.teacherId)
