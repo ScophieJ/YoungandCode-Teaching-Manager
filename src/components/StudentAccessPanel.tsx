@@ -85,6 +85,7 @@ export function StudentAccessPanel({
     setEmailErr(null);
     setActionErr(null);
     setRevealedCode(null);
+    setRecoveredCodes({});
   }, [student]);
 
   const isOwner =
