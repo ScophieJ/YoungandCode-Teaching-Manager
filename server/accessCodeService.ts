@@ -16,6 +16,30 @@ const ACCESS_CODE_HMAC_SECRET =
   process.env.SESSION_SECRET?.trim() ||
   'zetahub-acad-learner-access-hmac-pepper-v1';
 
+function getAccessCodeEncryptionKey(): Buffer {
+  const raw = process.env.ACCESS_CODE_ENCRYPTION_KEY?.trim() || '';
+  if (!/^[a-fA-F0-9]{64}$/.test(raw)) throw new HttpAuthError(503, 'Access-code recovery is not configured. Set ACCESS_CODE_ENCRYPTION_KEY in the server environment.');
+  return Buffer.from(raw, 'hex');
+}
+function encryptAccessCode(code: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getAccessCodeEncryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(code, 'utf8'), cipher.final()]);
+  return [iv.toString('hex'), cipher.getAuthTag().toString('hex'), encrypted.toString('hex')].join(':');
+}
+function decryptAccessCode(payload: unknown): string {
+  if (typeof payload !== 'string') throw new HttpAuthError(409, 'This code predates persistent recovery. Generate a replacement code once recovery is configured.');
+  const [ivHex, tagHex, encryptedHex, extra] = payload.split(':');
+  if (extra || !/^[a-f0-9]{24}$/i.test(ivHex || '') || !/^[a-f0-9]{32}$/i.test(tagHex || '') || !/^[a-f0-9]+$/i.test(encryptedHex || '')) throw new HttpAuthError(500, 'Stored access-code data is invalid.');
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', getAccessCodeEncryptionKey(), Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    return Buffer.concat([decipher.update(Buffer.from(encryptedHex, 'hex')), decipher.final()]).toString('utf8');
+  } catch {
+    throw new HttpAuthError(500, 'Unable to decrypt this access code. Check the configured encryption key.');
+  }
+}
+
 export type AccessCodeAllowedRole = 'student' | 'parent' | 'any';
 export type AccessCodeStatus = 'unused' | 'used' | 'revoked';
 
@@ -544,6 +568,7 @@ export async function generateLearnerAccessCodeServer(params: {
       fields: encodeFields({
         codeHash,
         maskedCode,
+        encryptedCode: encryptAccessCode(plaintextCode),
         studentId,
         studentName,
         teacherId,
@@ -654,6 +679,7 @@ export async function parentIssueStudentAccessCodeServer(params: {
           fields: encodeFields({
             codeHash,
             maskedCode,
+            encryptedCode: encryptAccessCode(plaintextCode),
             studentId,
             studentName,
             teacherId,
@@ -776,6 +802,7 @@ export async function bulkGenerateLearnerAccessCodesServer(params: {
           fields: encodeFields({
             codeHash,
             maskedCode,
+            encryptedCode: encryptAccessCode(plaintextCode),
             studentId,
             studentName,
             teacherId,
@@ -838,6 +865,29 @@ export async function bulkGenerateLearnerAccessCodesServer(params: {
   }
 
   return { generated, errors };
+}
+
+export async function retrieveLearnerAccessCodeServer(params: {
+  caller: VerifiedUserContext;
+  codeHash: string;
+}): Promise<{ code: string; codeHash: string; studentName: string; maskedCode: string; expiresAtIso: string }> {
+  const { caller, codeHash } = params;
+  if (!/^[a-f0-9]{64}$/.test(codeHash)) throw new HttpAuthError(400, 'Invalid access code identifier.');
+  const existing = await fetchRestDocument('learnerAccessCodes', codeHash, caller.rawToken);
+  if (!existing.exists) throw new HttpAuthError(404, 'Learner access code record was not found.');
+  if (existing.data.status !== 'unused') throw new HttpAuthError(409, 'Only unused access codes can be revealed.');
+  const expiresAtIso = String(existing.data.expiresAtIso || '');
+  if (!expiresAtIso || Date.parse(expiresAtIso) <= Date.now()) throw new HttpAuthError(409, 'This access code has expired and cannot be revealed.');
+  const permittedUids = Array.isArray(existing.data.adminAccessUids) ? existing.data.adminAccessUids.filter((uid): uid is string => typeof uid === 'string') : [];
+  if (caller.role !== 'owner' && !permittedUids.includes(caller.uid)) throw new HttpAuthError(403, 'You are not authorised to reveal this access code.');
+  const code = decryptAccessCode(existing.data.encryptedCode);
+  if (hashAccessCode(normalizeAccessCodeInput(code)) !== codeHash) throw new HttpAuthError(500, 'Stored access code failed its integrity check.');
+  await appendAuditLogBestEffort({
+    caller, action: 'learner_access_code_revealed', targetType: 'learnerAccessCode',
+    targetId: codeHash.slice(0, 32),
+    summary: `Revealed active access code ${String(existing.data.maskedCode || '')} for ${String(existing.data.studentName || 'student')}.`,
+  });
+  return { code, codeHash, studentName: String(existing.data.studentName || 'Student'), maskedCode: String(existing.data.maskedCode || ''), expiresAtIso };
 }
 
 export async function revokeLearnerAccessCodeServer(params: {
