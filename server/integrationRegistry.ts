@@ -115,13 +115,7 @@ export function getIntegrationCapabilitiesSnapshot(
       webhookPath: null,
       redirectPath: '/api/integrations/google/callback',
       redirectUriHint: buildUrl('/api/integrations/google/callback'),
-      captureCapabilities: [
-        'oauth',
-        'rest_api',
-        'file_retrieval',
-        'transcript_retrieval',
-        'scheduled_sync',
-      ],
+      captureCapabilities: ['oauth', 'rest_api'],
       setupInstructions: [
         'Separate from Firebase teacher sign-in: Google Sign-In already works without these credentials.',
         'To enable teacher-owned Gmail documentation retrieval and sending, configure GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, and INTEGRATION_TOKEN_SECRET on the server.',
