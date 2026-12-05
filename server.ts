@@ -297,6 +297,23 @@ async function createServer() {
     }
   });
 
+  app.post('/api/integrations/gmail/send', async (req, res) => {
+    try {
+      const teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
+      const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim().slice(0, 180) : '';
+      const bodyText = typeof req.body?.bodyText === 'string' ? req.body.bodyText.trim().slice(0, 30000) : '';
+      if (!subject || !bodyText) {
+        res.status(400).json({ error: 'Email subject and report content are required.' });
+        return;
+      }
+      res.json(await sendGmailMessage(teacher.uid, teacher.rawToken, subject, bodyText));
+    } catch (err) {
+      res.status(err instanceof HttpAuthError ? err.statusCode : 400).json({
+        error: err instanceof Error ? err.message : 'Unable to email this daily report.',
+      });
+    }
+  });
+
   app.post('/api/integrations/gmail/send-test', async (req, res) => {
     try {
       const teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
