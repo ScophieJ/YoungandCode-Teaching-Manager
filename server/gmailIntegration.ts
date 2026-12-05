@@ -257,11 +257,31 @@ export async function listGeminiDocumentationEmails(uid: string, firebaseToken: 
     const msg = await gmailFetch(bundle, `/messages/${encodeURIComponent(item.id)}?format=full`) as { id: string; threadId: string; snippet?: string; internalDate?: string; payload?: { headers?: Array<{ name: string; value: string }>; mimeType?: string; body?: { data?: string }; parts?: Array<{ mimeType?: string; body?: { data?: string }; parts?: unknown[] }> } };
     const headers = msg.payload?.headers || [];
     const header = (name: string) => headers.find(h => h.name.toLowerCase() === name.toLowerCase())?.value || '';
-    const decodePart = (part?: { body?: { data?: string }; parts?: unknown[] }): string => {
-      if (part?.body?.data) return Buffer.from(part.body.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
-      return (part?.parts || []).map(p => decodePart(p as { body?: { data?: string }; parts?: unknown[] })).join('\n');
+    type GmailMimePart = { mimeType?: string; body?: { data?: string }; parts?: GmailMimePart[] };
+    const decodeData = (data: string) => Buffer.from(data.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+    const collectMime = (part?: GmailMimePart, wanted = 'text/plain'): string[] => {
+      if (!part) return [];
+      const own = part.body?.data && part.mimeType === wanted ? [decodeData(part.body.data)] : [];
+      return own.concat((part.parts || []).flatMap(child => collectMime(child, wanted)));
     };
-    messages.push({ id: msg.id, threadId: msg.threadId, subject: header('Subject'), from: header('From'), date: header('Date'), receivedAt: msg.internalDate || '', snippet: msg.snippet || '', body: decodePart(msg.payload) });
+    const plainText = collectMime(msg.payload as GmailMimePart).join('\n').trim();
+    const htmlText = collectMime(msg.payload as GmailMimePart, 'text/html').join('\n');
+    const body = plainText || htmlText
+      .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')
+      .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')
+      .replace(/<\\/(p|div|li|h[1-6])>/gi, '\n')
+      .replace(/<br\\s*\\/?\\s*>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&#39;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/[ \\t]+/g, ' ')
+      .replace(/\\n{3,}/g, '\n\n')
+      .trim();
+    messages.push({ id: msg.id, threadId: msg.threadId, subject: header('Subject'), from: header('From'), date: header('Date'), receivedAt: msg.internalDate || '', snippet: msg.snippet || '', body });
   }
   return { email: bundle.email, messages };
 }
