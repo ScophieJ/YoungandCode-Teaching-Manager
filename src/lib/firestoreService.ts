@@ -984,6 +984,19 @@ export async function saveGmailDocumentationImports(
   return { saved, existing };
 }
 
+export async function fetchCapturedActivitiesForSession(
+  teacherId: string,
+  captureSessionId: string
+): Promise<CapturedActivity[]> {
+  const snap = await getDocs(query(
+    collection(db, 'capturedActivities'),
+    where('teacherId', '==', teacherId),
+    where('captureSessionId', '==', captureSessionId),
+    limit(50)
+  ));
+  return snap.docs.map((item) => ({ id: item.id, ...item.data() }) as CapturedActivity);
+}
+
 export async function fetchGmailDocumentationImports(
   teacherId: string
 ): Promise<GmailDocumentationImportRecord[]> {
