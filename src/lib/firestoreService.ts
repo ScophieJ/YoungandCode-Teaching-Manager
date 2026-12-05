@@ -1064,7 +1064,7 @@ export async function startClassSession(teacherId: string, input: StartClassInpu
       recommendationsNextFocus: '',
       notes: '',
       progressNotes: '',
-      understandingLevel: UnderstandingLevel.STEADY,
+      understandingLevel: input.understandingLevel ?? UnderstandingLevel.STEADY,
       status: input.status ?? ClassReportStatus.IN_PROGRESS,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
