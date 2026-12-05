@@ -3375,5 +3375,26 @@ service cloud.firestore {
         );
       allow delete: if isValidId(notifId) && isOwner();
     }
+
+    // Private, per-teacher OAuth credentials. The payload is encrypted server-side;
+    // each teacher can access only their own connection document. Collection listing is denied.
+    match /teacherPrivateIntegrations/{teacherUid} {
+      allow get: if isOwnerId(teacherUid);
+      allow list: if false;
+      allow create, update: if isOwnerId(teacherUid)
+        && incoming().keys().hasAll(['teacherUid', 'provider', 'encryptedBundle', 'connectedEmail', 'connectedAtIso', 'updatedAtIso'])
+        && incoming().keys().hasOnly(['teacherUid', 'provider', 'encryptedBundle', 'connectedEmail', 'connectedAtIso', 'updatedAtIso'])
+        && incoming().teacherUid == request.auth.uid
+        && incoming().provider == 'gmail'
+        && incoming().encryptedBundle is string
+        && incoming().encryptedBundle.size() >= 40
+        && incoming().encryptedBundle.size() <= 20000
+        && incoming().connectedEmail is string
+        && incoming().connectedEmail.size() >= 3
+        && incoming().connectedEmail.size() <= 160
+        && incoming().connectedAtIso is string
+        && incoming().updatedAtIso is string;
+      allow delete: if isOwnerId(teacherUid);
+    }
   }
 }
