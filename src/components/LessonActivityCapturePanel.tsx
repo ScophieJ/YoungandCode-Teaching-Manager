@@ -228,6 +228,11 @@ export function LessonActivityCapturePanel({
   const [importUrl, setImportUrl] = useState('');
   const [importContent, setImportContent] = useState('');
   const [savingImport, setSavingImport] = useState(false);
+  const [quickNote, setQuickNote] = useState('');
+  const [quickNotePhase, setQuickNotePhase] = useState<CapturePhase>(
+    CapturePhase.DURING_LESSON
+  );
+  const [savingQuickNote, setSavingQuickNote] = useState(false);
 
   // Expanded captured items & exclusion reason
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
@@ -540,6 +545,41 @@ export function LessonActivityCapturePanel({
       );
     } finally {
       setSavingImport(false);
+    }
+  };
+
+  const handleSaveQuickNote = async () => {
+    if (!activeSession || !quickNote.trim()) return;
+    setSavingQuickNote(true);
+    setPanelError(null);
+    setPanelNotice(null);
+    const capturedAtIso = new Date().toISOString();
+    try {
+      await createCapturedActivity(teacherId, {
+        captureSessionId: activeSession.id,
+        classReportId: classReport.id,
+        lessonPlanId: classReport.lessonPlanId || '',
+        studentId: classReport.studentId,
+        providerId: 'teacher_notes',
+        sourceType: CapturedSourceType.TEACHER_EVIDENCE,
+        capturePhase: quickNotePhase,
+        sourceTitle: `Teacher note · ${new Date(capturedAtIso).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        })}`,
+        content: quickNote.trim(),
+        metadataSummary: 'Quick observation recorded during the lesson.',
+        includedInDraft: true,
+        capturedAtIso,
+      });
+      setQuickNote('');
+      setPanelNotice('Your teaching note has been saved to this class record.');
+    } catch (err) {
+      setPanelError(
+        err instanceof Error ? err.message : 'Unable to save this teaching note.'
+      );
+    } finally {
+      setSavingQuickNote(false);
     }
   };
 
@@ -996,6 +1036,61 @@ export function LessonActivityCapturePanel({
                 )}
               </div>
             )}
+
+            {/* Quick lesson notes: save observations as they happen */}
+            <div className="rounded-2xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/70 dark:bg-blue-500/5 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Quick lesson notes
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Record what you just taught, the student's response, a difficulty, or a breakthrough. Each note is saved with its own timestamp.
+                  </p>
+                </div>
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                  Saved to this class
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+                <select
+                  value={quickNotePhase}
+                  onChange={(e) => setQuickNotePhase(e.target.value as CapturePhase)}
+                  className={INPUT_CLASS}
+                  aria-label="Quick note lesson phase"
+                >
+                  <option value={CapturePhase.LESSON_START}>Lesson start</option>
+                  <option value={CapturePhase.DURING_LESSON}>During lesson</option>
+                  <option value={CapturePhase.LESSON_END}>Lesson end</option>
+                  <option value={CapturePhase.POST_LESSON}>Post-lesson</option>
+                </select>
+                <span className="self-center text-[11px] text-slate-500 dark:text-slate-400">
+                  {quickNote.length.toLocaleString()} / {BLUEPRINT_LIMITS.capturedActivity.contentMax}
+                </span>
+              </div>
+              <textarea
+                rows={3}
+                maxLength={BLUEPRINT_LIMITS.capturedActivity.contentMax}
+                value={quickNote}
+                onChange={(e) => setQuickNote(e.target.value)}
+                placeholder="Example: We practised multiplying 2-digit numbers. The student solved 24 × 13 independently, but needed help carrying in the second step..."
+                className={INPUT_CLASS}
+                disabled={readOnly || activeSession.status !== CaptureSessionStatus.ACTIVE}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Notes are included in the evidence used for the AI class draft. Nothing is inferred until you review it.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveQuickNote()}
+                  disabled={readOnly || activeSession.status !== CaptureSessionStatus.ACTIVE || !quickNote.trim() || savingQuickNote}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-50"
+                >
+                  {savingQuickNote ? 'Saving note...' : 'Save lesson note'}
+                </button>
+              </div>
+            </div>
 
             {/* 3. Teacher-Provided Source Import (Works with zero external OAuth!) */}
             <div className="space-y-3">
