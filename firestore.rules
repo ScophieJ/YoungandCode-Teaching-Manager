@@ -2774,7 +2774,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'status', 'matchedStudentId', 'matchedStudentName', 'subjectArea',
-          'classReportId', 'capturedActivityId', 'filedAtIso', 'updatedAt'
+          'classReportId', 'captureSessionId', 'capturedActivityId', 'filedAtIso', 'updatedAt'
         ])
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(importId)
