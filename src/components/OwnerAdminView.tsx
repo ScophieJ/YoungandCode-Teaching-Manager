@@ -107,6 +107,7 @@ interface OwnerAdminViewProps {
   owner: PlatformUser;
   platformSettings: PlatformSettings;
   users: PlatformUser[];
+  usersLoadError?: string | null;
   teacherInvites: TeacherInvite[];
   allStudents: Student[];
   allLessonPlans: LessonPlan[];
@@ -156,6 +157,7 @@ export function OwnerAdminView({
   owner,
   platformSettings,
   users,
+  usersLoadError = null,
   teacherInvites,
   allStudents,
   allLessonPlans,
@@ -1319,6 +1321,14 @@ export function OwnerAdminView({
 
           {/* All Platform Users Table */}
           <div className={`${CARD_CLASS} overflow-hidden`}>
+            {usersLoadError && (
+              <div
+                role="alert"
+                className="px-5 py-3 text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/10 border-b border-red-200 dark:border-red-500/20"
+              >
+                {usersLoadError}
+              </div>
+            )}
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Active &amp; Registered Accounts ({filteredUsers.length})

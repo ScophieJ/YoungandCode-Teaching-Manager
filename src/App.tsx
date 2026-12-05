@@ -323,6 +323,7 @@ function WorkspaceApp() {
 
   // Owner Console State
   const [ownerUsers, setOwnerUsers] = useState<PlatformUser[]>([]);
+  const [ownerUsersLoadError, setOwnerUsersLoadError] = useState<string | null>(null);
   const [ownerTeacherInvites, setOwnerTeacherInvites] = useState<TeacherInvite[]>([]);
   const [ownerStudents, setOwnerStudents] = useState<Student[]>([]);
   const [ownerLessonPlans, setOwnerLessonPlans] = useState<LessonPlan[]>([]);
@@ -868,6 +869,7 @@ function WorkspaceApp() {
           if (isOwnerUser) {
             unsubOwner = subscribeOwnerGovernance(true, {
               onUsers: setOwnerUsers,
+              onUsersError: setOwnerUsersLoadError,
               onTeacherInvites: setOwnerTeacherInvites,
               onAllStudents: setOwnerStudents,
               onAllLessonPlans: setOwnerLessonPlans,
@@ -2007,6 +2009,7 @@ function WorkspaceApp() {
               owner={platformUser}
               platformSettings={platformSettings}
               users={ownerUsers}
+              usersLoadError={ownerUsersLoadError}
               teacherInvites={ownerTeacherInvites}
               allStudents={ownerStudents.length > 0 ? ownerStudents : students}
               allLessonPlans={
