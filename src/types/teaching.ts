@@ -446,6 +446,7 @@ export type EffectiveAccessCodeStatus = 'unused' | 'used' | 'expired' | 'revoked
 export interface LearnerAccessCode {
   id: string; // 64-char SHA-256/HMAC hex hash
   maskedCode: string; // e.g. ZHA-••••-••••-W2VN
+  encryptedCode?: string; // Server-side AES-256-GCM ciphertext (never decrypted on client)
   studentId: string;
   studentName: string;
   teacherId: string;

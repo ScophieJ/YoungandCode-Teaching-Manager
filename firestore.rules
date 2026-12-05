@@ -490,7 +490,7 @@ service cloud.firestore {
           'generatedByUid', 'generatedByEmail', 'generatedByName', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'codeHash', 'maskedCode', 'studentId', 'studentName', 'teacherId',
+          'codeHash', 'maskedCode', 'encryptedCode', 'studentId', 'studentName', 'teacherId',
           'allowedRole', 'status', 'expiresAt', 'expiresAtIso', 'generatedAtIso',
           'generatedByUid', 'generatedByEmail', 'generatedByName', 'generatedByRole',
           'notes', 'adminAccessUids',
@@ -500,6 +500,12 @@ service cloud.firestore {
         ])
         && data.codeHash is string && data.codeHash.matches('^[a-f0-9]{64}$')
         && data.maskedCode is string && data.maskedCode.size() >= 4 && data.maskedCode.size() <= 40
+        && (!('encryptedCode' in data) || (
+          data.encryptedCode is string
+          && data.encryptedCode.size() >= 64
+          && data.encryptedCode.size() <= 256
+          && data.encryptedCode.matches('^v1\\.[0-9a-f]{24}\\.[0-9a-f]{32}\\.[0-9a-f]+$')
+        ))
         && isValidId(data.studentId)
         && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
         && isValidId(data.teacherId)
@@ -1812,6 +1818,8 @@ service cloud.firestore {
         && isVerifiedUser()
         && isValidLearnerAccessCode(incoming())
         && incoming().codeHash == existing().codeHash
+        && (('encryptedCode' in existing()) == ('encryptedCode' in incoming()))
+        && (!('encryptedCode' in existing()) || incoming().encryptedCode == existing().encryptedCode)
         && incoming().studentId == existing().studentId
         && incoming().generatedByUid == existing().generatedByUid
         && incoming().createdAt == existing().createdAt

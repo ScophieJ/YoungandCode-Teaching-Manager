@@ -96,6 +96,103 @@ export function hashAccessCode(normalizedCode: string): string {
     .digest('hex');
 }
 
+const ENCRYPTED_CODE_REGEX = /^v1\.[0-9a-f]{24}\.[0-9a-f]{32}\.[0-9a-f]+$/;
+
+export function resolveAccessCodeEncryptionKey(requiredForOperation: boolean): Buffer | null {
+  const raw = process.env.ACCESS_CODE_ENCRYPTION_KEY?.trim() || '';
+  if (!raw) {
+    if (requiredForOperation) {
+      throw new HttpAuthError(
+        503,
+        'Access code recovery is not configured on this server (missing ACCESS_CODE_ENCRYPTION_KEY). Click Replace to generate a new code.'
+      );
+    }
+    return null;
+  }
+
+  if (/^[a-fA-F0-9]{64}$/.test(raw)) {
+    return Buffer.from(raw, 'hex');
+  }
+
+  if (/^[A-Za-z0-9+/_-]+={0,2}$/.test(raw) && raw.length >= 43 && raw.length <= 44) {
+    const normalizedB64 = raw.replace(/-/g, '+').replace(/_/g, '/');
+    const decoded = Buffer.from(normalizedB64, 'base64');
+    if (decoded.length === 32) {
+      return decoded;
+    }
+  }
+
+  if (Buffer.byteLength(raw, 'utf8') === 32) {
+    return Buffer.from(raw, 'utf8');
+  }
+
+  throw new HttpAuthError(
+    500,
+    'ACCESS_CODE_ENCRYPTION_KEY is misconfigured and must be a valid 32-byte key.'
+  );
+}
+
+export function encryptAccessCode(plaintextCode: string, codeHash: string): string | undefined {
+  const key = resolveAccessCodeEncryptionKey(false);
+  if (!key) return undefined;
+
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(Buffer.from(codeHash, 'utf8'));
+  const encrypted = Buffer.concat([
+    cipher.update(plaintextCode, 'utf8'),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  const payload = `v1.${iv.toString('hex')}.${tag.toString('hex')}.${encrypted.toString('hex')}`;
+  if (payload.length < 64 || payload.length > 256 || !ENCRYPTED_CODE_REGEX.test(payload)) {
+    throw new HttpAuthError(500, 'Encrypted access code payload exceeded schema bounds.');
+  }
+  return payload;
+}
+
+export function decryptAccessCode(encryptedCode: string, expectedCodeHash: string): string {
+  const key = resolveAccessCodeEncryptionKey(true)!;
+  const trimmed = String(encryptedCode || '').trim();
+  if (trimmed.length < 64 || trimmed.length > 256 || !ENCRYPTED_CODE_REGEX.test(trimmed)) {
+    throw new HttpAuthError(
+      422,
+      'Stored encrypted access code format is invalid. Click Replace to issue a new code.'
+    );
+  }
+
+  const [, ivHex, tagHex, ciphertextHex] = trimmed.split('.');
+  const iv = Buffer.from(ivHex, 'hex');
+  const tag = Buffer.from(tagHex, 'hex');
+  const ciphertext = Buffer.from(ciphertextHex, 'hex');
+
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAAD(Buffer.from(expectedCodeHash, 'utf8'));
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([
+      decipher.update(ciphertext),
+      decipher.final(),
+    ]).toString('utf8');
+    return normalizeAccessCodeInput(decrypted);
+  } catch {
+    throw new HttpAuthError(
+      422,
+      'Unable to decrypt this access code with the active server key. Click Replace to issue a new code.'
+    );
+  }
+}
+
+export interface RetrievedAccessCodeResult {
+  code: string;
+  maskedCode: string;
+  codeHash: string;
+  studentId: string;
+  studentName: string;
+  allowedRole: AccessCodeAllowedRole;
+  expiresAtIso: string;
+}
+
 // --- In-Memory Rate Limiter & Per-Code Mutex ---
 
 interface RateBucket {
@@ -496,6 +593,7 @@ export async function generateLearnerAccessCodeServer(params: {
   const plaintextCode = generatePlaintextAccessCode();
   const maskedCode = maskAccessCode(plaintextCode);
   const codeHash = hashAccessCode(plaintextCode);
+  const encryptedCode = encryptAccessCode(plaintextCode, codeHash);
   const expiresAtIso = resolveExpiryIso(params.expiresInDays, params.expiresAtIso);
   const generatedAtIso = new Date().toISOString();
   const allowedRole = normalizeAllowedRole(params.allowedRole);
@@ -544,6 +642,7 @@ export async function generateLearnerAccessCodeServer(params: {
       fields: encodeFields({
         codeHash,
         maskedCode,
+        ...(encryptedCode ? { encryptedCode } : {}),
         studentId,
         studentName,
         teacherId,
@@ -635,6 +734,7 @@ export async function parentIssueStudentAccessCodeServer(params: {
   const plaintextCode = generatePlaintextAccessCode();
   const maskedCode = maskAccessCode(plaintextCode);
   const codeHash = hashAccessCode(plaintextCode);
+  const encryptedCode = encryptAccessCode(plaintextCode, codeHash);
   const days =
     typeof params.expiresInDays === 'number' && Number.isFinite(params.expiresInDays)
       ? Math.max(1, Math.min(30, Math.round(params.expiresInDays)))
@@ -654,6 +754,7 @@ export async function parentIssueStudentAccessCodeServer(params: {
           fields: encodeFields({
             codeHash,
             maskedCode,
+            ...(encryptedCode ? { encryptedCode } : {}),
             studentId,
             studentName,
             teacherId,
@@ -769,6 +870,7 @@ export async function bulkGenerateLearnerAccessCodesServer(params: {
       const plaintextCode = generatePlaintextAccessCode();
       const maskedCode = maskAccessCode(plaintextCode);
       const codeHash = hashAccessCode(plaintextCode);
+      const encryptedCode = encryptAccessCode(plaintextCode, codeHash);
 
       writes.push({
         update: {
@@ -776,6 +878,7 @@ export async function bulkGenerateLearnerAccessCodesServer(params: {
           fields: encodeFields({
             codeHash,
             maskedCode,
+            ...(encryptedCode ? { encryptedCode } : {}),
             studentId,
             studentName,
             teacherId,
@@ -910,6 +1013,121 @@ export async function revokeLearnerAccessCodeServer(params: {
   });
 
   return { revoked: true, codeHash, revokedAtIso };
+}
+
+export async function retrieveLearnerAccessCodeServer(params: {
+  caller: VerifiedUserContext;
+  codeHash: string;
+}): Promise<RetrievedAccessCodeResult> {
+  const { caller, codeHash } = params;
+  if (
+    caller.role !== 'owner' &&
+    !(caller.role === 'admin' && caller.adminScopes.canManageAccessCodes)
+  ) {
+    throw new HttpAuthError(
+      403,
+      'Only the Platform Owner or an Administrator with Access Code permissions may reveal active codes.'
+    );
+  }
+  if (!/^[a-f0-9]{64}$/.test(codeHash)) {
+    throw new HttpAuthError(400, 'Invalid access code identifier.');
+  }
+
+  const docRes = await fetchRestDocument('learnerAccessCodes', codeHash, caller.rawToken);
+  if (!docRes.exists) {
+    throw new HttpAuthError(404, 'Learner access code record was not found.');
+  }
+
+  if (caller.role !== 'owner') {
+    const adminAccessUids = Array.isArray(docRes.data.adminAccessUids)
+      ? docRes.data.adminAccessUids.filter((u): u is string => typeof u === 'string')
+      : [];
+    const generatedByUid = String(docRes.data.generatedByUid || '');
+    if (!adminAccessUids.includes(caller.uid) && generatedByUid !== caller.uid) {
+      throw new HttpAuthError(
+        403,
+        'You do not have administrative access to retrieve this learner access code.'
+      );
+    }
+  }
+
+  const status = String(docRes.data.status || '');
+  if (status === 'used') {
+    throw new HttpAuthError(
+      400,
+      'Used access codes cannot be revealed. Issue a new access code if needed.'
+    );
+  }
+  if (status === 'revoked') {
+    throw new HttpAuthError(
+      400,
+      'Revoked access codes cannot be revealed. Generate a replacement code instead.'
+    );
+  }
+  if (status !== 'unused') {
+    throw new HttpAuthError(400, 'Only active unused access codes can be revealed.');
+  }
+
+  const expiresAtIso = String(docRes.data.expiresAtIso || '');
+  const expiresMs = Date.parse(expiresAtIso);
+  if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
+    throw new HttpAuthError(
+      400,
+      'Expired access codes cannot be revealed. Click Replace to issue a new code.'
+    );
+  }
+
+  const storedCodeHash = String(docRes.data.codeHash || '');
+  if (storedCodeHash !== codeHash) {
+    throw new HttpAuthError(422, 'Access code record hash mismatch.');
+  }
+
+  const encryptedCode =
+    typeof docRes.data.encryptedCode === 'string' ? docRes.data.encryptedCode.trim() : '';
+  if (!encryptedCode) {
+    throw new HttpAuthError(
+      404,
+      'This access code was created before encrypted recovery was enabled. Click Replace to issue a new recoverable code.'
+    );
+  }
+
+  const plaintext = decryptAccessCode(encryptedCode, codeHash);
+  if (!plaintext) {
+    throw new HttpAuthError(422, 'Decrypted access code payload is empty.');
+  }
+
+  const computedHash = hashAccessCode(plaintext);
+  const a = Buffer.from(computedHash, 'utf8');
+  const b = Buffer.from(codeHash, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    throw new HttpAuthError(
+      422,
+      'Decrypted access code failed cryptographic integrity verification.'
+    );
+  }
+
+  const maskedCode = String(docRes.data.maskedCode || maskAccessCode(plaintext));
+  const studentId = String(docRes.data.studentId || '');
+  const studentName = String(docRes.data.studentName || 'Student');
+  const allowedRole = normalizeAllowedRole(docRes.data.allowedRole);
+
+  await appendAuditLogBestEffort({
+    caller,
+    action: 'learner_access_code_retrieved',
+    targetType: 'learnerAccessCode',
+    targetId: codeHash.slice(0, 32),
+    summary: `Retrieved active code ${maskedCode} for student ${studentName}.`,
+  });
+
+  return {
+    code: plaintext,
+    maskedCode,
+    codeHash,
+    studentId,
+    studentName,
+    allowedRole,
+    expiresAtIso,
+  };
 }
 
 export async function validateLearnerAccessCodeServer(params: {

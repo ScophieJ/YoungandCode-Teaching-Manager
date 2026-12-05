@@ -769,6 +769,16 @@ export interface ClaimAccessCodeResponse {
   usedAtIso: string;
 }
 
+export interface RetrievedAccessCodeResponse {
+  code: string;
+  maskedCode: string;
+  codeHash: string;
+  studentId: string;
+  studentName: string;
+  allowedRole: 'student' | 'parent' | 'any';
+  expiresAtIso: string;
+}
+
 export async function generateLearnerAccessCodeApi(
   user: User,
   payload: {
@@ -856,6 +866,28 @@ export async function revokeLearnerAccessCodeApi(
   };
   if (!resp.ok) {
     throw new Error(data.error || 'Unable to revoke learner access code.');
+  }
+  return data;
+}
+
+export async function retrieveLearnerAccessCodeApi(
+  user: User,
+  codeHash: string
+): Promise<RetrievedAccessCodeResponse> {
+  const token = await user.getIdToken();
+  const resp = await fetch('/api/access-codes/retrieve', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ codeHash }),
+  });
+  const data = (await resp.json().catch(() => ({}))) as RetrievedAccessCodeResponse & {
+    error?: string;
+  };
+  if (!resp.ok) {
+    throw new Error(data.error || 'Unable to retrieve active access code.');
   }
   return data;
 }

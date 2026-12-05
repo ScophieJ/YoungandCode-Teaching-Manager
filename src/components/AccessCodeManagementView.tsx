@@ -8,6 +8,7 @@ import {
   Clock,
   Copy,
   Download,
+  Eye,
   EyeOff,
   KeyRound,
   Layers,
@@ -29,6 +30,7 @@ import {
   bulkGenerateLearnerAccessCodesApi,
   generateLearnerAccessCodeApi,
   isBootstrapOwnerEmail,
+  retrieveLearnerAccessCodeApi,
   revokeLearnerAccessCodeApi,
   type GeneratedAccessCodeResponse,
 } from '../lib/platformService';
@@ -131,8 +133,10 @@ export function AccessCodeManagementView({
   const [bulkNotes, setBulkNotes] = useState('');
   const [bulkGenerating, setBulkGenerating] = useState(false);
 
-  // One-time plaintext reveal store (ephemeral in memory only)
+  // Ephemeral plaintext reveal store (newly generated + on-demand recovered)
   const [revealedCodes, setRevealedCodes] = useState<GeneratedAccessCodeResponse[]>([]);
+  const [revealedRowCodes, setRevealedRowCodes] = useState<Record<string, string>>({});
+  const [revealingHash, setRevealingHash] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Filters & revocation state
@@ -239,7 +243,7 @@ export function AccessCodeManagementView({
       setRevealedCodes((prev) => [created, ...prev]);
       setNotes('');
       setFeedback(
-        `Generated single-use learner access code for ${created.studentName}. Copy it now—plaintext codes are shown only once.`
+        `Generated single-use learner access code for ${created.studentName}. Copy it now or reveal it anytime while still active.`
       );
     } catch (err) {
       setErrorMsg(
@@ -279,7 +283,7 @@ export function AccessCodeManagementView({
         );
       } else {
         setFeedback(
-          `Generated ${res.generated.length} single-use learner access code(s). Download CSV or copy them now—plaintext codes are never stored.`
+          `Generated ${res.generated.length} single-use learner access code(s). Download CSV, copy them now, or reveal active codes later.`
         );
       }
       setBulkStudentIds([]);
@@ -292,6 +296,31 @@ export function AccessCodeManagementView({
     } finally {
       setBulkGenerating(false);
     }
+  };
+
+  const handleRevealCode = async (code: LearnerAccessCode) => {
+    if (!canManageCodes) return;
+    setErrorMsg(null);
+    setFeedback(null);
+    setRevealingHash(code.id);
+    try {
+      const res = await retrieveLearnerAccessCodeApi(firebaseUser, code.id);
+      setRevealedRowCodes((prev) => ({ ...prev, [code.id]: res.code }));
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Unable to retrieve active access code.'
+      );
+    } finally {
+      setRevealingHash(null);
+    }
+  };
+
+  const handleHideRowCode = (codeHash: string) => {
+    setRevealedRowCodes((prev) => {
+      const next = { ...prev };
+      delete next[codeHash];
+      return next;
+    });
   };
 
   const handleReplaceCode = async (code: LearnerAccessCode) => {
@@ -307,6 +336,7 @@ export function AccessCodeManagementView({
         replaceCodeHash: code.id,
         notes: code.notes || 'Replacement access code',
       });
+      handleHideRowCode(code.id);
       setRevealedCodes((prev) => [created, ...prev]);
       setFeedback(
         `Revoked ${code.maskedCode} and generated replacement code for ${code.studentName}. Copy the new code now.`
@@ -332,6 +362,7 @@ export function AccessCodeManagementView({
         revokeTarget.id,
         revokeReason.trim() || 'Revoked by administrator'
       );
+      handleHideRowCode(revokeTarget.id);
       setFeedback(
         `Revoked access code ${revokeTarget.maskedCode} for ${revokeTarget.studentName}.`
       );
@@ -404,14 +435,14 @@ export function AccessCodeManagementView({
         <div className="space-y-1 max-w-2xl">
           <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
             <KeyRound className="w-4 h-4" />
-            <span>Zero-Plaintext Cryptographic Onboarding</span>
+            <span>Encrypted Cryptographic Onboarding</span>
           </div>
           <h2 className="text-xl font-bold text-[#172033] dark:text-white">
             Learner Portal Access Codes
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
             Issue single-use, time-limited <code className="font-mono text-xs">ZHA-XXXX-XXXX-XXXX</code>{' '}
-            codes for students or parents. Only HMAC-SHA256 hashes and masked previews are stored; plaintext codes appear once upon creation.
+            codes for students or parents. Codes are stored hashed and server-encrypted; authorized administrators can reveal active unused codes anytime.
           </p>
         </div>
 
@@ -449,10 +480,10 @@ export function AccessCodeManagementView({
               <ShieldCheck className="w-5 h-5 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                  One-Time Access Code Reveal ({revealedCodes.length})
+                  Newly Generated Access Codes ({revealedCodes.length})
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Copy or export these codes now. Once dismissed or reloaded, plaintext codes cannot be recovered—only replaced.
+                  Copy or export these codes now. Active unused codes can also be revealed again from the registry below.
                 </p>
               </div>
             </div>
@@ -893,6 +924,9 @@ export function AccessCodeManagementView({
                 const effectiveStatus = getEffectiveAccessCodeStatus(code, nowMs);
                 const soon = isExpiringSoon(code, nowMs);
                 const isBusy = busyHash === code.id;
+                const isRevealing = revealingHash === code.id;
+                const revealedPlaintext =
+                  effectiveStatus === 'unused' ? revealedRowCodes[code.id] : undefined;
 
                 return (
                   <div key={code.id} className="p-4 sm:px-5 space-y-2.5">
@@ -900,8 +934,37 @@ export function AccessCodeManagementView({
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <code className="text-sm font-mono font-bold text-[#172033] dark:text-white tracking-wide">
-                            {code.maskedCode}
+                            {revealedPlaintext || code.maskedCode}
                           </code>
+                          {revealedPlaintext && (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => void copyText(`row-${code.id}`, revealedPlaintext)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#4C1D95] dark:text-[#DDD6FE] hover:bg-[#6D28D9] hover:text-white transition-colors"
+                              >
+                                {copiedKey === `row-${code.id}` ? (
+                                  <>
+                                    <Check className="w-3 h-3" />
+                                    Copied
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" />
+                                    Copy
+                                  </>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleHideRowCode(code.id)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                              >
+                                <EyeOff className="w-3 h-3" />
+                                Hide
+                              </button>
+                            </div>
+                          )}
                           <span
                             className={`px-2 py-0.5 text-[11px] font-semibold capitalize rounded-md border ${getStatusBadgeClass(
                               effectiveStatus
@@ -965,6 +1028,17 @@ export function AccessCodeManagementView({
 
                       {effectiveStatus === 'unused' && (
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {!revealedPlaintext && (
+                            <button
+                              type="button"
+                              disabled={isBusy || isRevealing}
+                              onClick={() => void handleRevealCode(code)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-lg transition-colors disabled:opacity-60"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              {isRevealing ? 'Revealing...' : 'Reveal Code'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={isBusy}

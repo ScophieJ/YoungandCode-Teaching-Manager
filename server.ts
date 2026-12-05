@@ -16,6 +16,7 @@ import {
   claimLearnerAccessCodeServer,
   generateLearnerAccessCodeServer,
   parentIssueStudentAccessCodeServer,
+  retrieveLearnerAccessCodeServer,
   revokeLearnerAccessCodeServer,
   validateLearnerAccessCodeServer,
   type AccessCodeAllowedRole,
@@ -452,6 +453,37 @@ async function createServer() {
       const status = err instanceof HttpAuthError ? err.statusCode : 400;
       res.status(status).json({
         error: err instanceof Error ? err.message : 'Unable to revoke learner access code.',
+      });
+    }
+  });
+
+  app.post('/api/access-codes/retrieve', async (req, res) => {
+    try {
+      const caller = await verifyAdminOrOwnerAuthorization(
+        req.headers.authorization,
+        'canManageAccessCodes'
+      );
+      assertRateLimit({
+        namespace: 'access_code_retrieve',
+        key: getClientAttemptKey(req.ip, caller.uid),
+        windowMs: 10 * 60 * 1000,
+        maxRequests: 60,
+        errorMessage: 'Too many access code retrieval requests. Please wait a moment.',
+      });
+      const body = (req.body || {}) as { codeHash?: unknown };
+      if (typeof body.codeHash !== 'string' || !body.codeHash.trim()) {
+        res.status(400).json({ error: 'Access code hash identifier is required.' });
+        return;
+      }
+      const result = await retrieveLearnerAccessCodeServer({
+        caller,
+        codeHash: body.codeHash.trim(),
+      });
+      res.json(result);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to retrieve active access code.',
       });
     }
   });

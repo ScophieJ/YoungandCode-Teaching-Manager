@@ -5,6 +5,8 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   Mail,
@@ -29,6 +31,7 @@ import {
   generateLearnerAccessCodeApi,
   isBootstrapOwnerEmail,
   recordAuditLog,
+  retrieveLearnerAccessCodeApi,
   reviewLearnerLinkRequest,
   revokeLearnerAccessCodeApi,
   syncStudentAccessAcrossCollections,
@@ -70,6 +73,8 @@ export function StudentAccessPanel({
   const [expiresInDays, setExpiresInDays] = useState<number>(30);
   const [creatingCode, setCreatingCode] = useState(false);
   const [busyCodeHash, setBusyCodeHash] = useState<string | null>(null);
+  const [revealingCodeHash, setRevealingCodeHash] = useState<string | null>(null);
+  const [revealedByHash, setRevealedByHash] = useState<Record<string, string>>({});
   const [revealedCode, setRevealedCode] = useState<GeneratedAccessCodeResponse | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
@@ -82,6 +87,7 @@ export function StudentAccessPanel({
     setEmailErr(null);
     setActionErr(null);
     setRevealedCode(null);
+    setRevealedByHash({});
   }, [student]);
 
   const isOwner =
@@ -166,6 +172,30 @@ export function StudentAccessPanel({
     }
   };
 
+  const handleHideRowCode = (codeHash: string) => {
+    setRevealedByHash((prev) => {
+      const next = { ...prev };
+      delete next[codeHash];
+      return next;
+    });
+  };
+
+  const handleRevealRowCode = async (code: LearnerAccessCode) => {
+    if (!canManageAccessCodes || !firebaseUser) return;
+    setActionErr(null);
+    setRevealingCodeHash(code.id);
+    try {
+      const res = await retrieveLearnerAccessCodeApi(firebaseUser, code.id);
+      setRevealedByHash((prev) => ({ ...prev, [code.id]: res.code }));
+    } catch (err) {
+      setActionErr(
+        err instanceof Error ? err.message : 'Unable to retrieve active access code.'
+      );
+    } finally {
+      setRevealingCodeHash(null);
+    }
+  };
+
   const handleReplaceCode = async (code: LearnerAccessCode) => {
     if (!canManageAccessCodes || !firebaseUser) return;
     setActionErr(null);
@@ -177,6 +207,7 @@ export function StudentAccessPanel({
         expiresInDays,
         replaceCodeHash: code.id,
       });
+      handleHideRowCode(code.id);
       setRevealedCode(generated);
     } catch (err) {
       setActionErr(
@@ -193,6 +224,7 @@ export function StudentAccessPanel({
     setBusyCodeHash(codeHash);
     try {
       await revokeLearnerAccessCodeApi(firebaseUser, codeHash, 'Revoked from student profile');
+      handleHideRowCode(codeHash);
     } catch (err) {
       setActionErr(
         err instanceof Error ? err.message : 'Unable to revoke access code.'
@@ -447,6 +479,9 @@ export function StudentAccessPanel({
                   {codesForStudent.map((code) => {
                     const effectiveStatus = getEffectiveAccessCodeStatus(code);
                     const isBusy = busyCodeHash === code.id;
+                    const isRevealing = revealingCodeHash === code.id;
+                    const revealedPlaintext =
+                      effectiveStatus === 'unused' ? revealedByHash[code.id] : undefined;
                     return (
                       <div
                         key={code.id}
@@ -454,9 +489,38 @@ export function StudentAccessPanel({
                       >
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <code className="text-sm font-mono font-bold text-slate-900 dark:text-white">
-                              {code.maskedCode}
+                            <code className="text-sm font-mono font-bold text-slate-900 dark:text-white select-all">
+                              {revealedPlaintext || code.maskedCode}
                             </code>
+                            {revealedPlaintext && (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleCopyCode(revealedPlaintext)}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-white bg-[#6D28D9] rounded-md"
+                                >
+                                  {copiedCode === revealedPlaintext ? (
+                                    <>
+                                      <Check className="w-3 h-3" />
+                                      Copied
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-3 h-3" />
+                                      Copy
+                                    </>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleHideRowCode(code.id)}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-md"
+                                >
+                                  <EyeOff className="w-3 h-3" />
+                                  Hide
+                                </button>
+                              </div>
+                            )}
                             <span
                               className={`px-2 py-0.5 text-[11px] font-semibold capitalize rounded-md border ${
                                 effectiveStatus === 'unused'
@@ -481,7 +545,18 @@ export function StudentAccessPanel({
                         </div>
 
                         {effectiveStatus === 'unused' && (
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {!revealedPlaintext && (
+                              <button
+                                type="button"
+                                disabled={isBusy || isRevealing || !firebaseUser}
+                                onClick={() => void handleRevealRowCode(code)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 rounded-lg transition-colors disabled:opacity-60"
+                              >
+                                <Eye className="w-3 h-3" />
+                                {isRevealing ? 'Revealing...' : 'Reveal'}
+                              </button>
+                            )}
                             <button
                               type="button"
                               disabled={isBusy}
