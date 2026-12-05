@@ -1176,7 +1176,7 @@ export function IntegrationsView({
       )}
 
       {/* SUB-TAB: TEACHER-OWNED GMAIL DOCUMENTATION */}
-      {subTab === 'gmail' && <GmailDocumentationPanel />}
+      {subTab === 'gmail' && <GmailDocumentationPanel teacherId={teacherId} students={students} />}
 
       {/* SUB-TAB 3: CONFIGURATION & OPTIONAL ENVIRONMENT ARCHITECTURE */}
       {subTab === 'config' && (
