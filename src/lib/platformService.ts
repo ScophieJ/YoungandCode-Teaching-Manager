@@ -1965,6 +1965,7 @@ export function subscribeOwnerGovernance(
   isOwnerUser: boolean,
   callbacks: {
     onUsers: (users: PlatformUser[]) => void;
+    onUsersError?: (message: string | null) => void;
     onTeacherInvites: (invites: TeacherInvite[]) => void;
     onAllStudents: (students: Student[]) => void;
     onAllLessonPlans: (plans: LessonPlan[]) => void;
@@ -1988,8 +1989,14 @@ export function subscribeOwnerGovernance(
         .map((d) => d.data() as PlatformUser)
         .sort((a, b) => a.displayName.localeCompare(b.displayName));
       callbacks.onUsers(list);
+      callbacks.onUsersError?.(null);
     },
-    () => callbacks.onUsers([])
+    () => {
+      callbacks.onUsers([]);
+      callbacks.onUsersError?.(
+        'The account directory could not be loaded. Confirm that this account has Owner access and that the latest Firestore security rules are deployed.'
+      );
+    }
   );
 
   const uInvites = onSnapshot(
