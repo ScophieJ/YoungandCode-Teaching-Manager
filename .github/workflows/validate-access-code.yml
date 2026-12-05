@@ -1,0 +1,27 @@
+name: Validate access-code changes
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'server.ts'
+      - 'src/**'
+      - 'firestore.rules'
+      - 'package.json'
+      - 'tsconfig.json'
+      - '.github/workflows/validate-access-code.yml'
+  push:
+    branches: [fix/persistent-access-code-retrieval]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run lint
+      - run: npm run build
