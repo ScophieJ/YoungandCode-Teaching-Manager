@@ -17,6 +17,7 @@ import {
   generateLearnerAccessCodeServer,
   parentIssueStudentAccessCodeServer,
   revokeLearnerAccessCodeServer,
+  retrieveLearnerAccessCodeServer,
   validateLearnerAccessCodeServer,
   type AccessCodeAllowedRole,
 } from './server/accessCodeService.ts';
@@ -427,6 +428,38 @@ async function createServer() {
       const status = err instanceof HttpAuthError ? err.statusCode : 400;
       res.status(status).json({
         error: err instanceof Error ? err.message : 'Unable to bulk-generate learner access codes.',
+      });
+    }
+  });
+
+  app.post('/api/access-codes/reveal', async (req, res) => {
+    try {
+      const caller = await verifyAdminOrOwnerAuthorization(
+        req.headers.authorization,
+        'canManageAccessCodes'
+      );
+      assertRateLimit({
+        namespace: 'access_code_reveal',
+        key: getClientAttemptKey(req.ip, caller.uid),
+        windowMs: 5 * 60 * 1000,
+        maxRequests: 30,
+        errorMessage: 'Too many access-code reveal requests. Please wait before trying again.',
+      });
+      const body = (req.body || {}) as { codeHash?: unknown };
+      if (typeof body.codeHash !== 'string' || !body.codeHash.trim()) {
+        res.status(400).json({ error: 'Access code identifier is required.' });
+        return;
+      }
+      const result = await retrieveLearnerAccessCodeServer({
+        caller,
+        codeHash: body.codeHash.trim(),
+      });
+      res.setHeader('Cache-Control', 'no-store, private');
+      res.json(result);
+    } catch (err) {
+      const status = err instanceof HttpAuthError ? err.statusCode : 400;
+      res.status(status).json({
+        error: err instanceof Error ? err.message : 'Unable to retrieve learner access code.',
       });
     }
   });

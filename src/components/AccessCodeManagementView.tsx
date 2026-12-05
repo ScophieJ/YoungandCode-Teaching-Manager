@@ -30,6 +30,7 @@ import {
   generateLearnerAccessCodeApi,
   isBootstrapOwnerEmail,
   revokeLearnerAccessCodeApi,
+  retrieveLearnerAccessCodeApi,
   type GeneratedAccessCodeResponse,
 } from '../lib/platformService';
 import {
@@ -134,6 +135,8 @@ export function AccessCodeManagementView({
   // One-time plaintext reveal store (ephemeral in memory only)
   const [revealedCodes, setRevealedCodes] = useState<GeneratedAccessCodeResponse[]>([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [recoveredCodes, setRecoveredCodes] = useState<Record<string, string>>({});
+  const [revealingHash, setRevealingHash] = useState<string | null>(null);
 
   // Filters & revocation state
   const [searchQuery, setSearchQuery] = useState('');
@@ -239,7 +242,7 @@ export function AccessCodeManagementView({
       setRevealedCodes((prev) => [created, ...prev]);
       setNotes('');
       setFeedback(
-        `Generated single-use learner access code for ${created.studentName}. Copy it now—plaintext codes are shown only once.`
+        `Generated single-use learner access code for ${created.studentName}. Copy it now—you can retrieve active codes later from this list.`
       );
     } catch (err) {
       setErrorMsg(
@@ -279,7 +282,7 @@ export function AccessCodeManagementView({
         );
       } else {
         setFeedback(
-          `Generated ${res.generated.length} single-use learner access code(s). Download CSV or copy them now—plaintext codes are never stored.`
+          `Generated ${res.generated.length} single-use learner access code(s). Download CSV or copy them now—codes are encrypted at rest and can be retrieved by authorised staff while active.`
         );
       }
       setBulkStudentIds([]);
@@ -317,6 +320,20 @@ export function AccessCodeManagementView({
       );
     } finally {
       setBusyHash(null);
+    }
+  };
+
+  const handleRevealCode = async (codeHash: string) => {
+    if (!canManageCodes || recoveredCodes[codeHash]) return;
+    setErrorMsg(null);
+    setRevealingHash(codeHash);
+    try {
+      const result = await retrieveLearnerAccessCodeApi(firebaseUser, codeHash);
+      setRecoveredCodes((prev) => ({ ...prev, [codeHash]: result.code }));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to retrieve access code.');
+    } finally {
+      setRevealingHash(null);
     }
   };
 
@@ -411,7 +428,7 @@ export function AccessCodeManagementView({
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
             Issue single-use, time-limited <code className="font-mono text-xs">ZHA-XXXX-XXXX-XXXX</code>{' '}
-            codes for students or parents. Only HMAC-SHA256 hashes and masked previews are stored; plaintext codes appear once upon creation.
+            codes for students or parents. HMAC-SHA256 hashes and encrypted code values are stored. Only authorised staff can retrieve an active, unused code.
           </p>
         </div>
 
@@ -449,10 +466,10 @@ export function AccessCodeManagementView({
               <ShieldCheck className="w-5 h-5 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                  One-Time Access Code Reveal ({revealedCodes.length})
+                  Recently Generated Access Codes ({revealedCodes.length})
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Copy or export these codes now. Once dismissed or reloaded, plaintext codes cannot be recovered—only replaced.
+                  Copy or export these codes now. Active codes can also be retrieved from the access-code list after a refresh.
                 </p>
               </div>
             </div>
@@ -965,6 +982,24 @@ export function AccessCodeManagementView({
 
                       {effectiveStatus === 'unused' && (
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {recoveredCodes[code.id] ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <code className="font-mono text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] select-all">{recoveredCodes[code.id]}</code>
+                              <button type="button" onClick={() => void copyText(code.id, recoveredCodes[code.id])} className={SECONDARY_BTN_CLASS}>
+                                <Copy className="w-3.5 h-3.5" /> {copiedKey === code.id ? 'Copied' : 'Copy'}
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={revealingHash === code.id}
+                              onClick={() => void handleRevealCode(code.id)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 rounded-lg disabled:opacity-60"
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                              {revealingHash === code.id ? 'Loading...' : 'Show code'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={isBusy}

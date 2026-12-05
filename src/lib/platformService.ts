@@ -798,6 +798,33 @@ export async function generateLearnerAccessCodeApi(
   return data;
 }
 
+export interface RecoveredAccessCodeResponse {
+  code: string;
+  codeHash: string;
+  studentName: string;
+  maskedCode: string;
+  expiresAtIso: string;
+}
+
+export async function retrieveLearnerAccessCodeApi(
+  user: User,
+  codeHash: string
+): Promise<RecoveredAccessCodeResponse> {
+  const token = await user.getIdToken();
+  const resp = await fetch('/api/access-codes/reveal', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ codeHash }),
+    cache: 'no-store',
+  });
+  const data = (await resp.json().catch(() => ({}))) as RecoveredAccessCodeResponse & { error?: string };
+  if (!resp.ok) throw new Error(data.error || 'Unable to retrieve learner access code.');
+  return data;
+}
+
 export async function bulkGenerateLearnerAccessCodesApi(
   user: User,
   payload: {
