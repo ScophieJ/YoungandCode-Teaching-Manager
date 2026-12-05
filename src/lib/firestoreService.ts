@@ -984,6 +984,17 @@ export async function saveGmailDocumentationImports(
   return { saved, existing };
 }
 
+export async function fetchApprovedAiReportsForTeacher(
+  teacherId: string
+): Promise<ApprovedAiReport[]> {
+  const snap = await getDocs(query(
+    collection(db, 'aiReports'),
+    where('teacherId', '==', teacherId),
+    limit(100)
+  ));
+  return snap.docs.map((item) => ({ id: item.id, ...item.data() }) as ApprovedAiReport);
+}
+
 export async function fetchCapturedActivitiesForSession(
   teacherId: string,
   captureSessionId: string
