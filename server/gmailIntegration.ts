@@ -267,10 +267,10 @@ export async function listGeminiDocumentationEmails(uid: string, firebaseToken: 
     const plainText = collectMime(msg.payload as GmailMimePart).join('\n').trim();
     const htmlText = collectMime(msg.payload as GmailMimePart, 'text/html').join('\n');
     const body = plainText || htmlText
-      .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')
-      .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')
-      .replace(/<\\/(p|div|li|h[1-6])>/gi, '\n')
-      .replace(/<br\\s*\\/?\\s*>/gi, '\n')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
+      .replace(/<br\s*\/?\s*>/gi, '\n')
       .replace(/<[^>]+>/g, ' ')
       .replace(/&nbsp;/gi, ' ')
       .replace(/&amp;/gi, '&')
@@ -278,8 +278,8 @@ export async function listGeminiDocumentationEmails(uid: string, firebaseToken: 
       .replace(/&gt;/gi, '>')
       .replace(/&#39;/g, "'")
       .replace(/&quot;/g, '"')
-      .replace(/[ \\t]+/g, ' ')
-      .replace(/\\n{3,}/g, '\n\n')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
       .trim();
     messages.push({ id: msg.id, threadId: msg.threadId, subject: header('Subject'), from: header('From'), date: header('Date'), receivedAt: msg.internalDate || '', snippet: msg.snippet || '', body });
   }
