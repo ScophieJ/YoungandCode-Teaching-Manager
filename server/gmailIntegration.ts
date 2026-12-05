@@ -227,7 +227,7 @@ export async function handleGmailOAuthCallback(req: Request, res: Response) {
 
 export async function getGmailConnectionStatus(uid: string, firebaseToken: string) {
   const bundle = await loadBundle(uid, firebaseToken);
-  return { configured: credentials().configured, connected: Boolean(bundle), email: bundle?.email || '', connectedAtIso: bundle?.connectedAtIso || '', requiredEnvVars: ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'INTEGRATION_TOKEN_SECRET'], scopes: ['gmail.readonly', 'gmail.send'] };
+  return { configured: credentials().configured && Boolean(process.env.INTEGRATION_TOKEN_SECRET?.trim() && process.env.INTEGRATION_TOKEN_SECRET.trim().length >= 32), connected: Boolean(bundle), email: bundle?.email || '', connectedAtIso: bundle?.connectedAtIso || '', requiredEnvVars: ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'INTEGRATION_TOKEN_SECRET'], scopes: ['gmail.readonly', 'gmail.send'] };
 }
 
 export async function disconnectGmail(uid: string, firebaseToken: string) {
@@ -250,7 +250,7 @@ export async function listGeminiDocumentationEmails(uid: string, firebaseToken: 
   let bundle = await loadBundle(uid, firebaseToken);
   if (!bundle) throw new Error('Connect your Gmail account first.');
   bundle = await refreshBundle(bundle, firebaseToken);
-  const query = 'newer_than:30d (Gemini OR Meet) (notes OR documentation OR summary)';
+  const query = 'newer_than:30d {Gemini Meet} {notes documentation summary}';
   const result = await gmailFetch(bundle, `/messages?q=${encodeURIComponent(query)}&maxResults=30`) as { messages?: Array<{ id: string; threadId: string }> };
   const messages = [];
   for (const item of result.messages || []) {
