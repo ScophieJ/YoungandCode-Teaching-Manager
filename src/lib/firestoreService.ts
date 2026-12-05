@@ -915,6 +915,105 @@ export interface StartClassInput {
   status?: ClassReportStatus;
 }
 
+// --- Teacher-owned Gmail documentation imports ---
+
+export interface GmailDocumentationImportInput {
+  messageId: string;
+  threadId: string;
+  subject: string;
+  from: string;
+  date: string;
+  receivedAt: string;
+  snippet: string;
+  body: string;
+}
+
+export interface GmailDocumentationImportRecord extends GmailDocumentationImportInput {
+  id: string;
+  teacherId: string;
+  status: 'pending' | 'filed' | 'ignored';
+  matchedStudentId?: string;
+  matchedStudentName?: string;
+  subjectArea?: Subject;
+  classReportId?: string;
+  capturedActivityId?: string;
+  importedAtIso: string;
+  filedAtIso?: string;
+}
+
+function gmailImportDocumentId(teacherId: string, messageId: string): string {
+  const safeTeacher = teacherId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 70);
+  const safeMessage = messageId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 70);
+  return `gmail_${safeTeacher}_${safeMessage}`.slice(0, 128);
+}
+
+export async function saveGmailDocumentationImports(
+  teacherId: string,
+  messages: GmailDocumentationImportInput[]
+): Promise<{ saved: number; existing: number }> {
+  let saved = 0;
+  let existing = 0;
+  for (const message of messages.slice(0, 30)) {
+    if (!message.messageId || !message.body.trim()) continue;
+    const id = gmailImportDocumentId(teacherId, message.messageId);
+    const ref = doc(db, 'gmailDocumentationImports', id);
+    const current = await getDoc(ref);
+    if (current.exists()) {
+      existing += 1;
+      continue;
+    }
+    await setDoc(ref, {
+      teacherId,
+      source: 'gmail',
+      messageId: message.messageId,
+      threadId: message.threadId,
+      subject: message.subject.slice(0, 300),
+      from: message.from.slice(0, 300),
+      date: message.date.slice(0, 160),
+      receivedAt: message.receivedAt.slice(0, 40),
+      snippet: message.snippet.slice(0, 1200),
+      body: message.body.slice(0, 30000),
+      status: 'pending',
+      importedAtIso: new Date().toISOString(),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    saved += 1;
+  }
+  return { saved, existing };
+}
+
+export async function fetchGmailDocumentationImports(
+  teacherId: string
+): Promise<GmailDocumentationImportRecord[]> {
+  const snap = await getDocs(query(
+    collection(db, 'gmailDocumentationImports'),
+    where('teacherId', '==', teacherId),
+    limit(100)
+  ));
+  return snap.docs
+    .map((item) => ({ id: item.id, ...item.data() }) as GmailDocumentationImportRecord)
+    .sort((a, b) => b.importedAtIso.localeCompare(a.importedAtIso));
+}
+
+export async function updateGmailDocumentationImport(
+  importId: string,
+  input: {
+    status: 'filed' | 'ignored';
+    matchedStudentId?: string;
+    matchedStudentName?: string;
+    subjectArea?: Subject;
+    classReportId?: string;
+    capturedActivityId?: string;
+  }
+): Promise<void> {
+  await updateDoc(doc(db, 'gmailDocumentationImports', importId), {
+    ...input,
+    filedAtIso: input.status === 'filed' ? new Date().toISOString() : '',
+    updatedAt: serverTimestamp(),
+  });
+}
+
 export async function startClassSession(teacherId: string, input: StartClassInput): Promise<string> {
   const topic = clampString(input.topic, BLUEPRINT_LIMITS.classReport.topicMax);
   if (!topic) throw new Error('Lesson topic is required to start a class.');
