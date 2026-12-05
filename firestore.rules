@@ -825,7 +825,7 @@ service cloud.firestore {
         && isValidOptString(data, 'notes', 5000)
         && isValidOptString(data, 'progressNotes', 2000)
         && data.understandingLevel is string && data.understandingLevel.size() >= 1 && data.understandingLevel.size() <= 20
-        && data.understandingLevel in ['developing', 'steady', 'strong', 'mastered']
+        && data.understandingLevel in ['unassessed', 'developing', 'steady', 'strong', 'mastered']
         && data.status is string && data.status.size() >= 1 && data.status.size() <= 20
         && data.status in ['in_progress', 'draft', 'completed']
         && data.createdAt is timestamp
