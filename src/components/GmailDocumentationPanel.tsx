@@ -11,7 +11,7 @@ import {
   type GeminiDocumentationEmail,
 } from '../lib/integrationService';
 import { createCaptureSession, createCapturedActivity, fetchCapturedActivitiesForSession, fetchGmailDocumentationImports, saveGmailDocumentationImports, startClassSession, updateClassReport, updateGmailDocumentationImport, type GmailDocumentationImportRecord } from '../lib/firestoreService';
-import { CapturePhase, CaptureSessionStatus, CapturedSourceType, ClassReportStatus, StudentStatus, Subject, type Student } from '../types/teaching';
+import { CapturePhase, CaptureSessionStatus, CapturedSourceType, ClassReportStatus, StudentStatus, Subject, UnderstandingLevel, type Student } from '../types/teaching';
 
 interface GmailDocumentationPanelProps { teacherId: string; students: Student[]; }
 function normName(v: string) { return v.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -108,7 +108,7 @@ export function GmailDocumentationPanel({ teacherId, students }: GmailDocumentat
       const date = emailDate(item); const topic = emailTopic(item.subject);
       let reportId = item.classReportId || '';
       if (!reportId) {
-        reportId = await startClassSession(teacherId, { studentId, studentName: student.fullName, subject: subjectArea, topic, sessionDate: date, durationMinutes: 0, status: ClassReportStatus.DRAFT });
+        reportId = await startClassSession(teacherId, { studentId, studentName: student.fullName, subject: subjectArea, topic, sessionDate: date, durationMinutes: 0, status: ClassReportStatus.DRAFT, understandingLevel: UnderstandingLevel.UNASSESSED });
         await updateGmailDocumentationImport(item.id, { status:'pending', matchedStudentId:studentId, matchedStudentName:student.fullName, subjectArea, classReportId:reportId });
       }
       let captureId = item.captureSessionId || '';
