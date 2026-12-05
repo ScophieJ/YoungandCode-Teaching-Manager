@@ -54,8 +54,8 @@ export default defineConfig(() => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
-          clientsClaim: false,
-          skipWaiting: false,
+          clientsClaim: true,
+          skipWaiting: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
           globIgnores: ['src/assets/**'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
@@ -112,10 +112,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
-          navigateFallback: 'index.html',
-          navigateFallbackAllowlist: [/^\/$/],
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

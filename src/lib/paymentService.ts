@@ -114,7 +114,8 @@ export function subscribeProgrammePricing(
 export function subscribePricingHistory(
   isOwnerUser: boolean,
   onData: (items: PricingHistoryRecord[]) => void,
-  adminUid?: string
+  adminUid?: string,
+  onError?: (msg: string) => void
 ): () => void {
   if (!isOwnerUser && !adminUid) {
     onData([]);
@@ -131,7 +132,13 @@ export function subscribePricingHistory(
         .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
       onData(list);
     },
-    () => onData([])
+    (err) => {
+      onError?.(
+        err instanceof Error
+          ? `Unable to load pricing history: ${err.message}`
+          : 'Unable to load pricing history.'
+      );
+    }
   );
 }
 
@@ -154,7 +161,8 @@ export function subscribeParentPaymentAgreements(
 export function subscribeAllPaymentAgreements(
   isOwnerUser: boolean,
   onData: (items: PaymentAgreement[]) => void,
-  adminUid?: string
+  adminUid?: string,
+  onError?: (msg: string) => void
 ): () => void {
   if (!isOwnerUser && !adminUid) {
     onData([]);
@@ -171,7 +179,13 @@ export function subscribeAllPaymentAgreements(
         .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
       onData(list);
     },
-    () => onData([])
+    (err) => {
+      onError?.(
+        err instanceof Error
+          ? `Unable to load payment agreements: ${err.message}`
+          : 'Unable to load payment agreements.'
+      );
+    }
   );
 }
 
@@ -194,7 +208,8 @@ export function subscribeParentPaymentTransactions(
 export function subscribeAllPaymentTransactions(
   isOwnerUser: boolean,
   onData: (items: PaymentTransaction[]) => void,
-  adminUid?: string
+  adminUid?: string,
+  onError?: (msg: string) => void
 ): () => void {
   if (!isOwnerUser && !adminUid) {
     onData([]);
@@ -211,7 +226,13 @@ export function subscribeAllPaymentTransactions(
         .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
       onData(list);
     },
-    () => onData([])
+    (err) => {
+      onError?.(
+        err instanceof Error
+          ? `Unable to load payment transactions: ${err.message}`
+          : 'Unable to load payment transactions.'
+      );
+    }
   );
 }
 

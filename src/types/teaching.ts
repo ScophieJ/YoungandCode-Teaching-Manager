@@ -1092,6 +1092,7 @@ export interface StudentEnrollment {
   teacherId: string;
   assignedTeacherIds?: string[];
   learnerAccessUids?: string[];
+  adminAccessUids?: string[];
   studentId: string;
   studentName: string;
   courseId: string;

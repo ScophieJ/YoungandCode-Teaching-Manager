@@ -173,10 +173,14 @@ export function AdminDashboardView({
   useEffect(() => {
     if (availableTabs.some((t) => t.id === initialTab)) {
       setTab(initialTab);
-    } else if (!availableTabs.some((t) => t.id === tab)) {
+    }
+  }, [initialTab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!availableTabs.some((t) => t.id === tab)) {
       setTab('welcome');
     }
-  }, [availableTabs, initialTab, tab]);
+  }, [availableTabs, tab]);
 
   const [requestTargetMap, setRequestTargetMap] = useState<Record<string, string>>({});
   const [reviewingReqId, setReviewingReqId] = useState<string | null>(null);

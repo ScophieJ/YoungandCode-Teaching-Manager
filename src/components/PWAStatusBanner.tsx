@@ -1,6 +1,7 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useEffect, type ReactNode } from 'react';
 import { RefreshCw, ShieldAlert, WifiOff, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { cleanupDevServiceWorkers } from '../lib/pwa';
 import { ZetaHubLogo } from './ZetaHubLogo';
 
 interface SwErrorBoundaryState {
@@ -21,12 +22,28 @@ class SwErrorBoundary extends Component<{ children: ReactNode }, SwErrorBoundary
 }
 
 function SwUpdatePromptInner() {
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      void cleanupDevServiceWorkers();
+    }
+  }, []);
+
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW({
+    onRegisteredSW(_swUrl, registration) {
+      if (!registration || import.meta.env.DEV) return;
+      const checkUpdate = () => {
+        void registration.update().catch(() => undefined);
+      };
+      checkUpdate();
+      window.addEventListener('focus', checkUpdate);
+      window.addEventListener('online', checkUpdate);
+    },
+  });
 
-  if (!needRefresh) return null;
+  if (import.meta.env.DEV || !needRefresh) return null;
 
   return (
     <div

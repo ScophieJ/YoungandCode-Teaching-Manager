@@ -174,3 +174,25 @@ export async function purgeSensitiveCachesOnAuthChange(): Promise<void> {
     }
   }
 }
+
+/**
+ * Unregisters any leftover dev-mode service workers so development/preview sessions
+ * always load fresh live assets rather than stale cached dev-dist bundles.
+ */
+export async function cleanupDevServiceWorkers(): Promise<void> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  try {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(
+      regs
+        .filter((reg) => {
+          const scriptUrl = reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
+          return scriptUrl.includes('dev-sw.js') || import.meta.env.DEV;
+        })
+        .map((reg) => reg.unregister())
+    );
+  } catch {
+    // Ignore restricted context errors
+  }
+}
+

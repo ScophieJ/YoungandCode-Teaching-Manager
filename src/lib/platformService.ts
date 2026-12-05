@@ -940,29 +940,82 @@ export function subscribeLearnerAccessCodes(
   uid: string,
   isOwnerUser: boolean,
   canManageCodes: boolean,
-  onData: (codes: LearnerAccessCode[]) => void
+  onData: (codes: LearnerAccessCode[]) => void,
+  onError?: (msg: string) => void
 ): () => void {
   if (!isOwnerUser && !canManageCodes) {
     onData([]);
     return () => {};
   }
-  const q = isOwnerUser
-    ? query(collection(db, 'learnerAccessCodes'))
-    : query(
-        collection(db, 'learnerAccessCodes'),
-        where('adminAccessUids', 'array-contains', uid)
-      );
 
-  return onSnapshot(
-    q,
+  if (isOwnerUser) {
+    return onSnapshot(
+      query(collection(db, 'learnerAccessCodes')),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<LearnerAccessCode, 'id'>) }))
+          .sort((a, b) => (b.generatedAtIso || '').localeCompare(a.generatedAtIso || ''));
+        onData(list);
+      },
+      (err) => {
+        onError?.(
+          err instanceof Error
+            ? `Unable to load learner access codes: ${err.message}`
+            : 'Unable to load learner access codes.'
+        );
+      }
+    );
+  }
+
+  const adminMap = new Map<string, LearnerAccessCode>();
+  const creatorMap = new Map<string, LearnerAccessCode>();
+  const emit = () => {
+    const merged = new Map<string, LearnerAccessCode>();
+    adminMap.forEach((v, k) => merged.set(k, v));
+    creatorMap.forEach((v, k) => merged.set(k, v));
+    onData(
+      Array.from(merged.values()).sort((a, b) =>
+        (b.generatedAtIso || '').localeCompare(a.generatedAtIso || '')
+      )
+    );
+  };
+
+  const unsubAdmin = onSnapshot(
+    query(collection(db, 'learnerAccessCodes'), where('adminAccessUids', 'array-contains', uid)),
     (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<LearnerAccessCode, 'id'>) }))
-        .sort((a, b) => (b.generatedAtIso || '').localeCompare(a.generatedAtIso || ''));
-      onData(list);
+      adminMap.clear();
+      snap.docs.forEach((d) =>
+        adminMap.set(d.id, { id: d.id, ...(d.data() as Omit<LearnerAccessCode, 'id'>) })
+      );
+      emit();
     },
-    () => onData([])
+    (err) => {
+      onError?.(
+        err instanceof Error
+          ? `Unable to load learner access codes: ${err.message}`
+          : 'Unable to load learner access codes.'
+      );
+    }
   );
+
+  const unsubCreated = onSnapshot(
+    query(collection(db, 'learnerAccessCodes'), where('generatedByUid', '==', uid)),
+    (snap) => {
+      creatorMap.clear();
+      snap.docs.forEach((d) =>
+        creatorMap.set(d.id, { id: d.id, ...(d.data() as Omit<LearnerAccessCode, 'id'>) })
+      );
+      emit();
+    },
+    () => {
+      // Secondary fallback listener
+    }
+  );
+
+  return () => {
+    unsubAdmin();
+    unsubCreated();
+  };
 }
 
 // --- Learner Link Requests ---
@@ -1145,7 +1198,8 @@ export function subscribeTeacherApplications(
   uid: string,
   isOwnerUser: boolean,
   canManageTeachers: boolean,
-  onData: (apps: TeacherApplication[]) => void
+  onData: (apps: TeacherApplication[]) => void,
+  onError?: (msg: string) => void
 ): () => void {
   if (!isOwnerUser && !canManageTeachers) {
     onData([]);
@@ -1166,7 +1220,13 @@ export function subscribeTeacherApplications(
         .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
       onData(list);
     },
-    () => onData([])
+    (err) => {
+      onError?.(
+        err instanceof Error
+          ? `Unable to load teacher applications: ${err.message}`
+          : 'Unable to load teacher applications.'
+      );
+    }
   );
 }
 
@@ -1214,7 +1274,8 @@ export function subscribeStaffNotifications(
   uid: string,
   isOwnerUser: boolean,
   isAdminUser: boolean,
-  onData: (notifications: StaffNotification[]) => void
+  onData: (notifications: StaffNotification[]) => void,
+  onError?: (msg: string) => void
 ): () => void {
   if (!isOwnerUser && !isAdminUser) {
     onData([]);
@@ -1235,7 +1296,13 @@ export function subscribeStaffNotifications(
         .sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
       onData(list);
     },
-    () => onData([])
+    (err) => {
+      onError?.(
+        err instanceof Error
+          ? `Unable to load staff notifications: ${err.message}`
+          : 'Unable to load staff notifications.'
+      );
+    }
   );
 }
 
@@ -1299,7 +1366,8 @@ export function subscribeLearnerLinkRequests(
   isStaff: boolean,
   isOwnerUser: boolean,
   onData: (requests: LearnerLinkRequest[]) => void,
-  isAdminUser: boolean = false
+  isAdminUser: boolean = false,
+  onError?: (msg: string) => void
 ): () => void {
   const q = isStaff && isOwnerUser
     ? query(collection(db, 'learnerLinkRequests'))
@@ -1317,8 +1385,12 @@ export function subscribeLearnerLinkRequests(
         .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
       onData(list);
     },
-    () => {
-      // Safe fallback
+    (err) => {
+      onError?.(
+        err instanceof Error
+          ? `Unable to load link requests: ${err.message}`
+          : 'Unable to load link requests.'
+      );
     }
   );
 }
@@ -1980,11 +2052,18 @@ export function subscribeOwnerGovernance(
     onAllEnrollments?: (enrollments: StudentEnrollment[]) => void;
     onAllCurricula?: (curricula: StudentCurriculum[]) => void;
     onAuditLogs: (logs: ActivityAuditLog[]) => void;
+    onError?: (msg: string) => void;
   }
 ): () => void {
   if (!isOwnerUser) {
     return () => {};
   }
+
+  const reportErr = (label: string, err: unknown) => {
+    callbacks.onError?.(
+      err instanceof Error ? `Unable to load ${label}: ${err.message}` : `Unable to load ${label}.`
+    );
+  };
 
   const uUsers = onSnapshot(
     query(collection(db, 'platformUsers')),
@@ -1994,7 +2073,7 @@ export function subscribeOwnerGovernance(
         .sort((a, b) => a.displayName.localeCompare(b.displayName));
       callbacks.onUsers(list);
     },
-    () => callbacks.onUsers([])
+    (err) => reportErr('platform users', err)
   );
 
   const uInvites = onSnapshot(
@@ -2005,7 +2084,7 @@ export function subscribeOwnerGovernance(
         .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
       callbacks.onTeacherInvites(list);
     },
-    () => callbacks.onTeacherInvites([])
+    (err) => reportErr('staff invitations', err)
   );
 
   const uStudents = onSnapshot(
@@ -2017,7 +2096,7 @@ export function subscribeOwnerGovernance(
           .sort((a, b) => a.fullName.localeCompare(b.fullName))
       );
     },
-    () => callbacks.onAllStudents([])
+    (err) => reportErr('students', err)
   );
 
   const uPlans = onSnapshot(
@@ -2027,7 +2106,7 @@ export function subscribeOwnerGovernance(
         snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LessonPlan, 'id'>) }))
       );
     },
-    () => callbacks.onAllLessonPlans([])
+    (err) => reportErr('lesson plans', err)
   );
 
   const uReports = onSnapshot(
@@ -2037,7 +2116,7 @@ export function subscribeOwnerGovernance(
         snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassReport, 'id'>) }))
       );
     },
-    () => callbacks.onAllClassReports([])
+    (err) => reportErr('class reports', err)
   );
 
   const uHomework = onSnapshot(
@@ -2047,7 +2126,7 @@ export function subscribeOwnerGovernance(
         snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Homework, 'id'>) }))
       );
     },
-    () => callbacks.onAllHomework([])
+    (err) => reportErr('homework', err)
   );
 
   const uAi = onSnapshot(
@@ -2057,7 +2136,7 @@ export function subscribeOwnerGovernance(
         snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ApprovedAiReport, 'id'>) }))
       );
     },
-    () => callbacks.onAllAiReports([])
+    (err) => reportErr('AI reports', err)
   );
 
   const uMonthly = onSnapshot(
@@ -2067,7 +2146,7 @@ export function subscribeOwnerGovernance(
         snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MonthlyReport, 'id'>) }))
       );
     },
-    () => callbacks.onAllMonthlyReports([])
+    (err) => reportErr('monthly reports', err)
   );
 
   const uLogs = onSnapshot(
@@ -2078,7 +2157,7 @@ export function subscribeOwnerGovernance(
         .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
       callbacks.onAuditLogs(list);
     },
-    () => callbacks.onAuditLogs([])
+    (err) => reportErr('audit logs', err)
   );
 
   const uEnrollments = callbacks.onAllEnrollments
@@ -2089,7 +2168,7 @@ export function subscribeOwnerGovernance(
             snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudentEnrollment, 'id'>) }))
           );
         },
-        () => callbacks.onAllEnrollments?.([])
+        (err) => reportErr('student enrolments', err)
       )
     : undefined;
 
@@ -2101,7 +2180,7 @@ export function subscribeOwnerGovernance(
             snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudentCurriculum, 'id'>) }))
           );
         },
-        () => callbacks.onAllCurricula?.([])
+        (err) => reportErr('student curricula', err)
       )
     : undefined;
 
@@ -2198,6 +2277,42 @@ export async function syncAdminDirectoryAndAccess(
   }
 }
 
+export async function ensureAdminDirectorySynced(
+  ownerUid: string,
+  users: PlatformUser[]
+): Promise<void> {
+  const activeAdminUids = sanitizeUidList(
+    users
+      .filter((u) => u.role === PlatformRole.ADMIN && u.status === PlatformAccountStatus.ACTIVE)
+      .map((u) => u.uid),
+    BLUEPRINT_LIMITS.student.maxAdminAccessUids
+  ).sort();
+
+  try {
+    const dirSnap = await getDoc(doc(db, 'adminDirectory', 'active'));
+    const existingRaw = dirSnap.exists()
+      ? (dirSnap.data() as { activeAdminUids?: unknown }).activeAdminUids
+      : null;
+    const existingUids = Array.isArray(existingRaw)
+      ? sanitizeUidList(
+          existingRaw.filter((id): id is string => typeof id === 'string'),
+          BLUEPRINT_LIMITS.student.maxAdminAccessUids
+        ).sort()
+      : [];
+
+    const matches =
+      dirSnap.exists() &&
+      existingUids.length === activeAdminUids.length &&
+      existingUids.every((id, idx) => id === activeAdminUids[idx]);
+
+    if (!matches) {
+      await syncAdminDirectoryAndAccess(ownerUid, activeAdminUids);
+    }
+  } catch {
+    // Non-blocking auto-sync
+  }
+}
+
 export function subscribeAdminWorkspace(
   adminUid: string,
   scopes: AdminScopes,
@@ -2207,61 +2322,149 @@ export function subscribeAdminWorkspace(
     onCurricula: (curricula: StudentCurriculum[]) => void;
     onLinkRequests: (requests: LearnerLinkRequest[]) => void;
     onAccessCodes: (codes: LearnerAccessCode[]) => void;
+    onError?: (msg: string) => void;
   }
 ): () => void {
-  const unsubStudents =
-    scopes.canManageStudents || scopes.canManageAccessCodes || scopes.canManageLinkRequests
-      ? onSnapshot(
-          query(collection(db, 'students'), where('adminAccessUids', 'array-contains', adminUid)),
-          (snap) => {
-            callbacks.onStudents(
-              snap.docs
-                .map((d) => ({ id: d.id, ...(d.data() as Omit<Student, 'id'>) }))
-                .sort((a, b) => a.fullName.localeCompare(b.fullName))
-            );
-          },
-          () => callbacks.onStudents([])
-        )
-      : undefined;
+  const reportErr = (label: string, err: unknown) => {
+    callbacks.onError?.(
+      err instanceof Error ? `Unable to load ${label}: ${err.message}` : `Unable to load ${label}.`
+    );
+  };
 
-  const unsubEnrollments =
-    scopes.canManageStudents || scopes.canManageCourses
-      ? onSnapshot(
-          query(
-            collection(db, 'studentEnrollments'),
-            where('adminAccessUids', 'array-contains', adminUid)
-          ),
-          (snap) => {
-            callbacks.onEnrollments(
-              snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudentEnrollment, 'id'>) }))
-            );
-          },
-          () => callbacks.onEnrollments([])
-        )
-      : undefined;
+  let unsubStudents: (() => void) | undefined;
+  if (scopes.canManageStudents || scopes.canManageAccessCodes || scopes.canManageLinkRequests) {
+    const adminMap = new Map<string, Student>();
+    const ownMap = new Map<string, Student>();
+    const emitStudents = () => {
+      const merged = new Map<string, Student>();
+      adminMap.forEach((v, k) => merged.set(k, v));
+      ownMap.forEach((v, k) => merged.set(k, v));
+      callbacks.onStudents(
+        Array.from(merged.values()).sort((a, b) => a.fullName.localeCompare(b.fullName))
+      );
+    };
+    const u1 = onSnapshot(
+      query(collection(db, 'students'), where('adminAccessUids', 'array-contains', adminUid)),
+      (snap) => {
+        adminMap.clear();
+        snap.docs.forEach((d) =>
+          adminMap.set(d.id, { id: d.id, ...(d.data() as Omit<Student, 'id'>) })
+        );
+        emitStudents();
+      },
+      (err) => {
+        reportErr('admin students', err);
+        emitStudents();
+      }
+    );
+    const u2 = onSnapshot(
+      query(collection(db, 'students'), where('teacherId', '==', adminUid)),
+      (snap) => {
+        ownMap.clear();
+        snap.docs.forEach((d) =>
+          ownMap.set(d.id, { id: d.id, ...(d.data() as Omit<Student, 'id'>) })
+        );
+        emitStudents();
+      },
+      () => {
+        // Secondary owned-by-admin listener
+      }
+    );
+    unsubStudents = () => {
+      u1();
+      u2();
+    };
+  }
 
-  const unsubCurricula =
-    scopes.canManageStudents || scopes.canManageCourses
-      ? onSnapshot(
-          query(
-            collection(db, 'studentCurricula'),
-            where('adminAccessUids', 'array-contains', adminUid)
-          ),
-          (snap) => {
-            callbacks.onCurricula(
-              snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudentCurriculum, 'id'>) }))
-            );
-          },
-          () => callbacks.onCurricula([])
-        )
-      : undefined;
+  let unsubEnrollments: (() => void) | undefined;
+  if (scopes.canManageStudents || scopes.canManageCourses) {
+    const adminMap = new Map<string, StudentEnrollment>();
+    const ownMap = new Map<string, StudentEnrollment>();
+    const emitEnrollments = () => {
+      const merged = new Map<string, StudentEnrollment>();
+      adminMap.forEach((v, k) => merged.set(k, v));
+      ownMap.forEach((v, k) => merged.set(k, v));
+      callbacks.onEnrollments(Array.from(merged.values()));
+    };
+    const u1 = onSnapshot(
+      query(collection(db, 'studentEnrollments'), where('adminAccessUids', 'array-contains', adminUid)),
+      (snap) => {
+        adminMap.clear();
+        snap.docs.forEach((d) =>
+          adminMap.set(d.id, { id: d.id, ...(d.data() as Omit<StudentEnrollment, 'id'>) })
+        );
+        emitEnrollments();
+      },
+      (err) => reportErr('admin enrolments', err)
+    );
+    const u2 = onSnapshot(
+      query(collection(db, 'studentEnrollments'), where('teacherId', '==', adminUid)),
+      (snap) => {
+        ownMap.clear();
+        snap.docs.forEach((d) =>
+          ownMap.set(d.id, { id: d.id, ...(d.data() as Omit<StudentEnrollment, 'id'>) })
+        );
+        emitEnrollments();
+      },
+      () => {}
+    );
+    unsubEnrollments = () => {
+      u1();
+      u2();
+    };
+  }
+
+  let unsubCurricula: (() => void) | undefined;
+  if (scopes.canManageStudents || scopes.canManageCourses) {
+    const adminMap = new Map<string, StudentCurriculum>();
+    const ownMap = new Map<string, StudentCurriculum>();
+    const emitCurricula = () => {
+      const merged = new Map<string, StudentCurriculum>();
+      adminMap.forEach((v, k) => merged.set(k, v));
+      ownMap.forEach((v, k) => merged.set(k, v));
+      callbacks.onCurricula(Array.from(merged.values()));
+    };
+    const u1 = onSnapshot(
+      query(collection(db, 'studentCurricula'), where('adminAccessUids', 'array-contains', adminUid)),
+      (snap) => {
+        adminMap.clear();
+        snap.docs.forEach((d) =>
+          adminMap.set(d.id, { id: d.id, ...(d.data() as Omit<StudentCurriculum, 'id'>) })
+        );
+        emitCurricula();
+      },
+      (err) => reportErr('admin curricula', err)
+    );
+    const u2 = onSnapshot(
+      query(collection(db, 'studentCurricula'), where('teacherId', '==', adminUid)),
+      (snap) => {
+        ownMap.clear();
+        snap.docs.forEach((d) =>
+          ownMap.set(d.id, { id: d.id, ...(d.data() as Omit<StudentCurriculum, 'id'>) })
+        );
+        emitCurricula();
+      },
+      () => {}
+    );
+    unsubCurricula = () => {
+      u1();
+      u2();
+    };
+  }
 
   const unsubRequests = scopes.canManageLinkRequests
-    ? subscribeLearnerLinkRequests(adminUid, true, false, callbacks.onLinkRequests, true)
+    ? subscribeLearnerLinkRequests(
+        adminUid,
+        true,
+        false,
+        callbacks.onLinkRequests,
+        true,
+        callbacks.onError
+      )
     : undefined;
 
   const unsubCodes = scopes.canManageAccessCodes
-    ? subscribeLearnerAccessCodes(adminUid, false, true, callbacks.onAccessCodes)
+    ? subscribeLearnerAccessCodes(adminUid, false, true, callbacks.onAccessCodes, callbacks.onError)
     : undefined;
 
   return () => {

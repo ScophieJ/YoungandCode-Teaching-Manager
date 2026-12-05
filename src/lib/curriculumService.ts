@@ -994,6 +994,12 @@ export async function assignTemplateToExistingEnrollment(params: {
       if (enrollment.learnerAccessUids?.length) {
         curPayload.learnerAccessUids = enrollment.learnerAccessUids;
       }
+      const adminAccessUids = enrollment.adminAccessUids?.length
+        ? enrollment.adminAccessUids
+        : await fetchActiveAdminUidsBestEffort();
+      if (adminAccessUids.length > 0) {
+        curPayload.adminAccessUids = adminAccessUids;
+      }
       batch.set(curRef, curPayload);
     }
 

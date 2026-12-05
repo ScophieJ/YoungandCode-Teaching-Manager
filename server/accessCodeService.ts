@@ -1082,6 +1082,9 @@ export async function retrieveLearnerAccessCodeServer(params: {
     throw new HttpAuthError(422, 'Access code record hash mismatch.');
   }
 
+  // Ensure encryption key is configured on the server before checking stored payload
+  resolveAccessCodeEncryptionKey(true);
+
   const encryptedCode =
     typeof docRes.data.encryptedCode === 'string' ? docRes.data.encryptedCode.trim() : '';
   if (!encryptedCode) {

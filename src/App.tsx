@@ -12,6 +12,7 @@ import {
   autoLinkPreAuthorizedStudents,
   claimLearnerAccessCodeApi,
   DEFAULT_PLATFORM_SETTINGS,
+  ensureAdminDirectorySynced,
   isBootstrapOwnerEmail,
   reconcileStudentLearnerAccess,
   reportSecurityEventBestEffort,
@@ -374,9 +375,11 @@ function WorkspaceApp() {
   const [offlinePublicPreview, setOfflinePublicPreview] = useState(false);
 
   const lastReconcileSignatureRef = useRef<string>('');
+  const lastAdminSyncSigRef = useRef<string>('');
   const verifiedReturnRef = useRef<string>('');
   const claimedPendingCodeRef = useRef<string>('');
   const initializedRoleUidRef = useRef<string>('');
+  const lastAppliedRouteRef = useRef<string>('');
   const reportedSecurityRef = useRef<string>('');
   const lastAuthUidRef = useRef<string | null>(null);
 
@@ -490,9 +493,11 @@ function WorkspaceApp() {
     setSelectedLearnerStudentId('all');
     setWorkspaceError(null);
     lastReconcileSignatureRef.current = '';
+    lastAdminSyncSigRef.current = '';
     verifiedReturnRef.current = '';
     claimedPendingCodeRef.current = '';
     initializedRoleUidRef.current = '';
+    lastAppliedRouteRef.current = '';
     reportedSecurityRef.current = '';
   }, []);
 
@@ -596,17 +601,21 @@ function WorkspaceApp() {
 
   const adminScopesKey = JSON.stringify(platformUser?.adminScopes ?? null);
 
-  // Set default landing tab once per authenticated user/role resolution
+  // Set default landing tab on auth resolution and respond to explicit route changes
   useEffect(() => {
     if (!platformUser || platformUser.status !== PlatformAccountStatus.ACTIVE) return;
     const key = `${platformUser.uid}:${platformUser.role}`;
-    if (initializedRoleUidRef.current === key) return;
+    const routeKey = `${key}|${requestedRoute.rawPath}`;
+    if (lastAppliedRouteRef.current === routeKey) return;
+    lastAppliedRouteRef.current = routeKey;
+
+    const isFirstInit = initializedRoleUidRef.current !== key;
     initializedRoleUidRef.current = key;
 
     if (platformUser.role === PlatformRole.ADMIN) {
       if (requestedRoute.tab && isStaffTabPermitted(requestedRoute.tab, platformUser)) {
         setActiveTab(requestedRoute.tab);
-      } else {
+      } else if (requestedRoute.area === 'admin' || isFirstInit) {
         setActiveTab('admin-console');
       }
     } else if (platformUser.role === PlatformRole.OWNER) {
@@ -618,6 +627,8 @@ function WorkspaceApp() {
         );
       } else if (requestedRoute.tab && isStaffTabPermitted(requestedRoute.tab, platformUser)) {
         setActiveTab(requestedRoute.tab);
+      } else if (isFirstInit) {
+        setActiveTab('dashboard');
       }
     } else if (
       platformUser.role === PlatformRole.TEACHER &&
@@ -783,14 +794,32 @@ function WorkspaceApp() {
     let unsubTeacherApps: (() => void) | undefined;
     let unsubStaffNotifs: (() => void) | undefined;
 
+    const reportSubError = (msg: string) => {
+      if (!cancelled) {
+        setWorkspaceError((prev) => prev || msg);
+      }
+    };
+
     if (isAdminUser) {
       unsubCatalogue = subscribeCourseCatalogue(setCatalogCourses);
       unsubTemplates = subscribeCurriculumTemplates(setCurriculumTemplates);
       unsubPricing = subscribeProgrammePricing(setProgrammePricing);
       unsubStaffAnn = subscribeStaffAnnouncements(user.uid, false, setStaffAnnouncements);
-      unsubStaffNotifs = subscribeStaffNotifications(user.uid, false, true, setStaffNotifications);
+      unsubStaffNotifs = subscribeStaffNotifications(
+        user.uid,
+        false,
+        true,
+        setStaffNotifications,
+        reportSubError
+      );
       if (adminScopes.canManageTeachers) {
-        unsubTeacherApps = subscribeTeacherApplications(user.uid, false, true, setTeacherApplications);
+        unsubTeacherApps = subscribeTeacherApplications(
+          user.uid,
+          false,
+          true,
+          setTeacherApplications,
+          reportSubError
+        );
       }
 
       if (
@@ -810,14 +839,33 @@ function WorkspaceApp() {
         onCurricula: setAdminCurricula,
         onLinkRequests: setLinkRequests,
         onAccessCodes: setAccessCodes,
+        onError: (msg) => {
+          reportSubError(msg);
+          setWorkspaceLoading(false);
+        },
       });
 
       if (adminScopes.canManagePricing) {
-        unsubPriceHistory = subscribePricingHistory(false, setPricingHistory, user.uid);
+        unsubPriceHistory = subscribePricingHistory(
+          false,
+          setPricingHistory,
+          user.uid,
+          reportSubError
+        );
       }
       if (adminScopes.canManagePayments) {
-        unsubOwnerAgr = subscribeAllPaymentAgreements(false, setOwnerAgreements, user.uid);
-        unsubOwnerTx = subscribeAllPaymentTransactions(false, setOwnerTransactions, user.uid);
+        unsubOwnerAgr = subscribeAllPaymentAgreements(
+          false,
+          setOwnerAgreements,
+          user.uid,
+          reportSubError
+        );
+        unsubOwnerTx = subscribeAllPaymentTransactions(
+          false,
+          setOwnerTransactions,
+          user.uid,
+          reportSubError
+        );
       }
     } else {
       ensureTeacherAndPreloadedStudents(user, { isBootstrapOwner })
@@ -857,7 +905,9 @@ function WorkspaceApp() {
             user.uid,
             true,
             isOwnerUser,
-            setLinkRequests
+            setLinkRequests,
+            isAdminUser,
+            reportSubError
           );
           unsubStaffAnn = subscribeStaffAnnouncements(
             user.uid,
@@ -878,28 +928,47 @@ function WorkspaceApp() {
               onAllEnrollments: setOwnerEnrollments,
               onAllCurricula: setOwnerCurricula,
               onAuditLogs: setAuditLogs,
+              onError: reportSubError,
             });
             unsubAccessCodes = subscribeLearnerAccessCodes(
               user.uid,
               true,
               true,
-              setAccessCodes
+              setAccessCodes,
+              reportSubError
             );
             unsubTeacherApps = subscribeTeacherApplications(
               user.uid,
               true,
               false,
-              setTeacherApplications
+              setTeacherApplications,
+              reportSubError
             );
             unsubStaffNotifs = subscribeStaffNotifications(
               user.uid,
               true,
               false,
-              setStaffNotifications
+              setStaffNotifications,
+              reportSubError
             );
-            unsubPriceHistory = subscribePricingHistory(true, setPricingHistory);
-            unsubOwnerAgr = subscribeAllPaymentAgreements(true, setOwnerAgreements);
-            unsubOwnerTx = subscribeAllPaymentTransactions(true, setOwnerTransactions);
+            unsubPriceHistory = subscribePricingHistory(
+              true,
+              setPricingHistory,
+              undefined,
+              reportSubError
+            );
+            unsubOwnerAgr = subscribeAllPaymentAgreements(
+              true,
+              setOwnerAgreements,
+              undefined,
+              reportSubError
+            );
+            unsubOwnerTx = subscribeAllPaymentTransactions(
+              true,
+              setOwnerTransactions,
+              undefined,
+              reportSubError
+            );
           }
         })
         .catch((err) => {
@@ -1037,6 +1106,29 @@ function WorkspaceApp() {
 
     void reconcileStudentLearnerAccess(targetStudents);
   }, [platformUser, students, adminStudents]);
+
+  // Keep adminDirectory/active and adminAccessUids synced automatically for active Admins
+  useEffect(() => {
+    if (
+      !user ||
+      !platformUser ||
+      platformUser.status !== PlatformAccountStatus.ACTIVE ||
+      (platformUser.role !== PlatformRole.OWNER && !isBootstrapOwnerEmail(user.email)) ||
+      ownerUsers.length === 0
+    ) {
+      return;
+    }
+
+    const activeAdminSig = ownerUsers
+      .filter((u) => u.role === PlatformRole.ADMIN && u.status === PlatformAccountStatus.ACTIVE)
+      .map((u) => u.uid)
+      .sort()
+      .join(',');
+    if (activeAdminSig === lastAdminSyncSigRef.current) return;
+    lastAdminSyncSigRef.current = activeAdminSig;
+
+    void ensureAdminDirectorySynced(user.uid, ownerUsers);
+  }, [user, platformUser, ownerUsers]);
 
   // Keep selectedLearnerStudentId valid if linked children change
   useEffect(() => {

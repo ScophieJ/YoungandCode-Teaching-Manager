@@ -1895,6 +1895,29 @@ export function PortalEntryView({
                   </button>
                 </div>
               )}
+              {mode === 'teacher' ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">Platform administrator?</span>
+                  <button
+                    type="button"
+                    onClick={() => onChangeMode('admin')}
+                    className="font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
+                  >
+                    Open Admin Console →
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">Teaching instructor?</span>
+                  <button
+                    type="button"
+                    onClick={() => onChangeMode('teacher')}
+                    className="font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
+                  >
+                    Open Teacher Portal →
+                  </button>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-500 dark:text-slate-400">Are you a student or parent?</span>
                 <button
@@ -2393,6 +2416,14 @@ export function PortalEntryView({
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-[#C4B5FD]" />
                 Teacher Portal
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeMode('admin')}
+                className="hover:text-white transition-colors inline-flex items-center gap-1.5"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[#FDBA74]" />
+                Admin Console
               </button>
               <span>{platformSettings.supportEmail}</span>
             </div>
