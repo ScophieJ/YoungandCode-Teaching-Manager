@@ -65,7 +65,7 @@ service cloud.firestore {
     }
 
     function isRecordTeacherOrOwner(data) {
-      return isBootstrapOwner()
+      return isOwner()
         || data.teacherId == request.auth.uid
         || hasAssignedTeacher(data);
     }
@@ -2592,7 +2592,7 @@ service cloud.firestore {
         && isVerifiedUser()
         && (isOwner() || existing().teacherId == request.auth.uid);
       allow list: if isVerifiedUser()
-        && (isBootstrapOwner() || resource.data.teacherId == request.auth.uid);
+        && (isOwner() || resource.data.teacherId == request.auth.uid);
       allow create: if isValidId(integrationId)
         && isActiveStaffWithPerm('canManageIntegrations')
         && isValidIntegration(incoming())
@@ -2685,7 +2685,7 @@ service cloud.firestore {
         && isVerifiedUser()
         && (isOwner() || existing().teacherId == request.auth.uid);
       allow list: if isVerifiedUser()
-        && (isBootstrapOwner() || resource.data.teacherId == request.auth.uid);
+        && (isOwner() || resource.data.teacherId == request.auth.uid);
       allow create: if isValidId(sessionId)
         && isActiveStaffWithPerm('canManageClassReports')
         && isValidCaptureSession(incoming())
@@ -2717,7 +2717,7 @@ service cloud.firestore {
         && isVerifiedUser()
         && (isOwner() || existing().teacherId == request.auth.uid);
       allow list: if isVerifiedUser()
-        && (isBootstrapOwner() || resource.data.teacherId == request.auth.uid);
+        && (isOwner() || resource.data.teacherId == request.auth.uid);
       allow create: if isValidId(activityId)
         && isActiveStaffWithPerm('canManageClassReports')
         && isValidCapturedActivity(incoming())
