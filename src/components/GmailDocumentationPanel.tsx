@@ -80,7 +80,7 @@ export function GmailDocumentationPanel({ teacherId, students }: GmailDocumentat
       setMessages(result.messages);
       const saved = await saveGmailDocumentationImports(teacherId, result.messages.map(m => ({ messageId:m.id, threadId:m.threadId, subject:m.subject, from:m.from, date:m.date, receivedAt:m.receivedAt, snippet:m.snippet, body:m.body })));
       await refreshImports();
-      setNotice(\`Checked \${result.messages.length} emails from \${result.email}. Saved \${saved.saved} new items; \${saved.existing} already existed.\`);
+      setNotice('Checked ' + result.messages.length + ' emails from ' + result.email + '. Saved ' + saved.saved + ' new items; ' + saved.existing + ' already existed.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to retrieve documentation emails.');
     } finally { setBusy(null); }
