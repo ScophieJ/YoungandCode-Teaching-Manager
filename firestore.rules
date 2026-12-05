@@ -825,7 +825,7 @@ service cloud.firestore {
         && isValidOptString(data, 'notes', 5000)
         && isValidOptString(data, 'progressNotes', 2000)
         && data.understandingLevel is string && data.understandingLevel.size() >= 1 && data.understandingLevel.size() <= 20
-        && data.understandingLevel in ['developing', 'steady', 'strong', 'mastered']
+        && data.understandingLevel in ['unassessed', 'developing', 'steady', 'strong', 'mastered']
         && data.status is string && data.status.size() >= 1 && data.status.size() <= 20
         && data.status in ['in_progress', 'draft', 'completed']
         && data.createdAt is timestamp
@@ -2743,6 +2743,45 @@ service cloud.firestore {
         && (isOwner() || existing().teacherId == request.auth.uid);
     }
 
+    // Teacher-owned Gmail documentation inbox. Source content is immutable after import;
+    // teachers can only see, file, or ignore messages from their own connected mailbox.
+    match /gmailDocumentationImports/{importId} {
+      allow get: if isValidId(importId)
+        && isVerifiedUser()
+        && resource.data.teacherId == request.auth.uid;
+      allow list: if isVerifiedUser()
+        && resource.data.teacherId == request.auth.uid;
+      allow create: if isValidId(importId)
+        && isActiveStaffWithPerm('canManageIntegrations')
+        && incoming().teacherId == request.auth.uid
+        && incoming().source == 'gmail'
+        && incoming().messageId is string
+        && incoming().messageId.size() >= 1
+        && incoming().messageId.size() <= 200
+        && incoming().body is string
+        && incoming().body.size() <= 30000
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(importId)
+        && isActiveStaffWithPerm('canManageIntegrations')
+        && existing().teacherId == request.auth.uid
+        && incoming().teacherId == existing().teacherId
+        && incoming().messageId == existing().messageId
+        && incoming().body == existing().body
+        && incoming().subject == existing().subject
+        && incoming().from == existing().from
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'matchedStudentId', 'matchedStudentName', 'subjectArea',
+          'classReportId', 'captureSessionId', 'capturedActivityId', 'filedAtIso', 'updatedAt'
+        ])
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(importId)
+        && isActiveStaffWithPerm('canManageIntegrations')
+        && existing().teacherId == request.auth.uid;
+    }
+
     // --- Course Catalogue & Curriculum Assignment Collections ---
 
     match /courseCatalogue/{courseId} {
@@ -3374,6 +3413,27 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(notifId) && isOwner();
+    }
+
+    // Private, per-teacher OAuth credentials. The payload is encrypted server-side;
+    // each teacher can access only their own connection document. Collection listing is denied.
+    match /teacherPrivateIntegrations/{teacherUid} {
+      allow get: if isOwnerId(teacherUid);
+      allow list: if false;
+      allow create, update: if isOwnerId(teacherUid)
+        && incoming().keys().hasAll(['teacherUid', 'provider', 'encryptedBundle', 'connectedEmail', 'connectedAtIso', 'updatedAtIso'])
+        && incoming().keys().hasOnly(['teacherUid', 'provider', 'encryptedBundle', 'connectedEmail', 'connectedAtIso', 'updatedAtIso'])
+        && incoming().teacherUid == request.auth.uid
+        && incoming().provider == 'gmail'
+        && incoming().encryptedBundle is string
+        && incoming().encryptedBundle.size() >= 40
+        && incoming().encryptedBundle.size() <= 20000
+        && incoming().connectedEmail is string
+        && incoming().connectedEmail.size() >= 3
+        && incoming().connectedEmail.size() <= 160
+        && incoming().connectedAtIso is string
+        && incoming().updatedAtIso is string;
+      allow delete: if isOwnerId(teacherUid);
     }
   }
 }

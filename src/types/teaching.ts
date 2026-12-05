@@ -58,6 +58,7 @@ export function formatClassStatusLabel(status: ClassReportStatus): string {
 }
 
 export enum UnderstandingLevel {
+  UNASSESSED = 'unassessed',
   DEVELOPING = 'developing',
   STEADY = 'steady',
   STRONG = 'strong',

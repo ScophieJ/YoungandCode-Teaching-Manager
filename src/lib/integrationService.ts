@@ -306,6 +306,114 @@ export async function fetchMiroBoardSnapshot(
   return data.snapshot;
 }
 
+// --- Teacher-owned Gmail documentation connection ---
+
+export interface GmailConnectionStatus {
+  configured: boolean;
+  connected: boolean;
+  email: string;
+  connectedAtIso: string;
+  requiredEnvVars: string[];
+  scopes: string[];
+}
+
+export interface GeminiDocumentationEmail {
+  id: string;
+  threadId: string;
+  subject: string;
+  from: string;
+  date: string;
+  receivedAt: string;
+  snippet: string;
+  body: string;
+}
+
+export async function fetchGmailConnectionStatus(): Promise<GmailConnectionStatus> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/integrations/gmail/status', { headers });
+  const data = await res.json() as GmailConnectionStatus & { error?: string };
+  if (!res.ok) throw new Error(data.error || 'Unable to check Gmail connection.');
+  return data;
+}
+
+export async function connectGmailViaPopup(): Promise<{ ok: boolean; message: string }> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/integrations/gmail/auth-url', { method: 'POST', headers });
+  const data = await res.json() as { authUrl?: string; error?: string };
+  if (!res.ok || !data.authUrl) throw new Error(data.error || 'Unable to start Google authorization.');
+  return new Promise((resolve) => {
+    const popup = window.open(data.authUrl, 'zetahub_gmail_oauth', 'width=620,height=720,resizable=yes,scrollbars=yes');
+    if (!popup) {
+      resolve({ ok: false, message: 'Your browser blocked the Google sign-in popup. Allow popups and try again.' });
+      return;
+    }
+    let settled = false;
+    const cleanup = () => {
+      window.removeEventListener('message', onMessage);
+      window.clearInterval(pollClosed);
+      window.clearTimeout(timeoutId);
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const msg = event.data as { type?: string; ok?: boolean; message?: string } | null;
+      if (!msg || msg.type !== 'zetahub-gmail-oauth') return;
+      settled = true;
+      cleanup();
+      resolve({ ok: Boolean(msg.ok), message: msg.message || (msg.ok ? 'Gmail connected.' : 'Gmail connection failed.') });
+    };
+    const pollClosed = window.setInterval(() => {
+      if (popup.closed && !settled) {
+        settled = true;
+        cleanup();
+        resolve({ ok: false, message: 'Google authorization window was closed.' });
+      }
+    }, 500);
+    const timeoutId = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        resolve({ ok: false, message: 'Google authorization timed out.' });
+      }
+    }, 180_000);
+    window.addEventListener('message', onMessage);
+  });
+}
+
+export async function disconnectGmailAccount(): Promise<void> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/integrations/gmail/disconnect', { method: 'POST', headers });
+  const data = await res.json().catch(() => ({})) as { error?: string };
+  if (!res.ok) throw new Error(data.error || 'Unable to disconnect Gmail.');
+}
+
+export async function fetchGeminiDocumentationEmails(): Promise<{ email: string; messages: GeminiDocumentationEmail[] }> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/integrations/gmail/documentation', { headers });
+  const data = await res.json() as { email?: string; messages?: GeminiDocumentationEmail[]; error?: string };
+  if (!res.ok) throw new Error(data.error || 'Unable to retrieve Gemini documentation emails.');
+  return { email: data.email || '', messages: Array.isArray(data.messages) ? data.messages : [] };
+}
+
+export async function sendGmailReportEmail(subject: string, bodyText: string): Promise<{ sent: boolean; email: string }> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/integrations/gmail/send', {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subject, bodyText }),
+  });
+  const data = await res.json() as { sent?: boolean; email?: string; error?: string };
+  if (!res.ok) throw new Error(data.error || 'Unable to email this daily report.');
+  return { sent: Boolean(data.sent), email: data.email || '' };
+}
+
+export async function sendGmailConnectionTest(): Promise<{ sent: boolean; email: string }> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/integrations/gmail/send-test', { method: 'POST', headers });
+  const data = await res.json() as { sent?: boolean; email?: string; error?: string };
+  if (!res.ok) throw new Error(data.error || 'Unable to send Gmail test email.');
+  return { sent: Boolean(data.sent), email: data.email || '' };
+}
+
 // --- Gemini AI Analysis of Captured Teaching Activities ---
 
 export async function analyzeCapturedActivitiesWithGemini(input: {

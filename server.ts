@@ -59,6 +59,14 @@ import {
   resolveRequestOrigin,
 } from './server/miroIntegration.ts';
 import {
+  createGmailAuthUrl,
+  disconnectGmail,
+  getGmailConnectionStatus,
+  handleGmailOAuthCallback,
+  listGeminiDocumentationEmails,
+  sendGmailMessage,
+} from './server/gmailIntegration.ts';
+import {
   analyzeCapturedTeachingActivities,
   type CapturedActivityPromptItem,
 } from './server/capturedActivityAnalyzer.ts';
@@ -228,6 +236,98 @@ async function createServer() {
       providerId,
       ...match,
     });
+  });
+
+  // --- Teacher-owned Gmail documentation connection ---
+  app.get('/api/integrations/gmail/status', async (req, res) => {
+    try {
+      const teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
+      res.json(await getGmailConnectionStatus(teacher.uid, teacher.rawToken));
+    } catch (err) {
+      res.status(err instanceof HttpAuthError ? err.statusCode : 400).json({
+        error: err instanceof Error ? err.message : 'Unable to check Gmail connection.',
+      });
+    }
+  });
+
+  app.post('/api/integrations/gmail/auth-url', async (req, res) => {
+    try {
+      const teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
+      const created = createGmailAuthUrl({
+        teacherUid: teacher.uid,
+        teacherEmail: teacher.email || '',
+        firebaseToken: teacher.rawToken,
+        req,
+      });
+      if (!created.ok) {
+        res.status(created.status).json({ error: created.message });
+        return;
+      }
+      res.json({ authUrl: created.authUrl, redirectUri: created.redirectUri });
+    } catch (err) {
+      res.status(err instanceof HttpAuthError ? err.statusCode : 400).json({
+        error: err instanceof Error ? err.message : 'Unable to start Gmail authorization.',
+      });
+    }
+  });
+
+  app.get(['/api/integrations/gmail/callback', '/api/integrations/gmail/callback/'], (req, res) => {
+    void handleGmailOAuthCallback(req, res);
+  });
+
+  app.post('/api/integrations/gmail/disconnect', async (req, res) => {
+    try {
+      const teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
+      res.json(await disconnectGmail(teacher.uid, teacher.rawToken));
+    } catch (err) {
+      res.status(err instanceof HttpAuthError ? err.statusCode : 400).json({
+        error: err instanceof Error ? err.message : 'Unable to disconnect Gmail.',
+      });
+    }
+  });
+
+  app.get('/api/integrations/gmail/documentation', async (req, res) => {
+    try {
+      const teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
+      res.json(await listGeminiDocumentationEmails(teacher.uid, teacher.rawToken));
+    } catch (err) {
+      res.status(err instanceof HttpAuthError ? err.statusCode : 400).json({
+        error: err instanceof Error ? err.message : 'Unable to retrieve Gemini documentation emails.',
+      });
+    }
+  });
+
+  app.post('/api/integrations/gmail/send', async (req, res) => {
+    try {
+      const teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
+      const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim().slice(0, 180) : '';
+      const bodyText = typeof req.body?.bodyText === 'string' ? req.body.bodyText.trim().slice(0, 30000) : '';
+      if (!subject || !bodyText) {
+        res.status(400).json({ error: 'Email subject and report content are required.' });
+        return;
+      }
+      res.json(await sendGmailMessage(teacher.uid, teacher.rawToken, subject, bodyText));
+    } catch (err) {
+      res.status(err instanceof HttpAuthError ? err.statusCode : 400).json({
+        error: err instanceof Error ? err.message : 'Unable to email this daily report.',
+      });
+    }
+  });
+
+  app.post('/api/integrations/gmail/send-test', async (req, res) => {
+    try {
+      const teacher = await verifyStaffAuthorization(req.headers.authorization, 'canManageIntegrations');
+      res.json(await sendGmailMessage(
+        teacher.uid,
+        teacher.rawToken,
+        'ZetaHub Gmail connection test',
+        'Your teacher-specific Gmail connection is working. This message was sent from your own connected account.'
+      ));
+    } catch (err) {
+      res.status(err instanceof HttpAuthError ? err.statusCode : 400).json({
+        error: err instanceof Error ? err.message : 'Unable to send Gmail test message.',
+      });
+    }
   });
 
   // --- Official Miro OAuth 2.0 & Boards API v2 (secrets stay strictly on server) ---

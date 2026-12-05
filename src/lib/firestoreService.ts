@@ -913,6 +913,130 @@ export interface StartClassInput {
   classworkGiven?: string;
   homeworkAssigned?: string;
   status?: ClassReportStatus;
+  understandingLevel?: UnderstandingLevel;
+}
+
+// --- Teacher-owned Gmail documentation imports ---
+
+export interface GmailDocumentationImportInput {
+  messageId: string;
+  threadId: string;
+  subject: string;
+  from: string;
+  date: string;
+  receivedAt: string;
+  snippet: string;
+  body: string;
+}
+
+export interface GmailDocumentationImportRecord extends GmailDocumentationImportInput {
+  id: string;
+  teacherId: string;
+  status: 'pending' | 'filed' | 'ignored';
+  matchedStudentId?: string;
+  matchedStudentName?: string;
+  subjectArea?: Subject;
+  classReportId?: string;
+  captureSessionId?: string;
+  capturedActivityId?: string;
+  importedAtIso: string;
+  filedAtIso?: string;
+}
+
+function gmailImportDocumentId(teacherId: string, messageId: string): string {
+  const safeTeacher = teacherId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 70);
+  const safeMessage = messageId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 70);
+  return `gmail_${safeTeacher}_${safeMessage}`.slice(0, 128);
+}
+
+export async function saveGmailDocumentationImports(
+  teacherId: string,
+  messages: GmailDocumentationImportInput[]
+): Promise<{ saved: number; existing: number }> {
+  let saved = 0;
+  let existing = 0;
+  for (const message of messages.slice(0, 30)) {
+    if (!message.messageId || !(message.body || message.snippet).trim()) continue;
+    const id = gmailImportDocumentId(teacherId, message.messageId);
+    const ref = doc(db, 'gmailDocumentationImports', id);
+    const current = await getDoc(ref);
+    if (current.exists()) {
+      existing += 1;
+      continue;
+    }
+    await setDoc(ref, {
+      teacherId,
+      source: 'gmail',
+      messageId: message.messageId,
+      threadId: message.threadId,
+      subject: message.subject.slice(0, 300),
+      from: message.from.slice(0, 300),
+      date: message.date.slice(0, 160),
+      receivedAt: message.receivedAt.slice(0, 40),
+      snippet: message.snippet.slice(0, 1200),
+      body: (message.body || message.snippet).slice(0, 30000),
+      status: 'pending',
+      importedAtIso: new Date().toISOString(),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    saved += 1;
+  }
+  return { saved, existing };
+}
+
+export async function fetchApprovedAiReportsForTeacher(
+  teacherId: string
+): Promise<ApprovedAiReport[]> {
+  const snap = await getDocs(query(
+    collection(db, 'aiReports'),
+    where('teacherId', '==', teacherId),
+    limit(100)
+  ));
+  return snap.docs.map((item) => ({ id: item.id, ...item.data() }) as ApprovedAiReport);
+}
+
+export async function fetchCapturedActivitiesForSession(
+  teacherId: string,
+  captureSessionId: string
+): Promise<CapturedActivity[]> {
+  const snap = await getDocs(query(
+    collection(db, 'capturedActivities'),
+    where('teacherId', '==', teacherId),
+    where('captureSessionId', '==', captureSessionId),
+    limit(50)
+  ));
+  return snap.docs.map((item) => ({ id: item.id, ...item.data() }) as CapturedActivity);
+}
+
+export async function fetchGmailDocumentationImports(
+  teacherId: string
+): Promise<GmailDocumentationImportRecord[]> {
+  const snap = await getDocs(query(
+    collection(db, 'gmailDocumentationImports'),
+    where('teacherId', '==', teacherId),
+    limit(100)
+  ));
+  return snap.docs
+    .map((item) => ({ id: item.id, ...item.data() }) as GmailDocumentationImportRecord)
+    .sort((a, b) => b.importedAtIso.localeCompare(a.importedAtIso));
+}
+
+export async function updateGmailDocumentationImport(
+  importId: string,
+  input: {
+    status?: 'pending' | 'filed' | 'ignored';
+    matchedStudentId?: string;
+    matchedStudentName?: string;
+    subjectArea?: Subject;
+    classReportId?: string;
+    captureSessionId?: string;
+    capturedActivityId?: string;
+  }
+): Promise<void> {
+  const payload: Record<string, unknown> = { ...input, updatedAt: serverTimestamp() };
+  if (input.status === 'filed') payload.filedAtIso = new Date().toISOString();
+  await updateDoc(doc(db, 'gmailDocumentationImports', importId), payload);
 }
 
 export async function startClassSession(teacherId: string, input: StartClassInput): Promise<string> {
@@ -952,7 +1076,7 @@ export async function startClassSession(teacherId: string, input: StartClassInpu
       recommendationsNextFocus: '',
       notes: '',
       progressNotes: '',
-      understandingLevel: UnderstandingLevel.STEADY,
+      understandingLevel: input.understandingLevel ?? UnderstandingLevel.STEADY,
       status: input.status ?? ClassReportStatus.IN_PROGRESS,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),

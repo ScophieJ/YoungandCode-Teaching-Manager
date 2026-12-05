@@ -791,6 +791,7 @@ export function ClassReportEditorView({
                 }
                 className={INPUT_CLASS}
               >
+                <option value={UnderstandingLevel.UNASSESSED}>Not assessed yet</option>
                 <option value={UnderstandingLevel.DEVELOPING}>
                   Developing — Needs more practice
                 </option>

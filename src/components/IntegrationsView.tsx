@@ -9,6 +9,7 @@ import {
   KeyRound,
   Layers,
   Link2,
+  Mail,
   Lock,
   Pin,
   PinOff,
@@ -71,8 +72,9 @@ import {
 import { ConfirmDialog } from './ConfirmDialog';
 import { IntegrationIcon } from './IntegrationIcon';
 import { MiroWorkspacePanel } from './MiroWorkspacePanel';
+import { GmailDocumentationPanel } from './GmailDocumentationPanel';
 
-type IntegrationsSubTab = 'catalog' | 'miro' | 'config';
+type IntegrationsSubTab = 'catalog' | 'miro' | 'gmail' | 'config';
 
 interface IntegrationsViewProps {
   teacherId: string;
@@ -651,6 +653,11 @@ export function IntegrationsView({
               icon: Layers,
             },
             {
+              id: 'gmail' as const,
+              label: 'Gmail Documentation',
+              icon: Mail,
+            },
+            {
               id: 'config' as const,
               label: 'Configuration & Architecture',
               icon: Server,
@@ -1167,6 +1174,9 @@ export function IntegrationsView({
           onStartClassWithBoard={onStartClassWithBoard}
         />
       )}
+
+      {/* SUB-TAB: TEACHER-OWNED GMAIL DOCUMENTATION */}
+      {subTab === 'gmail' && <GmailDocumentationPanel teacherId={teacherId} students={students} />}
 
       {/* SUB-TAB 3: CONFIGURATION & OPTIONAL ENVIRONMENT ARCHITECTURE */}
       {subTab === 'config' && (
