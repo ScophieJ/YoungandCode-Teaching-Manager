@@ -913,6 +913,7 @@ export interface StartClassInput {
   classworkGiven?: string;
   homeworkAssigned?: string;
   status?: ClassReportStatus;
+  understandingLevel?: UnderstandingLevel;
 }
 
 // --- Teacher-owned Gmail documentation imports ---
