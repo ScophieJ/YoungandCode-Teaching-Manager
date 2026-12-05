@@ -10,7 +10,7 @@ import {
   type GeminiDocumentationEmail,
 } from '../lib/integrationService';
 import { createCaptureSession, createCapturedActivity, fetchGmailDocumentationImports, saveGmailDocumentationImports, startClassSession, updateGmailDocumentationImport, type GmailDocumentationImportRecord } from '../lib/firestoreService';
-import { CapturePhase, CaptureSessionStatus, CapturedSourceType, ClassReportStatus, Subject, type Student } from '../types/teaching';
+import { CapturePhase, CaptureSessionStatus, CapturedSourceType, ClassReportStatus, StudentStatus, Subject, type Student } from '../types/teaching';
 
 interface GmailDocumentationPanelProps { teacherId: string; students: Student[]; }
 function normName(v: string) { return v.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -100,7 +100,7 @@ export function GmailDocumentationPanel({ teacherId, students }: GmailDocumentat
   };
 
   const fileItem = async (item: GmailDocumentationImportRecord, studentId: string, subjectArea: Subject) => {
-    const student = students.find(s => s.id === studentId && s.status === 'active');
+    const student = students.find(s => s.id === studentId && s.status === StudentStatus.ACTIVE);
     if (!student) return;
     setBusy(item.id); setError(''); setNotice('');
     try {
@@ -202,7 +202,7 @@ export function GmailDocumentationPanel({ teacherId, students }: GmailDocumentat
       {messages.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2"><h3 className="font-bold text-slate-900 dark:text-white">Retrieved email preview</h3><span className="text-xs text-slate-500">{messages.length} messages</span></div>
-          <div className="rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-950/20 dark:border-blue-900 p-3 text-xs text-blue-800 dark:text-blue-200 flex items-start gap-2"><ShieldCheck className="w-4 h-4 shrink-0" />These are previews only. They have not yet been filed into student documentation or used to generate daily reports.</div>
+          <div className="rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-950/20 dark:border-blue-900 p-3 text-xs text-blue-800 dark:text-blue-200 flex items-start gap-2"><ShieldCheck className="w-4 h-4 shrink-0" />These raw email previews are also saved in your private teacher inbox. Use Needs filing above to attach them to a student record.</div>
           {messages.map((message) => (
             <article key={message.id} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#14192B] p-4 space-y-2">
               <h4 className="font-semibold text-sm text-slate-900 dark:text-white">{message.subject || 'No subject'}</h4>
