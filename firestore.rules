@@ -1712,7 +1712,7 @@ service cloud.firestore {
             && existing().email == request.auth.token.email.lower()
           )
         );
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (
           isVerifiedUser()
           && request.auth.token.email is string
@@ -1784,7 +1784,7 @@ service cloud.firestore {
           || (isActiveParentUser() && existing().generatedByUid == request.auth.uid)
           || codeHash.matches('^[a-f0-9]{64}$')
         );
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (isVerifiedUser() && hasAdminAccess(resource.data))
         || (isVerifiedUser() && resource.data.generatedByUid == request.auth.uid);
       allow create: if isValidId(codeHash)
@@ -1856,7 +1856,7 @@ service cloud.firestore {
     match /studentInvites/{inviteCode} {
       // Legacy plaintext student invites locked down in favor of hashed learnerAccessCodes
       allow get: if isValidId(inviteCode) && isOwner();
-      allow list: if isBootstrapOwner();
+      allow list: if isOwner();
       allow create, update, delete: if false;
     }
 
@@ -1868,7 +1868,7 @@ service cloud.firestore {
           || existing().requesterUid == request.auth.uid
           || existing().teacherId == request.auth.uid
         );
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (
           isVerifiedUser()
           && (
@@ -1918,7 +1918,7 @@ service cloud.firestore {
           || (existing().audience == 'student' && hasLearnerAccess(existing()))
           || (existing().audience == 'teachers' && isActiveStaff())
         );
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (
           isVerifiedUser()
           && (
@@ -1977,7 +1977,7 @@ service cloud.firestore {
 
     match /auditLogs/{logId} {
       allow get: if isValidId(logId) && isOwner();
-      allow list: if isBootstrapOwner();
+      allow list: if isOwner();
       allow create: if isValidId(logId)
         && isVerifiedUser()
         && isValidAuditLog(incoming())
@@ -1994,7 +1994,7 @@ service cloud.firestore {
 
     match /teachers/{teacherId} {
       allow get: if isValidId(teacherId) && (isOwnerId(teacherId) || isOwner());
-      allow list: if isBootstrapOwner();
+      allow list: if isOwner();
       allow create: if isValidId(teacherId)
         && isOwnerId(teacherId)
         && isActiveStaff()
@@ -2751,7 +2751,7 @@ service cloud.firestore {
       allow get: if isValidId(courseId)
         && isVerifiedUser()
         && (isActiveStaff() || isActiveAdminWithScope('canManageCourses') || resource.data.visibility == 'catalog');
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (isVerifiedUser() && resource.data.visibility == 'catalog');
       allow create: if isValidId(courseId)
         && isVerifiedUser()
@@ -2792,7 +2792,7 @@ service cloud.firestore {
       allow get: if isValidId(templateId)
         && isVerifiedUser()
         && (isActiveStaff() || isActiveAdminWithScope('canManageCourses') || resource.data.visibility == 'catalog');
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (isVerifiedUser() && resource.data.visibility == 'catalog');
       allow create: if isValidId(templateId)
         && isVerifiedUser()
@@ -3051,7 +3051,7 @@ service cloud.firestore {
       allow get: if isValidId(courseId)
         && isVerifiedUser()
         && (isOwnerOrAdminScope('canManagePricing') || existing().visibility == 'catalog');
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (isVerifiedUser() && resource.data.visibility == 'catalog');
       allow create: if isValidId(courseId)
         && isOwnerOrAdminScope('canManagePricing')
@@ -3074,7 +3074,7 @@ service cloud.firestore {
 
     match /pricingHistory/{historyId} {
       allow get: if isValidId(historyId) && isOwnerOrAdminScope('canManagePricing');
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (isVerifiedUser() && hasAdminAccess(resource.data));
       allow create: if isValidId(historyId)
         && isOwnerOrAdminScope('canManagePricing')
@@ -3094,7 +3094,7 @@ service cloud.firestore {
       allow get: if isValidId(agreementId)
         && isVerifiedUser()
         && (isOwnerOrAdminScope('canManagePayments') || existing().parentUid == request.auth.uid);
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (isVerifiedUser() && (resource.data.parentUid == request.auth.uid || hasAdminAccess(resource.data)));
       allow create: if isValidId(agreementId)
         && isVerifiedUser()
@@ -3161,7 +3161,7 @@ service cloud.firestore {
       allow get: if isValidId(txId)
         && isVerifiedUser()
         && (isOwnerOrAdminScope('canManagePayments') || existing().parentUid == request.auth.uid);
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (isVerifiedUser() && (resource.data.parentUid == request.auth.uid || hasAdminAccess(resource.data)));
       allow create: if isValidId(txId)
         && isVerifiedUser()
@@ -3236,7 +3236,7 @@ service cloud.firestore {
       allow get: if isValidId(notifId)
         && isVerifiedUser()
         && (isOwner() || existing().parentUid == request.auth.uid);
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (isVerifiedUser() && resource.data.parentUid == request.auth.uid);
       allow create: if isValidId(notifId)
         && isVerifiedUser()
@@ -3293,7 +3293,7 @@ service cloud.firestore {
           existing().applicantUid == request.auth.uid
           || isOwnerOrAdminScope('canManageTeachers')
         );
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (
           isVerifiedUser()
           && (
@@ -3341,7 +3341,7 @@ service cloud.firestore {
       allow get: if isValidId(notifId)
         && isVerifiedUser()
         && (isOwner() || (isActiveAdmin() && hasAdminAccess(existing())));
-      allow list: if isBootstrapOwner()
+      allow list: if isOwner()
         || (isVerifiedUser() && hasAdminAccess(resource.data));
       allow create: if isValidId(notifId)
         && isVerifiedUser()
