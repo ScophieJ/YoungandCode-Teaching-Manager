@@ -109,9 +109,9 @@ export function getIntegrationCapabilitiesSnapshot(
       authMode: 'oauth',
       optional: true,
       configured:
-        hasEnv('GOOGLE_OAUTH_CLIENT_ID') && hasEnv('GOOGLE_OAUTH_CLIENT_SECRET'),
+        hasEnv('GOOGLE_OAUTH_CLIENT_ID') && hasEnv('GOOGLE_OAUTH_CLIENT_SECRET') && hasEnv('INTEGRATION_TOKEN_SECRET'),
       webhookConfigured: false,
-      requiredEnvVars: ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET'],
+      requiredEnvVars: ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'INTEGRATION_TOKEN_SECRET'],
       webhookPath: null,
       redirectPath: '/api/integrations/google/callback',
       redirectUriHint: buildUrl('/api/integrations/google/callback'),
