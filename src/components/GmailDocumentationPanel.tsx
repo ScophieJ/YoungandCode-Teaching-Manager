@@ -6,12 +6,13 @@ import {
   fetchGeminiDocumentationEmails,
   fetchGmailConnectionStatus,
   sendGmailConnectionTest,
+  sendGmailReportEmail,
   analyzeCapturedActivitiesWithGemini,
   type GmailConnectionStatus,
   type GeminiDocumentationEmail,
 } from '../lib/integrationService';
-import { createCaptureSession, createCapturedActivity, fetchCapturedActivitiesForSession, fetchGmailDocumentationImports, saveGmailDocumentationImports, startClassSession, updateClassReport, updateGmailDocumentationImport, type GmailDocumentationImportRecord } from '../lib/firestoreService';
-import { CapturePhase, CaptureSessionStatus, CapturedSourceType, ClassReportStatus, StudentStatus, Subject, UnderstandingLevel, type Student } from '../types/teaching';
+import { createCaptureSession, createCapturedActivity, fetchApprovedAiReportsForTeacher, fetchCapturedActivitiesForSession, fetchGmailDocumentationImports, saveGmailDocumentationImports, startClassSession, updateClassReport, updateGmailDocumentationImport, type GmailDocumentationImportRecord } from '../lib/firestoreService';
+import { CapturePhase, CaptureSessionStatus, CapturedSourceType, ClassReportStatus, StudentStatus, Subject, UnderstandingLevel, type ApprovedAiReport, type Student } from '../types/teaching';
 
 interface GmailDocumentationPanelProps { teacherId: string; students: Student[]; }
 function normName(v: string) { return v.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -39,12 +40,14 @@ export function GmailDocumentationPanel({ teacherId, students }: GmailDocumentat
   const [status, setStatus] = useState<GmailConnectionStatus | null>(null);
   const [messages, setMessages] = useState<GeminiDocumentationEmail[]>([]);
   const [imports, setImports] = useState<GmailDocumentationImportRecord[]>([]);
+  const [approvedReports, setApprovedReports] = useState<ApprovedAiReport[]>([]);
+  const [emailedReportIds, setEmailedReportIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
-  const refreshImports = useCallback(async () => { setImports(await fetchGmailDocumentationImports(teacherId)); }, [teacherId]);
+  const refreshImports = useCallback(async () => { const [saved, reports] = await Promise.all([fetchGmailDocumentationImports(teacherId), fetchApprovedAiReportsForTeacher(teacherId)]); setImports(saved); setApprovedReports(reports); }, [teacherId]);
 
   const refreshStatus = useCallback(async () => {
     setLoading(true);
@@ -156,6 +159,60 @@ export function GmailDocumentationPanel({ teacherId, students }: GmailDocumentat
     } finally { setBusy(null); }
   };
 
+  const emailApprovedReport = async (item: GmailDocumentationImportRecord) => {
+    const report = approvedReports.find(r => r.classReportId === item.classReportId && r.status === 'approved');
+    if (!report) return;
+    setBusy('email-' + item.id); setError(''); setNotice('');
+    try {
+      const sections = [
+        'DAILY CLASS REPORT',
+        'Student: ' + report.studentName,
+        'Subject: ' + report.subject,
+        'Lesson: ' + report.lessonTopic,
+        'Date and duration: ' + report.dateAndDuration,
+        '',
+        'LEARNING OBJECTIVES COVERED',
+        report.learningObjectivesCovered,
+        '',
+        'CONCEPTS TAUGHT',
+        report.conceptsTaught,
+        '',
+        'ACTIVITIES AND EXERCISES',
+        report.activitiesAndExercisesCompleted,
+        '',
+        'STUDENT PARTICIPATION',
+        report.studentParticipation,
+        '',
+        'DEMONSTRATED UNDERSTANDING',
+        report.demonstratedUnderstanding,
+        '',
+        'AREAS REQUIRING IMPROVEMENT',
+        report.areasRequiringImprovement,
+        '',
+        'CHALLENGES',
+        report.challengesEncountered,
+        '',
+        'HOMEWORK',
+        report.homeworkAssigned,
+        '',
+        'TEACHER OBSERVATIONS',
+        report.teacherObservations,
+        '',
+        'RECOMMENDED NEXT STEPS',
+        report.recommendedNextSteps,
+        '',
+        'ORIGINAL GEMINI CLASS DOCUMENTATION',
+        item.body || item.snippet,
+      ];
+      const subject = report.studentName + ' - Daily Class Report - ' + report.sessionDate;
+      const result = await sendGmailReportEmail(subject, sections.join('\n'));
+      setEmailedReportIds(prev => prev.includes(item.id) ? prev : [...prev, item.id]);
+      setNotice('Approved daily report and original Gemini documentation emailed to ' + result.email + '.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to email the approved daily report.');
+    } finally { setBusy(null); }
+  };
+
   const ignoreItem = async (item: GmailDocumentationImportRecord) => { setBusy(item.id); try { await updateGmailDocumentationImport(item.id, { status:'ignored' }); await refreshImports(); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update this email.'); } finally { setBusy(null); } };
 
   const sendTest = async () => {
@@ -228,7 +285,7 @@ export function GmailDocumentationPanel({ teacherId, students }: GmailDocumentat
         {imports.filter(item => item.status === 'pending').map(item => <GmailImportCard key={item.id} item={item} students={students.filter(s => s.status === 'active')} busy={busy === item.id} onFile={(sid, sub) => void fileItem(item, sid, sub)} onIgnore={() => void ignoreItem(item)} />)}
       </section>}
       {imports.some(item => item.status === 'filed') && <section className="space-y-2"><h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2"><FileCheck2 className="w-4 h-4" />Filed documentation</h3>
-        {imports.filter(item => item.status === 'filed').slice(0,8).map(item => <div key={item.id} className="rounded-xl border border-emerald-200 dark:border-emerald-900 p-3"><p className="text-sm font-semibold">{item.subject}</p><p className="text-xs text-slate-500 mt-1">{item.matchedStudentName} · {item.subjectArea} · {item.date}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-emerald-700">Saved in Class Documentation</span><button type="button" onClick={() => void prepareDailyReportDraft(item)} disabled={busy !== null} className="rounded-lg bg-[#6D28D9] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === 'draft-' + item.id ? 'Preparing…' : 'Prepare daily report draft'}</button></div></div>)}
+        {imports.filter(item => item.status === 'filed').slice(0,8).map(item => { const approved = approvedReports.some(r => r.classReportId === item.classReportId && r.status === 'approved'); return <div key={item.id} className="rounded-xl border border-emerald-200 dark:border-emerald-900 p-3"><p className="text-sm font-semibold">{item.subject}</p><p className="text-xs text-slate-500 mt-1">{item.matchedStudentName} · {item.subjectArea} · {item.date}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-emerald-700">Saved in Class Documentation</span><button type="button" onClick={() => void prepareDailyReportDraft(item)} disabled={busy !== null} className="rounded-lg bg-[#6D28D9] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === 'draft-' + item.id ? 'Preparing…' : 'Prepare daily report draft'}</button>{approved && <button type="button" onClick={() => void emailApprovedReport(item)} disabled={busy !== null || emailedReportIds.includes(item.id)} className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold disabled:opacity-50">{busy === 'email-' + item.id ? 'Sending…' : emailedReportIds.includes(item.id) ? 'Report emailed' : 'Email approved report'}</button>}</div></div>; })}
       </section>}
 
       {messages.length > 0 && (
