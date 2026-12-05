@@ -1611,7 +1611,8 @@ service cloud.firestore {
         || (isActiveAdminWithScope('canManageStudents') && resource.data.role in ['student', 'parent'])
         || (isActiveAdminWithScope('canManageTeachers') && resource.data.role == 'teacher')
       );
-      allow list: if isBootstrapOwner()
+      // Active Owners need directory-wide visibility to manage staff roles and permissions.
+      allow list: if isOwner()
         || (isVerifiedUser() && resource.data.uid == request.auth.uid);
       allow create: if isValidId(uid)
         && isVerifiedUser()
