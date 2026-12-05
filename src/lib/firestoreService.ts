@@ -936,6 +936,7 @@ export interface GmailDocumentationImportRecord extends GmailDocumentationImport
   matchedStudentName?: string;
   subjectArea?: Subject;
   classReportId?: string;
+  captureSessionId?: string;
   capturedActivityId?: string;
   importedAtIso: string;
   filedAtIso?: string;
@@ -954,7 +955,7 @@ export async function saveGmailDocumentationImports(
   let saved = 0;
   let existing = 0;
   for (const message of messages.slice(0, 30)) {
-    if (!message.messageId || !message.body.trim()) continue;
+    if (!message.messageId || !(message.body || message.snippet).trim()) continue;
     const id = gmailImportDocumentId(teacherId, message.messageId);
     const ref = doc(db, 'gmailDocumentationImports', id);
     const current = await getDoc(ref);
@@ -972,7 +973,7 @@ export async function saveGmailDocumentationImports(
       date: message.date.slice(0, 160),
       receivedAt: message.receivedAt.slice(0, 40),
       snippet: message.snippet.slice(0, 1200),
-      body: message.body.slice(0, 30000),
+      body: (message.body || message.snippet).slice(0, 30000),
       status: 'pending',
       importedAtIso: new Date().toISOString(),
       createdAt: serverTimestamp(),
