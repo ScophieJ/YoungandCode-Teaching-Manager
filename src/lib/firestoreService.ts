@@ -999,19 +999,18 @@ export async function fetchGmailDocumentationImports(
 export async function updateGmailDocumentationImport(
   importId: string,
   input: {
-    status: 'filed' | 'ignored';
+    status?: 'pending' | 'filed' | 'ignored';
     matchedStudentId?: string;
     matchedStudentName?: string;
     subjectArea?: Subject;
     classReportId?: string;
+    captureSessionId?: string;
     capturedActivityId?: string;
   }
 ): Promise<void> {
-  await updateDoc(doc(db, 'gmailDocumentationImports', importId), {
-    ...input,
-    filedAtIso: input.status === 'filed' ? new Date().toISOString() : '',
-    updatedAt: serverTimestamp(),
-  });
+  const payload: Record<string, unknown> = { ...input, updatedAt: serverTimestamp() };
+  if (input.status === 'filed') payload.filedAtIso = new Date().toISOString();
+  await updateDoc(doc(db, 'gmailDocumentationImports', importId), payload);
 }
 
 export async function startClassSession(teacherId: string, input: StartClassInput): Promise<string> {
