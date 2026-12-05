@@ -6,10 +6,11 @@ import {
   fetchGeminiDocumentationEmails,
   fetchGmailConnectionStatus,
   sendGmailConnectionTest,
+  analyzeCapturedActivitiesWithGemini,
   type GmailConnectionStatus,
   type GeminiDocumentationEmail,
 } from '../lib/integrationService';
-import { createCaptureSession, createCapturedActivity, fetchGmailDocumentationImports, saveGmailDocumentationImports, startClassSession, updateGmailDocumentationImport, type GmailDocumentationImportRecord } from '../lib/firestoreService';
+import { createCaptureSession, createCapturedActivity, fetchCapturedActivitiesForSession, fetchGmailDocumentationImports, saveGmailDocumentationImports, startClassSession, updateClassReport, updateGmailDocumentationImport, type GmailDocumentationImportRecord } from '../lib/firestoreService';
 import { CapturePhase, CaptureSessionStatus, CapturedSourceType, ClassReportStatus, StudentStatus, Subject, type Student } from '../types/teaching';
 
 interface GmailDocumentationPanelProps { teacherId: string; students: Student[]; }
@@ -124,6 +125,37 @@ export function GmailDocumentationPanel({ teacherId, students }: GmailDocumentat
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to file documentation. You can retry.'); await refreshImports().catch(() => undefined); }
     finally { setBusy(null); }
   };
+  const prepareDailyReportDraft = async (item: GmailDocumentationImportRecord) => {
+    if (!item.classReportId || !item.captureSessionId || !item.matchedStudentName || !item.subjectArea) return;
+    setBusy('draft-' + item.id); setError(''); setNotice('');
+    try {
+      const activities = await fetchCapturedActivitiesForSession(teacherId, item.captureSessionId);
+      if (activities.length === 0) throw new Error('No saved Gemini evidence was found for this class.');
+      const draft = await analyzeCapturedActivitiesWithGemini({
+        studentName: item.matchedStudentName,
+        subject: item.subjectArea,
+        topic: topicFromEmail(item.subject),
+        sessionDate: emailDate(item),
+        durationMinutes: 0,
+        activities,
+      });
+      await updateClassReport(item.classReportId, {
+        objectivesCovered: draft.topicsCovered,
+        conceptsTaught: draft.conceptsExplained,
+        activitiesCompleted: draft.activitiesPerformed,
+        practicalExercisesPerformed: draft.examplesAndExercisesCompleted,
+        studentParticipation: draft.studentContributionsAndResponses,
+        understoodWell: draft.evidenceOfUnderstanding,
+        struggledWith: draft.areasRequiringFurtherAttention,
+        homeworkAssigned: draft.homeworkAndNextSteps,
+        teacherObservations: draft.evidenceLimitationsNote,
+      });
+      setNotice('AI prepared a daily class-report draft for ' + item.matchedStudentName + '. It is saved for teacher review; it has not been approved or emailed.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to prepare the daily report draft.');
+    } finally { setBusy(null); }
+  };
+
   const ignoreItem = async (item: GmailDocumentationImportRecord) => { setBusy(item.id); try { await updateGmailDocumentationImport(item.id, { status:'ignored' }); await refreshImports(); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update this email.'); } finally { setBusy(null); } };
 
   const sendTest = async () => {
@@ -196,7 +228,7 @@ export function GmailDocumentationPanel({ teacherId, students }: GmailDocumentat
         {imports.filter(item => item.status === 'pending').map(item => <GmailImportCard key={item.id} item={item} students={students.filter(s => s.status === 'active')} busy={busy === item.id} onFile={(sid, sub) => void fileItem(item, sid, sub)} onIgnore={() => void ignoreItem(item)} />)}
       </section>}
       {imports.some(item => item.status === 'filed') && <section className="space-y-2"><h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2"><FileCheck2 className="w-4 h-4" />Filed documentation</h3>
-        {imports.filter(item => item.status === 'filed').slice(0,8).map(item => <div key={item.id} className="rounded-xl border border-emerald-200 dark:border-emerald-900 p-3"><p className="text-sm font-semibold">{item.subject}</p><p className="text-xs text-slate-500 mt-1">{item.matchedStudentName} · {item.subjectArea} · {item.date}</p><p className="text-xs text-emerald-700 mt-1">Saved in Class Documentation</p></div>)}
+        {imports.filter(item => item.status === 'filed').slice(0,8).map(item => <div key={item.id} className="rounded-xl border border-emerald-200 dark:border-emerald-900 p-3"><p className="text-sm font-semibold">{item.subject}</p><p className="text-xs text-slate-500 mt-1">{item.matchedStudentName} · {item.subjectArea} · {item.date}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-emerald-700">Saved in Class Documentation</span><button type="button" onClick={() => void prepareDailyReportDraft(item)} disabled={busy !== null} className="rounded-lg bg-[#6D28D9] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === 'draft-' + item.id ? 'Preparing…' : 'Prepare daily report draft'}</button></div></div>)}
       </section>}
 
       {messages.length > 0 && (
