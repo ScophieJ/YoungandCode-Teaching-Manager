@@ -57,7 +57,7 @@ export function GmailDocumentationPanel({ teacherId, students }: GmailDocumentat
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshImports]);
 
   useEffect(() => { void refreshStatus(); }, [refreshStatus]);
 
