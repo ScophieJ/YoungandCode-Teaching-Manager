@@ -104,7 +104,7 @@ export function getIntegrationCapabilitiesSnapshot(
     },
     {
       key: 'google_workspace',
-      label: 'Google Workspace (Classroom, Docs, Meet, Drive)',
+      label: 'Google Workspace & Teacher Gmail (Classroom, Docs, Meet, Drive)',
       categoryLabel: 'LMS, Docs & Video Conferencing',
       authMode: 'oauth',
       optional: true,
@@ -124,11 +124,12 @@ export function getIntegrationCapabilitiesSnapshot(
       ],
       setupInstructions: [
         'Separate from Firebase teacher sign-in: Google Sign-In already works without these credentials.',
-        'To enable automated Classroom/Docs/Meet API retrieval, configure GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET with Google Cloud OAuth 2.0 credentials.',
-        'Until configured, attach Google Docs/Meet/Classroom links via Direct Link and import transcripts or notes manually in Activity Capture.',
+        'To enable teacher-owned Gmail documentation retrieval and sending, configure GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, and INTEGRATION_TOKEN_SECRET on the server.',
+        'Each teacher authorizes their own Google account. Gmail access is stored encrypted under that teacher UID; no shared mailbox is used.',
+        'Gmail retrieval requires Gmail API enabled, OAuth consent configuration, and Google approval for restricted Gmail read scope where applicable.',
       ],
       notes:
-        'Direct links and teacher-imported transcripts/notes work without credentials. Automated API sync activates once Google Workspace OAuth credentials are configured.',
+        'Teacher-specific Gmail OAuth routes retrieve matching Gemini/Meet documentation emails and can send a connection test. Automatic report filing and scheduled polling are separate follow-on work.'
     },
     {
       key: 'youtube',
