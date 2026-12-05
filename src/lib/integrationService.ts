@@ -394,6 +394,18 @@ export async function fetchGeminiDocumentationEmails(): Promise<{ email: string;
   return { email: data.email || '', messages: Array.isArray(data.messages) ? data.messages : [] };
 }
 
+export async function sendGmailReportEmail(subject: string, bodyText: string): Promise<{ sent: boolean; email: string }> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/integrations/gmail/send', {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subject, bodyText }),
+  });
+  const data = await res.json() as { sent?: boolean; email?: string; error?: string };
+  if (!res.ok) throw new Error(data.error || 'Unable to email this daily report.');
+  return { sent: Boolean(data.sent), email: data.email || '' };
+}
+
 export async function sendGmailConnectionTest(): Promise<{ sent: boolean; email: string }> {
   const headers = await getAuthHeaders();
   const res = await fetch('/api/integrations/gmail/send-test', { method: 'POST', headers });
