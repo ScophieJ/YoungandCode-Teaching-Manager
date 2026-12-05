@@ -2743,6 +2743,45 @@ service cloud.firestore {
         && (isOwner() || existing().teacherId == request.auth.uid);
     }
 
+    // Teacher-owned Gmail documentation inbox. Source content is immutable after import;
+    // teachers can only see, file, or ignore messages from their own connected mailbox.
+    match /gmailDocumentationImports/{importId} {
+      allow get: if isValidId(importId)
+        && isVerifiedUser()
+        && resource.data.teacherId == request.auth.uid;
+      allow list: if isVerifiedUser()
+        && resource.data.teacherId == request.auth.uid;
+      allow create: if isValidId(importId)
+        && isActiveStaffWithPerm('canManageIntegrations')
+        && incoming().teacherId == request.auth.uid
+        && incoming().source == 'gmail'
+        && incoming().messageId is string
+        && incoming().messageId.size() >= 1
+        && incoming().messageId.size() <= 200
+        && incoming().body is string
+        && incoming().body.size() <= 30000
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(importId)
+        && isActiveStaffWithPerm('canManageIntegrations')
+        && existing().teacherId == request.auth.uid
+        && incoming().teacherId == existing().teacherId
+        && incoming().messageId == existing().messageId
+        && incoming().body == existing().body
+        && incoming().subject == existing().subject
+        && incoming().from == existing().from
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'matchedStudentId', 'matchedStudentName', 'subjectArea',
+          'classReportId', 'capturedActivityId', 'filedAtIso', 'updatedAt'
+        ])
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(importId)
+        && isActiveStaffWithPerm('canManageIntegrations')
+        && existing().teacherId == request.auth.uid;
+    }
+
     // --- Course Catalogue & Curriculum Assignment Collections ---
 
     match /courseCatalogue/{courseId} {
