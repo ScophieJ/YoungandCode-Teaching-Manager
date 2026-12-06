@@ -241,6 +241,12 @@ export function buildMonthlyReportPdfDocument(
   drawFieldBlock('Skills and Concepts Introduced', report.skillsAndConceptsIntroduced);
   drawFieldBlock('Practical Activities and Projects Completed', report.practicalActivitiesAndProjects);
   drawFieldBlock('Learning Objectives Achieved', report.learningObjectivesAchieved);
+  if (report.curriculumComparisonSummary?.trim()) {
+    drawFieldBlock(
+      'Curriculum Alignment & Plan vs. Actual Comparison',
+      report.curriculumComparisonSummary
+    );
+  }
 
   // Section C: Academic Performance
   drawSectionHeading('C', 'Academic Performance', [79, 70, 229]);

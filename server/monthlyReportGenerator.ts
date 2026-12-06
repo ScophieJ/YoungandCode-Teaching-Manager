@@ -112,6 +112,42 @@ export interface MonthlyReportSourcePayload {
     areasForImprovement: string;
     studentWorkSummary: string;
   }>;
+  curriculumComparisonSummary?: string;
+  curriculumComparison?: {
+    activeCurriculaCount: number;
+    overallPlannedInMonthCount: number;
+    overallCompletedInMonthCount: number;
+    overallOverdueOrUncompletedCount: number;
+    courses: Array<{
+      courseTitle: string;
+      subject: string;
+      durationMonths?: number;
+      startDateIso?: string;
+      expectedCompletionDateIso?: string;
+      progressPercent: number;
+      plannedProgressPercent: number;
+      completedTopicsTotal: number;
+      totalTopicsCount: number;
+      plannedTopicsInMonth: Array<{
+        title: string;
+        targetDateIso: string;
+        topicKind: string;
+        completed: boolean;
+      }>;
+      completedTopicsInMonth: Array<{
+        title: string;
+        dateIso: string;
+        topicKind: string;
+        assessmentScore?: string;
+        assessmentOutcome?: string;
+      }>;
+      uncompletedScheduledTopicsInOrBeforeMonth: Array<{
+        title: string;
+        targetDateIso: string;
+        status: string;
+      }>;
+    }>;
+  };
 }
 
 export interface GeneratedMonthlySubjectAssessment {
@@ -157,6 +193,7 @@ export interface GeneratedMonthlyReportPayload {
   progressMadeDuringMonth: string;
   recommendedTeachingApproachAndTargets: string;
   conclusion: string;
+  curriculumComparisonSummary?: string;
 }
 
 const LIMITS = {
@@ -187,6 +224,7 @@ const LIMITS = {
   progressMadeDuringMonth: 3500,
   recommendedTeachingApproachAndTargets: 3500,
   conclusion: 3000,
+  curriculumComparisonSummary: 3500,
 } as const;
 
 function clamp(value: string | undefined, max: number): string {
@@ -211,6 +249,7 @@ const SYSTEM_INSTRUCTION = [
   '    - Technology criteria: hands-on digital/coding execution, logical & computational thinking, debugging/troubleshooting resilience, and practical project application.',
   '    Never evaluate Mathematics and Technology with identical generic criteria.',
   '11. If completedClasses is empty (0 completed classes), clearly state in the sections that no completed class sessions were documented for this reporting month, summarize only actual recorded homework if any exists, and do NOT invent any class sessions.',
+  '12. When curriculumComparison or curriculumComparisonSummary is present, populate curriculumComparisonSummary with a concise, factual Plan-vs-Actual alignment evaluation for reportingMonthLabel: compare curriculum topics, practical projects, and assessments planned for monthKey against completed topics and documented classes, report Planned vs Actual progress percentages, and explicitly note remaining/uncompleted scheduled items without EVER claiming overdue or uncompleted scheduled topics were finished.',
 ].join('\n');
 
 async function callGeminiWithRetry(
@@ -270,6 +309,7 @@ async function callGeminiWithRetry(
               progressMadeDuringMonth: { type: Type.STRING },
               recommendedTeachingApproachAndTargets: { type: Type.STRING },
               conclusion: { type: Type.STRING },
+              curriculumComparisonSummary: { type: Type.STRING },
             },
             required: [
               'topicsCovered',
@@ -292,6 +332,7 @@ async function callGeminiWithRetry(
               'progressMadeDuringMonth',
               'recommendedTeachingApproachAndTargets',
               'conclusion',
+              'curriculumComparisonSummary',
             ],
           },
         },
@@ -413,6 +454,31 @@ export async function generateStructuredMonthlyReport(
       areasForImprovement: clamp(h.areasForImprovement, 1000),
       studentWorkSummary: clamp(h.studentWorkSummary, 1000),
     })),
+    curriculumComparisonSummary: clamp(source.curriculumComparisonSummary, 3500),
+    curriculumComparison: source.curriculumComparison
+      ? {
+          activeCurriculaCount: source.curriculumComparison.activeCurriculaCount,
+          overallPlannedInMonthCount: source.curriculumComparison.overallPlannedInMonthCount,
+          overallCompletedInMonthCount: source.curriculumComparison.overallCompletedInMonthCount,
+          overallOverdueOrUncompletedCount:
+            source.curriculumComparison.overallOverdueOrUncompletedCount,
+          courses: source.curriculumComparison.courses.slice(0, 6).map((course) => ({
+            courseTitle: clamp(course.courseTitle, 140),
+            subject: course.subject,
+            durationMonths: course.durationMonths,
+            startDateIso: course.startDateIso,
+            expectedCompletionDateIso: course.expectedCompletionDateIso,
+            progressPercent: course.progressPercent,
+            plannedProgressPercent: course.plannedProgressPercent,
+            completedTopicsTotal: course.completedTopicsTotal,
+            totalTopicsCount: course.totalTopicsCount,
+            plannedTopicsInMonth: course.plannedTopicsInMonth.slice(0, 12),
+            completedTopicsInMonth: course.completedTopicsInMonth.slice(0, 12),
+            uncompletedScheduledTopicsInOrBeforeMonth:
+              course.uncompletedScheduledTopicsInOrBeforeMonth.slice(0, 12),
+          })),
+        }
+      : undefined,
   };
 
   const userPrompt = [
@@ -581,5 +647,9 @@ export async function generateStructuredMonthlyReport(
         LIMITS.recommendedTeachingApproachAndTargets
       ) || missingFallback,
     conclusion: clamp(parsed.conclusion, LIMITS.conclusion) || missingFallback,
+    curriculumComparisonSummary:
+      clamp(parsed.curriculumComparisonSummary, LIMITS.curriculumComparisonSummary) ||
+      clamp(source.curriculumComparisonSummary, LIMITS.curriculumComparisonSummary) ||
+      `No individualized curriculum plan was linked to ${source.student.fullName} during ${source.reportingMonthLabel}.`,
   };
 }

@@ -607,7 +607,7 @@ export function OwnerAdminView({
             className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(109,40,217,0.38),transparent_58%)] pointer-events-none"
             aria-hidden="true"
           />
-          <div className="relative px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="relative px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#FDBA74]">
                 <Crown className="w-3.5 h-3.5 text-[#F97316]" />
@@ -617,7 +617,7 @@ export function OwnerAdminView({
                 Owner &amp; Institution Console
               </h1>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               <p className="text-xs font-medium text-slate-300/85 tabular-nums">
                 {ownerFormattedDate} · {ownerTimeZone} ·{' '}
                 {platformSettings.platformName || 'ZetaHub Acad'}
@@ -625,7 +625,7 @@ export function OwnerAdminView({
               <button
                 type="button"
                 onClick={() => setTab('welcome')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-lg transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-lg transition-colors whitespace-nowrap"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#FDBA74]" />
                 Welcome Overview
@@ -651,7 +651,7 @@ export function OwnerAdminView({
       )}
 
       {/* Owner Navigation Tabs */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-[#6D28D9]/12 dark:border-white/10 rounded-2xl overflow-x-auto shadow-xs">
+      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-[#6D28D9]/12 dark:border-white/10 rounded-2xl overflow-x-auto no-scrollbar shadow-xs">
         {(
           [
             { id: 'welcome', label: 'Welcome', icon: Sparkles },
@@ -689,7 +689,7 @@ export function OwnerAdminView({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] sm:min-h-[42px] text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
                 active
                   ? 'bg-[#6D28D9] text-white shadow-sm shadow-[#6D28D9]/25'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-[#F3E8FF]/60 dark:hover:bg-white/[0.06] hover:text-[#172033] dark:hover:text-white'
@@ -1001,7 +1001,7 @@ export function OwnerAdminView({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className={`lg:col-span-5 ${LAVENDER_PANEL_CLASS} p-6 space-y-4`}>
+            <div className={`lg:col-span-5 ${LAVENDER_PANEL_CLASS} p-4 sm:p-6 space-y-4`}>
               <div>
                 <h2 className="text-base font-bold text-[#172033] dark:text-white">
                   Academic Performance &amp; Assessments
@@ -1011,7 +1011,7 @@ export function OwnerAdminView({
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
                 <div className={`${SUBTLE_SURFACE_CLASS} p-3.5`}>
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     Homework Rate
@@ -1117,13 +1117,13 @@ export function OwnerAdminView({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <form
               onSubmit={handleInviteTeacher}
-              className={`lg:col-span-5 ${CARD_CLASS} p-6 space-y-4 self-start`}
+              className={`lg:col-span-5 ${CARD_CLASS} p-4 sm:p-6 space-y-4 self-start`}
             >
               <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
                   <UserPlus className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-base font-semibold text-[#172033] dark:text-white">
                     Invite Teacher or Admin Account
                   </h2>
@@ -1188,7 +1188,7 @@ export function OwnerAdminView({
                     {ADMIN_SCOPE_FIELDS.map((sf) => (
                       <label
                         key={sf.key}
-                        className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
+                        className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer min-h-[32px]"
                       >
                         <input
                           type="checkbox"
@@ -1211,7 +1211,7 @@ export function OwnerAdminView({
                   <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Teacher Permissions
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                     {PERMISSION_FIELDS.map((pf) => (
                       <label
                         key={pf.key}
@@ -1319,7 +1319,7 @@ export function OwnerAdminView({
 
           {/* All Platform Users Table */}
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Active &amp; Registered Accounts ({filteredUsers.length})
               </h2>
@@ -1327,7 +1327,7 @@ export function OwnerAdminView({
                 value={userRoleFilter}
                 onChange={(e) => setUserRoleFilter(e.target.value as 'all' | PlatformRole)}
                 aria-label="Filter users by role"
-                className={FILTER_INPUT_CLASS}
+                className={`${FILTER_INPUT_CLASS} w-full sm:w-44`}
               >
                 <option value="all">All Roles</option>
                 <option value={PlatformRole.OWNER}>Owners</option>
@@ -1348,7 +1348,7 @@ export function OwnerAdminView({
                   u.role === PlatformRole.OWNER;
 
                 return (
-                  <div key={u.uid} className="px-5 py-4 space-y-3">
+                  <div key={u.uid} className="px-4 sm:px-5 py-4 space-y-3">
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -1368,7 +1368,7 @@ export function OwnerAdminView({
                             {u.status}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-all">
                           {u.email}
                           {u.gradeOrTitle ? ` · ${u.gradeOrTitle}` : ''}
                         </p>
@@ -1383,7 +1383,7 @@ export function OwnerAdminView({
                               void handleChangeUserRole(u, e.target.value as PlatformRole)
                             }
                             aria-label={`Change role for ${u.displayName}`}
-                            className="px-2.5 py-1.5 min-h-[36px] text-xs font-semibold bg-white dark:bg-[#0F1526] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/15 rounded-lg"
+                            className="px-2.5 py-1.5 min-h-[42px] sm:min-h-[36px] text-sm sm:text-xs font-semibold bg-white dark:bg-[#0F1526] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/15 rounded-lg"
                           >
                             <option value={PlatformRole.STUDENT}>Student</option>
                             <option value={PlatformRole.PARENT}>Parent</option>
@@ -1407,7 +1407,7 @@ export function OwnerAdminView({
                                   );
                                 }
                               }}
-                              className="px-3 py-1.5 min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                              className="px-3 py-1.5 min-h-[42px] sm:min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
                             >
                               {isEditingPerms
                                 ? 'Close Scopes'
@@ -1419,7 +1419,7 @@ export function OwnerAdminView({
                           <button
                             type="button"
                             onClick={() => void handleToggleUserStatus(u)}
-                            className={`px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                            className={`px-3 py-1.5 min-h-[42px] sm:min-h-[36px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                               u.status === PlatformAccountStatus.SUSPENDED
                                 ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15'
                                 : 'text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15'
@@ -1434,13 +1434,13 @@ export function OwnerAdminView({
                     </div>
 
                     {isEditingPerms && (
-                      <div className="p-4 rounded-xl bg-[#F8F7FC] dark:bg-[#0F1526] border border-[#6D28D9]/15 dark:border-white/10 space-y-4">
+                      <div className="p-3.5 sm:p-4 rounded-xl bg-[#F8F7FC] dark:bg-[#0F1526] border border-[#6D28D9]/15 dark:border-white/10 space-y-4">
                         {u.role === PlatformRole.ADMIN && (
                           <div className="space-y-2">
                             <p className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD]">
                               Administrator Scopes
                             </p>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-2.5">
                               {ADMIN_SCOPE_FIELDS.map((sf) => (
                                 <label
                                   key={sf.key}
@@ -1467,7 +1467,7 @@ export function OwnerAdminView({
                           <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                             Teaching Module Permissions
                           </p>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-2.5">
                             {PERMISSION_FIELDS.map((pf) => (
                               <label
                                 key={pf.key}
@@ -1536,9 +1536,9 @@ export function OwnerAdminView({
                 );
 
                 return (
-                  <div key={student.id} className="p-5 space-y-3">
+                  <div key={student.id} className="p-4 sm:p-5 space-y-3">
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-sm font-semibold text-slate-900 dark:text-white">
                             {student.fullName}
@@ -1555,9 +1555,9 @@ export function OwnerAdminView({
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-3">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0">
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">
                             Primary Teacher:
                           </span>
                           <select
@@ -1574,7 +1574,7 @@ export function OwnerAdminView({
                                 },
                               }));
                             }}
-                            className={FILTER_INPUT_CLASS}
+                            className={`${FILTER_INPUT_CLASS} w-full sm:w-52`}
                           >
                             {staffAccounts.map((st) => (
                               <option key={st.uid} value={st.uid}>
@@ -1588,7 +1588,7 @@ export function OwnerAdminView({
                           type="button"
                           disabled={savingStudentId === student.id}
                           onClick={() => void handleSaveStudentAssignment(student)}
-                          className={PRIMARY_BTN_CLASS}
+                          className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
                         >
                           <Save className="w-3.5 h-3.5" />
                           {savingStudentId === student.id ? 'Syncing...' : 'Save Assignment'}
@@ -1606,7 +1606,7 @@ export function OwnerAdminView({
                           return (
                             <label
                               key={co.uid}
-                              className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer min-h-[32px]"
                             >
                               <input
                                 type="checkbox"
@@ -1644,7 +1644,7 @@ export function OwnerAdminView({
       {/* 4. Learner Link Requests Queue */}
       {tab === 'requests' && (
         <div className={`${CARD_CLASS} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               Learner &amp; Parent Link Requests
             </h2>
@@ -1671,9 +1671,9 @@ export function OwnerAdminView({
                 return (
                   <div
                     key={req.id}
-                    className="p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
+                    className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-slate-900 dark:text-white">
                           {req.requesterName} ({req.requesterRole})
@@ -1690,8 +1690,8 @@ export function OwnerAdminView({
                           {req.status}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        {req.requesterEmail} · Requested student:{' '}
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words">
+                        <span className="break-all">{req.requesterEmail}</span> · Requested student:{' '}
                         <span className="font-semibold text-slate-700 dark:text-slate-200">
                           {req.requestedStudentName}
                         </span>
@@ -1700,7 +1700,7 @@ export function OwnerAdminView({
                     </div>
 
                     {req.status === LearnerLinkRequestStatus.PENDING && (
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0 w-full lg:w-auto">
                         <select
                           value={selectedTargetId}
                           onChange={(e) =>
@@ -1710,7 +1710,7 @@ export function OwnerAdminView({
                             }))
                           }
                           aria-label="Select target student profile"
-                          className={FILTER_INPUT_CLASS}
+                          className={`${FILTER_INPUT_CLASS} w-full sm:w-52`}
                         >
                           {allStudents.map((s) => (
                             <option key={s.id} value={s.id}>
@@ -1718,24 +1718,26 @@ export function OwnerAdminView({
                             </option>
                           ))}
                         </select>
-                        <button
-                          type="button"
-                          disabled={reviewingReqId === req.id || !selectedTargetId}
-                          onClick={() => void handleReviewRequest(req, 'approved')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl disabled:opacity-60"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          disabled={reviewingReqId === req.id}
-                          onClick={() => void handleReviewRequest(req, 'rejected')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 rounded-xl disabled:opacity-60"
-                        >
-                          <XCircle className="w-3.5 h-3.5" />
-                          Decline
-                        </button>
+                        <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={reviewingReqId === req.id || !selectedTargetId}
+                            onClick={() => void handleReviewRequest(req, 'approved')}
+                            className="inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl disabled:opacity-60"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={reviewingReqId === req.id}
+                            onClick={() => void handleReviewRequest(req, 'rejected')}
+                            className="inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 rounded-xl disabled:opacity-60"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Decline
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1902,9 +1904,9 @@ export function OwnerAdminView({
       {/* 6. Security & Activity Audit Log */}
       {tab === 'audit' && (
         <div className={`${CARD_CLASS} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-[#F97316]" />
+              <ShieldAlert className="w-4 h-4 text-[#F97316] shrink-0" />
               <h2 className="text-base font-semibold text-[#172033] dark:text-white">
                 Platform Activity &amp; Access Audit Log
               </h2>
@@ -1914,7 +1916,7 @@ export function OwnerAdminView({
               value={auditQuery}
               onChange={(e) => setAuditQuery(e.target.value)}
               placeholder="Filter by email or action..."
-              className={FILTER_INPUT_CLASS}
+              className={`${FILTER_INPUT_CLASS} w-full sm:w-64`}
             />
           </div>
 
@@ -1927,14 +1929,14 @@ export function OwnerAdminView({
               {filteredAuditLogs.slice(0, 80).map((log) => (
                 <div
                   key={log.id}
-                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                  className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                         {log.action}
                       </span>
-                      <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                      <span className="text-xs font-semibold text-slate-900 dark:text-white break-all">
                         {log.actorEmail}
                       </span>
                       <span className="text-xs text-slate-500 dark:text-slate-400 capitalize">

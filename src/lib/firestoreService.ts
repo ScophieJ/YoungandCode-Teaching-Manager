@@ -1797,6 +1797,10 @@ function clampMonthlyDraftPayload(input: MonthlyReportDraft) {
       BLUEPRINT_LIMITS.monthlyReport.recommendedTeachingApproachAndTargetsMax
     ),
     conclusion: clampString(input.conclusion, BLUEPRINT_LIMITS.monthlyReport.conclusionMax),
+    curriculumComparisonSummary: clampString(
+      input.curriculumComparisonSummary,
+      BLUEPRINT_LIMITS.monthlyReport.curriculumComparisonSummaryMax
+    ),
   };
 }
 

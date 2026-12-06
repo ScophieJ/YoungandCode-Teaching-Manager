@@ -24,7 +24,14 @@ import {
   todayIsoDate,
   updateHomework,
 } from '../lib/firestoreService';
-import { INPUT_CLASS, PRIMARY_BTN_CLASS, SECONDARY_BTN_CLASS } from '../lib/uiTokens';
+import {
+  ICON_BTN_MOBILE_CLASS,
+  INPUT_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
+  PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
+} from '../lib/uiTokens';
 import { HomeworkLinkListEditor } from './HomeworkLinkListEditor';
 
 interface HomeworkFormModalProps {
@@ -246,21 +253,21 @@ export function HomeworkFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto"
+      className={MODAL_BACKDROP_CLASS}
       role="dialog"
       aria-modal="true"
       aria-labelledby="homework-form-modal-title"
     >
-      <div className="w-full max-w-2xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#F97316]/12 dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center">
+      <div className={`${MODAL_PANEL_CLASS} max-w-2xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[90vh]`}>
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#F97316]/12 dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center shrink-0">
               <BookOpen className="w-4 h-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="homework-form-modal-title"
-                className="text-lg font-semibold text-slate-900 dark:text-white"
+                className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white"
               >
                 {editingItem ? 'Edit Homework Assignment' : 'Assign New Homework'}
               </h2>
@@ -272,14 +279,14 @@ export function HomeworkFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg"
+            className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0`}
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 max-h-[80vh] overflow-y-auto space-y-5">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
           {error && (
             <div
               role="alert"
@@ -525,19 +532,19 @@ export function HomeworkFormModal({
             onDraftKindChange={setDraftLinkKind}
           />
 
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className={SECONDARY_BTN_CLASS}
+              className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto justify-center`}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
             >
               {saving
                 ? 'Saving...'

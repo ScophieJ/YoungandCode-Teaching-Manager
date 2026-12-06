@@ -50,7 +50,7 @@ export function DashboardHero({
       />
       <svg
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.06]"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.05] sm:opacity-[0.06]"
       >
         <defs>
           <pattern
@@ -71,50 +71,50 @@ export function DashboardHero({
       </svg>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-28 -right-20 w-96 h-96 rounded-full bg-[#6D28D9]/32 blur-3xl"
+        className="pointer-events-none hidden sm:block absolute -top-28 -right-20 w-96 h-96 rounded-full bg-[#6D28D9]/32 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 -left-16 w-80 h-80 rounded-full bg-[#F97316]/16 blur-3xl"
+        className="pointer-events-none hidden sm:block absolute -bottom-28 -left-16 w-80 h-80 rounded-full bg-[#F97316]/16 blur-3xl"
       />
 
-      <div className="relative z-10 p-6 sm:p-8 lg:p-9 space-y-6">
+      <div className="relative z-10 p-4 sm:p-8 lg:p-9 space-y-4 sm:space-y-6">
         {/* Quiet top bar: prominent workspace eyebrow + subtle secondary date & role */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-white/10">
-          <div className="inline-flex items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 pb-3 sm:pb-4 border-b border-white/10">
+          <div className="inline-flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="w-5 h-[2px] rounded-full bg-[#F97316] shrink-0"
+              className="w-4 sm:w-5 h-[2px] rounded-full bg-[#F97316] shrink-0"
             />
-            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.18em] text-[#FDBA74]">
+            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] sm:tracking-[0.18em] text-[#FDBA74]">
               {eyebrow}
             </span>
           </div>
 
           {secondaryMeta && (
-            <p className="text-xs font-medium text-slate-300/80 tabular-nums">
+            <p className="text-[11px] sm:text-xs font-medium text-slate-300/80 tabular-nums leading-snug">
               {secondaryMeta}
             </p>
           )}
         </div>
 
         {/* Main 12-column editorial hero split */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-center">
-          <div className="lg:col-span-8 space-y-4">
-            <div className="space-y-2.5">
-              <h1 className="text-2xl sm:text-3xl lg:text-[2.375rem] font-extrabold tracking-[-0.028em] leading-[1.12] text-white text-balance">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 items-center">
+          <div className="lg:col-span-8 space-y-3.5 sm:space-y-4 min-w-0">
+            <div className="space-y-2 sm:space-y-2.5">
+              <h1 className="text-[1.45rem] min-[375px]:text-2xl sm:text-3xl lg:text-[2.375rem] font-extrabold tracking-[-0.028em] leading-[1.14] sm:leading-[1.12] text-white text-balance">
                 {mainHeading}
               </h1>
-              <p className="text-base sm:text-lg lg:text-[1.225rem] font-semibold tracking-[-0.012em] leading-[1.35] text-[#DDD6FE] max-w-2xl text-balance">
+              <p className="text-[15px] sm:text-lg lg:text-[1.225rem] font-semibold tracking-[-0.012em] leading-[1.35] text-[#DDD6FE] max-w-2xl text-balance">
                 {supportingHeading}
               </p>
-              <p className="text-sm sm:text-[15px] font-normal leading-relaxed text-slate-300/95 max-w-xl pt-0.5">
+              <p className="text-xs sm:text-[15px] font-normal leading-relaxed text-slate-300/95 max-w-xl pt-0.5">
                 {description}
               </p>
             </div>
 
             {actions && (
-              <div className="pt-2 flex flex-wrap items-center gap-2.5">
+              <div className="pt-1.5 grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 sm:gap-2.5 [&>button]:w-full [&>button]:justify-center [&>button]:min-h-[44px] sm:[&>button]:w-auto sm:[&>button]:justify-start sm:[&>button]:min-h-[42px] [&>button:first-child]:min-[380px]:col-span-2 sm:[&>button:first-child]:col-span-1">
                 {actions}
               </div>
             )}
@@ -146,7 +146,7 @@ export function DashboardHero({
         </div>
 
         {secondaryRow && (
-          <div className="pt-4 border-t border-white/10">
+          <div className="pt-3.5 sm:pt-4 border-t border-white/10">
             {secondaryRow}
           </div>
         )}

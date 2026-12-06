@@ -1,4 +1,5 @@
 import {
+  BLUEPRINT_LIMITS,
   ClassReportStatus,
   formatHomeworkStatusLabel,
   getEffectiveHomeworkStatus,
@@ -10,7 +11,10 @@ import {
   type Homework,
   type LessonPlan,
   type Student,
+  type StudentCurriculum,
+  type StudentEnrollment,
 } from '../types/teaching';
+import { computeCurriculumProgressMetrics, isValidIsoDate } from './curriculumGenerator';
 
 export const MONTH_NAMES = [
   'January',
@@ -107,6 +111,45 @@ export interface CompiledPlannedUncompletedLesson {
   learningObjectives: string;
 }
 
+export interface CompiledCurriculumCourseComparison {
+  curriculumId: string;
+  courseTitle: string;
+  subject: Subject;
+  durationMonths?: number;
+  startDateIso?: string;
+  expectedCompletionDateIso?: string;
+  plannedTopicsInMonth: Array<{
+    title: string;
+    targetDateIso: string;
+    topicKind: string;
+    completed: boolean;
+  }>;
+  completedTopicsInMonth: Array<{
+    title: string;
+    dateIso: string;
+    topicKind: string;
+    assessmentScore?: string;
+    assessmentOutcome?: string;
+  }>;
+  uncompletedScheduledTopicsInOrBeforeMonth: Array<{
+    title: string;
+    targetDateIso: string;
+    status: string;
+  }>;
+  progressPercent: number;
+  plannedProgressPercent: number;
+  completedTopicsTotal: number;
+  totalTopicsCount: number;
+}
+
+export interface CompiledCurriculumComparison {
+  activeCurriculaCount: number;
+  courses: CompiledCurriculumCourseComparison[];
+  overallPlannedInMonthCount: number;
+  overallCompletedInMonthCount: number;
+  overallOverdueOrUncompletedCount: number;
+}
+
 export interface CompiledMonthlyStudentPayload {
   student: {
     id: string;
@@ -161,6 +204,8 @@ export interface CompiledMonthlyStudentPayload {
   }>;
   uncompletedPlannedLessons: CompiledPlannedUncompletedLesson[];
   homeworkRecords: CompiledHomeworkRecord[];
+  curriculumComparison: CompiledCurriculumComparison;
+  curriculumComparisonSummary: string;
 }
 
 export interface CompileMonthlyInput {
@@ -171,6 +216,8 @@ export interface CompileMonthlyInput {
   approvedAiReports: ApprovedAiReport[];
   lessonPlans: LessonPlan[];
   homework: Homework[];
+  enrollments?: StudentEnrollment[];
+  curricula?: StudentCurriculum[];
   referenceDate?: string;
 }
 
@@ -182,6 +229,8 @@ export function compileMonthlyStudentRecords({
   approvedAiReports,
   lessonPlans,
   homework,
+  enrollments = [],
+  curricula = [],
   referenceDate = localTodayIso(),
 }: CompileMonthlyInput): CompiledMonthlyStudentPayload {
   const monthKey = formatMonthKey(year, month);
@@ -373,12 +422,24 @@ export function compileMonthlyStudentRecords({
   const homeworkAssignedCount = homeworkRecords.length;
   const homeworkOutstandingCount = Math.max(0, homeworkAssignedCount - homeworkCompletedCount);
 
+  // Curriculum Plan vs. Actual comparison scoped to student and monthKey
+  const activeStudentCurricula = curricula.filter(
+    (c) => c.studentId === student.id && c.status !== 'archived'
+  );
+  const activeStudentEnrollments = enrollments.filter(
+    (e) => e.studentId === student.id && e.status !== 'archived'
+  );
+
+  const inferCurriculumSubject = (cur: StudentCurriculum): Subject =>
+    cur.division === 'technology' ? Subject.TECHNOLOGY : Subject.MATHEMATICS;
+
   // Ordered subjects relevant to this student's profile and recorded work
   const subjectSet = new Set<Subject>();
   for (const s of student.subjects) subjectSet.add(s);
   for (const c of completedClasses) subjectSet.add(c.subject);
   for (const a of standaloneApprovedAiReports) subjectSet.add(a.subject);
   for (const h of homeworkRecords) subjectSet.add(h.subject);
+  for (const cur of activeStudentCurricula) subjectSet.add(inferCurriculumSubject(cur));
 
   const orderedSubjects: Subject[] = [];
   if (subjectSet.has(Subject.MATHEMATICS)) orderedSubjects.push(Subject.MATHEMATICS);
@@ -389,6 +450,123 @@ export function compileMonthlyStudentRecords({
     (sum, c) => sum + (Number.isFinite(c.durationMinutes) ? c.durationMinutes : 0),
     0
   );
+
+  const courseComparisons: CompiledCurriculumCourseComparison[] = activeStudentCurricula.map(
+    (cur) => {
+      const metrics = computeCurriculumProgressMetrics(cur.topics, referenceDate);
+      const plannedTopicsInMonth = cur.topics
+        .filter((t) => isValidIsoDate(t.targetDateIso) && t.targetDateIso.startsWith(monthKey))
+        .map((t) => ({
+          title: t.title,
+          targetDateIso: t.targetDateIso!,
+          topicKind: t.topicKind ?? 'lesson',
+          completed: Boolean(t.completed || t.status === 'completed'),
+        }));
+
+      const completedTopicsInMonth = cur.topics
+        .filter((t) => {
+          const isDone = Boolean(t.completed || t.status === 'completed');
+          if (!isDone) return false;
+          if (isValidIsoDate(t.taughtDateIso)) {
+            return t.taughtDateIso.startsWith(monthKey);
+          }
+          return isValidIsoDate(t.targetDateIso) && t.targetDateIso.startsWith(monthKey);
+        })
+        .map((t) => ({
+          title: t.title,
+          dateIso: (isValidIsoDate(t.taughtDateIso) ? t.taughtDateIso : t.targetDateIso) ?? '',
+          topicKind: t.topicKind ?? 'lesson',
+          ...(t.assessmentScore ? { assessmentScore: t.assessmentScore } : {}),
+          ...(t.assessmentOutcome ? { assessmentOutcome: t.assessmentOutcome } : {}),
+        }));
+
+      const uncompletedScheduledTopicsInOrBeforeMonth = cur.topics
+        .filter(
+          (t) =>
+            !(t.completed || t.status === 'completed') &&
+            isValidIsoDate(t.targetDateIso) &&
+            t.targetDateIso.slice(0, 7) <= monthKey
+        )
+        .map((t) => ({
+          title: t.title,
+          targetDateIso: t.targetDateIso!,
+          status: t.status ?? 'pending',
+        }));
+
+      return {
+        curriculumId: cur.id,
+        courseTitle: cur.courseTitle,
+        subject: inferCurriculumSubject(cur),
+        durationMonths: cur.durationMonths,
+        startDateIso: cur.startDateIso,
+        expectedCompletionDateIso: cur.expectedCompletionDateIso,
+        plannedTopicsInMonth,
+        completedTopicsInMonth,
+        uncompletedScheduledTopicsInOrBeforeMonth,
+        progressPercent: metrics.progressPercent,
+        plannedProgressPercent: metrics.plannedProgressPercent,
+        completedTopicsTotal: metrics.completedTopicsCount,
+        totalTopicsCount: metrics.totalTopicsCount,
+      };
+    }
+  );
+
+  const overallPlannedInMonthCount = courseComparisons.reduce(
+    (s, c) => s + c.plannedTopicsInMonth.length,
+    0
+  );
+  const overallCompletedInMonthCount = courseComparisons.reduce(
+    (s, c) => s + c.completedTopicsInMonth.length,
+    0
+  );
+  const overallOverdueOrUncompletedCount = courseComparisons.reduce(
+    (s, c) => s + c.uncompletedScheduledTopicsInOrBeforeMonth.length,
+    0
+  );
+
+  const curriculumComparison: CompiledCurriculumComparison = {
+    activeCurriculaCount: courseComparisons.length,
+    courses: courseComparisons,
+    overallPlannedInMonthCount,
+    overallCompletedInMonthCount,
+    overallOverdueOrUncompletedCount,
+  };
+
+  let curriculumComparisonSummary = '';
+  if (courseComparisons.length === 0) {
+    curriculumComparisonSummary =
+      activeStudentEnrollments.length > 0
+        ? `Student has ${activeStudentEnrollments.length} active course enrollment(s) awaiting an individualized curriculum scheme allocation for ${reportingMonthLabel}.`
+        : `No individualized curriculum scheme was linked to ${student.fullName} during ${reportingMonthLabel}.`;
+  } else {
+    const courseLines = courseComparisons.map((c) => {
+      const doneTitles = c.completedTopicsInMonth
+        .slice(0, 4)
+        .map((t) => {
+          const outcome = t.assessmentScore || t.assessmentOutcome;
+          return outcome ? `${t.title} (${outcome})` : t.title;
+        })
+        .join('; ');
+      const pendingTitles = c.uncompletedScheduledTopicsInOrBeforeMonth
+        .slice(0, 3)
+        .map((t) => `${t.title} [due ${t.targetDateIso}]`)
+        .join('; ');
+      const windowNote =
+        c.startDateIso && c.expectedCompletionDateIso
+          ? ` (${c.durationMonths ?? '?'} mo · ${c.startDateIso} to ${c.expectedCompletionDateIso})`
+          : '';
+      return [
+        `${c.courseTitle}${windowNote}: Overall Actual ${c.progressPercent}% (${c.completedTopicsTotal}/${c.totalTopicsCount} topics) vs. Planned pace ${c.plannedProgressPercent}%.`,
+        `In ${reportingMonthLabel}: ${c.completedTopicsInMonth.length} curriculum topic(s) completed out of ${c.plannedTopicsInMonth.length} scheduled for the month${doneTitles ? ` (${doneTitles})` : ''}.`,
+        c.uncompletedScheduledTopicsInOrBeforeMonth.length > 0
+          ? `Uncompleted scheduled topics through ${reportingMonthLabel}: ${c.uncompletedScheduledTopicsInOrBeforeMonth.length} remaining (${pendingTitles}).`
+          : `All scheduled curriculum topics up to ${reportingMonthLabel} are completed on track.`,
+      ].join(' ');
+    });
+    curriculumComparisonSummary = courseLines
+      .join('\n')
+      .slice(0, BLUEPRINT_LIMITS.monthlyReport.curriculumComparisonSummaryMax);
+  }
 
   return {
     student: {
@@ -427,6 +605,8 @@ export function compileMonthlyStudentRecords({
     standaloneApprovedAiReports,
     uncompletedPlannedLessons,
     homeworkRecords,
+    curriculumComparison,
+    curriculumComparisonSummary,
   };
 }
 

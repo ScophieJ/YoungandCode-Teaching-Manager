@@ -844,6 +844,7 @@ export interface MonthlyReportDraft {
   progressMadeDuringMonth: string;
   recommendedTeachingApproachAndTargets: string;
   conclusion: string;
+  curriculumComparisonSummary?: string;
 }
 
 export interface MonthlyReport extends MonthlyReportDraft {
@@ -1016,6 +1017,12 @@ export interface CurriculumFrameworkConfig {
   gradeAliases: Record<string, string>;
 }
 
+export type CurriculumTopicKind = 'lesson' | 'project' | 'revision' | 'assessment';
+
+export type TopicComplexity = 'foundational' | 'standard' | 'intensive';
+
+export type TopicProgressStatus = 'pending' | 'in_progress' | 'completed' | 'needs_revision';
+
 export interface CatalogCourse {
   id: string;
   code: string;
@@ -1026,6 +1033,10 @@ export interface CatalogCourse {
   applicableLevels: string[];
   applicableFrameworks: string[];
   defaultDurationWeeks: number;
+  availableDurationMonths?: number[];
+  defaultDurationMonths?: number;
+  recommendedSessionsPerWeek?: number;
+  expectedHoursPerWeek?: number;
   legacySubject: Subject;
   isActive: boolean;
   isSystemCourse: boolean;
@@ -1057,6 +1068,10 @@ export interface CurriculumTopic {
   homework: string;
   assessmentTasks: string;
   expectedOutcomes: string;
+  topicKind?: CurriculumTopicKind;
+  complexity?: TopicComplexity;
+  estimatedHours?: number;
+  prerequisiteTopicIds?: string[];
 }
 
 export interface CurriculumTemplate {
@@ -1068,6 +1083,10 @@ export interface CurriculumTemplate {
   gradeOrLevel: string;
   frameworkId: CurriculumFrameworkScope;
   termOrDuration: string;
+  availableDurationMonths?: number[];
+  defaultDurationMonths?: number;
+  recommendedSessionsPerWeek?: number;
+  expectedHoursPerWeek?: number;
   learningObjectives: string;
   expectedOutcomes: string;
   modules: CurriculumModuleSummary[];
@@ -1107,6 +1126,12 @@ export interface StudentEnrollment {
   templateMatchNote?: string;
   status: EnrollmentStatus;
   enrolledDateIso: string;
+  durationMonths?: number;
+  startDateIso?: string;
+  expectedCompletionDateIso?: string;
+  sessionsPerWeek?: number;
+  hoursPerWeek?: number;
+  plannedProgressPercent?: number;
   completedTopicsCount: number;
   totalTopicsCount: number;
   progressPercent: number;
@@ -1114,8 +1139,11 @@ export interface StudentEnrollment {
   reviewPendingGradeChange?: boolean;
   previousGradeOrLevel?: string;
   paymentAgreementId?: string;
-  paymentStatus?: 'paid' | 'active_subscription' | 'past_due' | 'staff_assigned' | 'refunded';
-  enrolmentSource?: 'staff' | 'parent_checkout';
+  paymentStatus?: 'paid' | 'active_subscription' | 'past_due' | 'staff_assigned' | 'pending_pricing' | 'refunded';
+  enrolmentSource?: 'staff' | 'parent_checkout' | 'parent_direct';
+  migratedAtIso?: string;
+  migrationSource?: string;
+  migrationNeedsConfirmation?: boolean;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -1380,6 +1408,12 @@ export type CurriculumPaceStatus = 'on_track' | 'accelerated' | 'needs_reinforce
 
 export interface StudentTopicProgress extends CurriculumTopic {
   completed: boolean;
+  status?: TopicProgressStatus;
+  targetDateIso?: string;
+  targetEndDateIso?: string;
+  isSupplementary?: boolean;
+  assessmentScore?: string;
+  assessmentOutcome?: string;
   taughtDateIso?: string;
   lessonNotes?: string;
   understandingLevel?: UnderstandingLevel | '';
@@ -1392,6 +1426,7 @@ export interface StudentCurriculum {
   teacherId: string;
   assignedTeacherIds?: string[];
   learnerAccessUids?: string[];
+  adminAccessUids?: string[];
   studentId: string;
   studentName: string;
   enrollmentId: string;
@@ -1404,6 +1439,14 @@ export interface StudentCurriculum {
   templateId: string;
   templateVersion: number;
   termOrDuration: string;
+  durationMonths?: number;
+  startDateIso?: string;
+  expectedCompletionDateIso?: string;
+  sessionsPerWeek?: number;
+  hoursPerWeek?: number;
+  plannedProgressPercent?: number;
+  scheduleVersion?: number;
+  migratedAtIso?: string;
   learningObjectives: string;
   expectedOutcomes: string;
   paceStatus: CurriculumPaceStatus;
@@ -1577,6 +1620,7 @@ export const BLUEPRINT_LIMITS = {
     progressMadeDuringMonthMax: 3500,
     recommendedTeachingApproachAndTargetsMax: 3500,
     conclusionMax: 3000,
+    curriculumComparisonSummaryMax: 3500,
   },
   integration: {
     catalogIdMax: 80,
@@ -1628,6 +1672,7 @@ export const BLUEPRINT_LIMITS = {
     descriptionMax: 1000,
     maxLevels: 16,
     maxFrameworks: 10,
+    maxDurationOptions: 8,
   },
   curriculumTemplate: {
     courseTitleMax: 140,
@@ -1644,6 +1689,8 @@ export const BLUEPRINT_LIMITS = {
     categoryMax: 100,
     gradeOrLevelMax: 60,
     templateMatchNoteMax: 500,
+    migrationSourceMax: 60,
+    isoTimestampMax: 40,
   },
   studentCurriculum: {
     courseTitleMax: 140,
@@ -1655,6 +1702,7 @@ export const BLUEPRINT_LIMITS = {
     paceNotesMax: 1500,
     maxModules: 20,
     maxTopics: 60,
+    isoTimestampMax: 40,
   },
   programmePricing: {
     courseTitleMax: 140,

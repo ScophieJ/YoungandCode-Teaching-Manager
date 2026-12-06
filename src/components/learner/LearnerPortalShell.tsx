@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Award,
   Bell,
@@ -78,6 +78,22 @@ export function LearnerPortalShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileOpen]);
+
   const isParent = platformUser.role === PlatformRole.PARENT;
   const visibleNav = LEARNER_NAV.filter((item) => !item.parentOnly || isParent);
 
@@ -104,8 +120,8 @@ export function LearnerPortalShell({
 
       {/* Top Portal Header */}
       <header className="no-print sticky top-0 z-30 bg-white/95 dark:bg-[#111629]/95 backdrop-blur-md border-b border-[#6D28D9]/10 dark:border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6">
+          <div className="h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
             <button
               type="button"
               onClick={() => {
@@ -116,13 +132,13 @@ export function LearnerPortalShell({
               className="min-w-0 text-left rounded-xl transition-opacity hover:opacity-90"
             >
               <ZetaHubLogo
-                size="md"
+                size="sm"
                 subtitle={`Learner Portal · ${roleLabel}`}
                 customBrandName={platformSettings.platformName}
               />
             </button>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               {linkedStudents.length > 0 && (
                 <div className="hidden sm:flex items-center gap-2">
                   <label
@@ -149,7 +165,9 @@ export function LearnerPortalShell({
                 </div>
               )}
 
-              <PWAInstallButton variant="header" />
+              <span className="hidden sm:inline-flex">
+                <PWAInstallButton variant="header" />
+              </span>
               <ThemeToggle variant="compact" />
 
               <div className="hidden md:flex items-center gap-2 pl-2.5 border-l border-[#6D28D9]/12 dark:border-white/10">
@@ -174,17 +192,24 @@ export function LearnerPortalShell({
               <button
                 type="button"
                 onClick={() => setMobileOpen(!mobileOpen)}
-                className="lg:hidden min-w-[44px] min-h-[44px] p-2 text-[#172033] dark:text-slate-200 hover:bg-[#F3E8FF]/60 dark:hover:bg-white/10 rounded-xl border border-[#6D28D9]/15 dark:border-white/15 flex items-center justify-center"
+                className="lg:hidden relative min-w-[44px] min-h-[44px] p-2 text-[#172033] dark:text-slate-200 hover:bg-[#F3E8FF]/60 dark:hover:bg-white/10 rounded-xl border border-[#6D28D9]/15 dark:border-white/15 flex items-center justify-center"
                 aria-label="Toggle navigation"
+                aria-expanded={mobileOpen}
               >
                 {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                {!mobileOpen && alertCount + pendingHomeworkCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F97316]"
+                  />
+                )}
               </button>
             </div>
           </div>
 
           {/* Desktop Horizontal Sub-Nav */}
           <nav
-            className="hidden lg:flex items-center gap-1.5 pb-3 overflow-x-auto"
+            className="hidden lg:flex items-center gap-1.5 pb-3 overflow-x-auto no-scrollbar"
             aria-label="Learner portal navigation"
           >
             {visibleNav.map((item) => {
@@ -244,16 +269,20 @@ export function LearnerPortalShell({
 
         {/* Mobile Drawer Menu */}
         {mobileOpen && (
-          <div className="lg:hidden border-t border-[#6D28D9]/10 dark:border-white/10 px-4 py-3.5 space-y-3 bg-white dark:bg-[#111629] shadow-xl">
+          <div className="lg:hidden max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-[#6D28D9]/10 dark:border-white/10 px-3.5 py-3.5 space-y-3 bg-white dark:bg-[#111629] shadow-xl">
             {linkedStudents.length > 0 && (
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                <label
+                  htmlFor="learner-mobile-student-switcher"
+                  className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1"
+                >
                   Viewing Student
                 </label>
                 <select
+                  id="learner-mobile-student-switcher"
                   value={selectedStudentId}
                   onChange={(e) => onSelectStudentId(e.target.value)}
-                  className="w-full min-h-[42px] px-3 py-2 text-xs font-semibold bg-[#F8F7FC] dark:bg-[#171E35] border border-[#6D28D9]/20 dark:border-white/15 rounded-xl"
+                  className="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-[#F8F7FC] dark:bg-[#171E35] border border-[#6D28D9]/20 dark:border-white/15 rounded-xl"
                 >
                   {linkedStudents.length > 1 && (
                     <option value="all">All Linked Students</option>
@@ -266,7 +295,7 @@ export function LearnerPortalShell({
                 </select>
               </div>
             )}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
               {visibleNav.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -285,7 +314,7 @@ export function LearnerPortalShell({
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <Icon className="w-4 h-4 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.id === 'homework' && pendingHomeworkCount > 0 && (
@@ -296,6 +325,17 @@ export function LearnerPortalShell({
                     {item.id === 'payments' && unreadPaymentCount > 0 && (
                       <span className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded bg-[#F97316] text-white shrink-0">
                         {unreadPaymentCount}
+                      </span>
+                    )}
+                    {item.id === 'notifications' && alertCount > 0 && (
+                      <span
+                        className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded shrink-0 ${
+                          active
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#6D28D9] dark:text-[#DDD6FE]'
+                        }`}
+                      >
+                        {alertCount}
                       </span>
                     )}
                   </button>
@@ -309,16 +349,17 @@ export function LearnerPortalShell({
             <button
               type="button"
               onClick={() => void handleSignOut()}
+              disabled={signingOut}
               className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 border border-[#6D28D9]/15 dark:border-white/15 rounded-xl"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Sign out
+              {signingOut ? 'Signing out...' : 'Sign out'}
             </button>
           </div>
         )}
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 print:p-0">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8 print:p-0">
         {children}
       </main>
     </div>

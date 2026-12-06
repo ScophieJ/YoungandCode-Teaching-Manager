@@ -53,7 +53,7 @@ export function MonthlyReportDocumentView({
   return (
     <article className="print-sheet bg-white dark:bg-[#14192B] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
       {/* Branded Document Header */}
-      <div className="bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white px-6 sm:px-8 py-6 border-b-4 border-[#F97316]">
+      <div className="bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white px-4 sm:px-8 py-5 sm:py-6 border-b-4 border-[#F97316]">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
@@ -85,7 +85,7 @@ export function MonthlyReportDocumentView({
         </div>
       </div>
 
-      <div className="p-6 sm:p-8 space-y-8">
+      <div className="p-4 sm:p-8 space-y-6 sm:space-y-8">
         {/* A. Student Information */}
         <section className="space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
@@ -108,7 +108,59 @@ export function MonthlyReportDocumentView({
             )}
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+          {/* Mobile stacked metadata grid (hidden on sm+ and print) */}
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 sm:hidden print:hidden">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                Student Name
+              </p>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5 break-words">
+                {report.studentName}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                Reporting Month
+              </p>
+              <p className="text-sm font-medium text-slate-900 dark:text-white mt-0.5">
+                {report.reportingMonthLabel}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                Grade &amp; Age
+              </p>
+              <p className="text-sm text-slate-700 dark:text-slate-200 mt-0.5">
+                {report.gradeAndAge || 'Not recorded'}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                Subjects Covered
+              </p>
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-200 mt-0.5 break-words">
+                {report.subjectsCovered}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                Instructor
+              </p>
+              <p className="text-sm text-slate-700 dark:text-slate-200 mt-0.5 break-words">
+                {teacherName}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                Report Status
+              </p>
+              <p className="text-sm text-slate-700 dark:text-slate-200 mt-0.5">
+                {isApproved ? 'Approved' : 'Draft'}
+              </p>
+            </div>
+          </div>
+
+          <div className="hidden sm:block print:block overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
             <table className="w-full text-sm border-collapse">
               <tbody>
                 <tr className="border-b border-slate-200 dark:border-slate-800">
@@ -157,7 +209,7 @@ export function MonthlyReportDocumentView({
             </table>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                 <ClipboardCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
@@ -236,6 +288,14 @@ export function MonthlyReportDocumentView({
               </h3>
               <TextParagraph value={report.learningObjectivesAchieved} />
             </div>
+            {report.curriculumComparisonSummary?.trim() && (
+              <div className="md:col-span-2">
+                <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
+                  Curriculum Alignment &amp; Plan vs. Actual Comparison
+                </h3>
+                <TextParagraph value={report.curriculumComparisonSummary} />
+              </div>
+            )}
           </div>
         </section>
 

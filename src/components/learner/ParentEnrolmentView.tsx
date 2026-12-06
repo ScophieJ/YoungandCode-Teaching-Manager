@@ -5,6 +5,8 @@ import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CreditCard,
   ExternalLink,
   GraduationCap,
@@ -21,13 +23,21 @@ import {
 import {
   ACADEMIC_GRADES,
   CURRICULUM_FRAMEWORKS,
+  getCourseDurationConfig,
   TECH_SKILL_LEVELS,
 } from '../../lib/courseCatalogueData';
+import {
+  addMonthsIso,
+  generateIndividualizedCurriculumPlan,
+  isValidIsoDate,
+} from '../../lib/curriculumGenerator';
 import { findMatchingCurriculumTemplate } from '../../lib/curriculumService';
+import { todayIsoDate } from '../../lib/firestoreService';
 import {
   computeEffectiveMonthlyMode,
   computeNextBillingDateIso,
   createParentChildProfile,
+  enrolParentChildDirect,
   initiateParentCheckout,
   verifyAndFinalizeCheckout,
   type InitiatedCheckoutResult,
@@ -56,8 +66,11 @@ import {
   CARD_CLASS,
   ELEVATED_CARD_CLASS,
   FILTER_INPUT_CLASS,
+  ICON_BTN_MOBILE_CLASS,
   INPUT_CLASS,
   LAVENDER_PANEL_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
   NAVY_PANEL_CLASS,
   PRIMARY_BTN_CLASS,
   SECONDARY_BTN_CLASS,
@@ -74,7 +87,8 @@ interface ParentEnrolmentViewProps {
   pricingList: ProgrammePricing[];
   enrollments: StudentEnrollment[];
   gatewayConfig: PaymentGatewayConfig | null;
-  onEnrolmentCompleted: () => void;
+  onEnrolmentCompleted: (enrollmentId?: string) => void;
+  onOpenEnrolledScheme?: (enrollmentId: string) => void;
 }
 
 export function ParentEnrolmentView({
@@ -88,6 +102,7 @@ export function ParentEnrolmentView({
   enrollments,
   gatewayConfig,
   onEnrolmentCompleted,
+  onOpenEnrolledScheme,
 }: ParentEnrolmentViewProps) {
   const defaultFw =
     platformSettings.defaultCurriculumFrameworkId ?? CurriculumFrameworkId.NG_NERDC;
@@ -116,9 +131,15 @@ export function ParentEnrolmentView({
   const [selectedLevel, setSelectedLevel] = useState<string>('Beginner');
   const [selectedFramework, setSelectedFramework] =
     useState<CurriculumFrameworkId>(defaultFw);
+  const [selectedDurationMonths, setSelectedDurationMonths] = useState<number>(3);
+  const [selectedStartDateIso, setSelectedStartDateIso] = useState<string>(todayIsoDate());
+  const [selectedSessionsPerWeek, setSelectedSessionsPerWeek] = useState<number>(2);
+  const [selectedHoursPerWeek, setSelectedHoursPerWeek] = useState<number>(3);
   const [selectedPlan, setSelectedPlan] =
     useState<SelectedCheckoutPlanType>('one_time');
   const [startingCheckout, setStartingCheckout] = useState(false);
+  const [directEnrolling, setDirectEnrolling] = useState(false);
+  const [schemePreviewExpanded, setSchemePreviewExpanded] = useState(false);
   const [checkoutSession, setCheckoutSession] =
     useState<InitiatedCheckoutResult | null>(null);
   const [verifyingSession, setVerifyingSession] = useState(false);
@@ -178,9 +199,10 @@ export function ParentEnrolmentView({
     });
   }, [activeCourses, divisionFilter, categoryFilter, searchQuery]);
 
-  const handleOpenEnrolModal = (course: CatalogCourse) => {
+  const handleOpenEnrolModal = (course: CatalogCourse, expandScheme = false) => {
     setStatusBanner(null);
     setCheckoutSession(null);
+    setSchemePreviewExpanded(expandScheme);
     setCheckoutCourse(course);
 
     const child = activeChild;
@@ -192,6 +214,12 @@ export function ParentEnrolmentView({
         : course.applicableLevels[0] || 'Beginner';
     setSelectedLevel(defaultLevel);
     setSelectedFramework(child?.curriculumFrameworkId ?? defaultFw);
+
+    const cfg = getCourseDurationConfig(course);
+    setSelectedDurationMonths(cfg.defaultDurationMonths);
+    setSelectedStartDateIso(todayIsoDate());
+    setSelectedSessionsPerWeek(cfg.recommendedSessionsPerWeek);
+    setSelectedHoursPerWeek(cfg.expectedHoursPerWeek);
 
     const pricing = pricingByCourseId.get(course.id);
     if (pricing && isPricingOptionCheckoutReady(pricing, 'one_time')) {
@@ -246,29 +274,89 @@ export function ParentEnrolmentView({
     ? pricingByCourseId.get(checkoutCourse.id) || null
     : null;
 
-  const isDuplicateActiveEnrolment = useMemo(() => {
-    if (!activeChild || !checkoutCourse) return false;
-    return enrollments.some(
-      (e) =>
-        e.studentId === activeChild.id &&
-        e.courseId === checkoutCourse.id &&
-        (e.status === EnrollmentStatus.ACTIVE || e.status === EnrollmentStatus.PAUSED)
+  const existingActiveEnrollment = useMemo(() => {
+    if (!activeChild || !checkoutCourse) return null;
+    return (
+      enrollments.find(
+        (e) =>
+          e.studentId === activeChild.id &&
+          e.courseId === checkoutCourse.id &&
+          (e.status === EnrollmentStatus.ACTIVE || e.status === EnrollmentStatus.PAUSED)
+      ) ?? null
     );
   }, [activeChild, checkoutCourse, enrollments]);
 
+  const isDuplicateActiveEnrolment = Boolean(existingActiveEnrollment);
+
   const previewTemplateMatch = useMemo(() => {
     if (!checkoutCourse) return null;
-    return findMatchingCurriculumTemplate(
+    const exact = findMatchingCurriculumTemplate(
       templates,
       checkoutCourse.id,
       selectedLevel,
       selectedFramework
     );
+    if (exact.template) {
+      return { template: exact.template, matchReason: exact.matchReason, isExact: true };
+    }
+    const fallback =
+      templates.find(
+        (t) =>
+          t.status === 'active' &&
+          t.courseId === checkoutCourse.id &&
+          (t.frameworkId === selectedFramework || t.frameworkId === 'universal')
+      ) ??
+      templates.find((t) => t.status === 'active' && t.courseId === checkoutCourse.id) ??
+      null;
+    if (fallback) {
+      return {
+        template: fallback,
+        matchReason: `Adapted from ${checkoutCourse.title} (${fallback.gradeOrLevel}) syllabus for ${selectedLevel}.`,
+        isExact: false,
+      };
+    }
+    return { template: null, matchReason: exact.matchReason, isExact: false };
   }, [checkoutCourse, templates, selectedLevel, selectedFramework]);
+
+  const generatedPreviewPlan = useMemo(() => {
+    if (!checkoutCourse || !previewTemplateMatch?.template) return null;
+    return generateIndividualizedCurriculumPlan({
+      course: checkoutCourse,
+      template: previewTemplateMatch.template,
+      durationMonths: selectedDurationMonths,
+      startDateIso: isValidIsoDate(selectedStartDateIso)
+        ? selectedStartDateIso
+        : todayIsoDate(),
+      sessionsPerWeek: selectedSessionsPerWeek,
+      hoursPerWeek: selectedHoursPerWeek,
+    });
+  }, [
+    checkoutCourse,
+    previewTemplateMatch,
+    selectedDurationMonths,
+    selectedStartDateIso,
+    selectedSessionsPerWeek,
+    selectedHoursPerWeek,
+  ]);
 
   const checkoutOptionReady = isPricingOptionCheckoutReady(
     selectedCoursePricing,
     selectedPlan
+  );
+
+  const selectedCourseClosed = Boolean(
+    selectedCoursePricing && selectedCoursePricing.isOpenForEnrolment === false
+  );
+
+  const hasConfiguredPaidPricing = Boolean(
+    selectedCoursePricing &&
+      selectedCoursePricing.isOpenForEnrolment &&
+      selectedCoursePricing.pricingStatus === 'configured' &&
+      (isPricingOptionCheckoutReady(selectedCoursePricing, 'one_time') ||
+        isPricingOptionCheckoutReady(
+          selectedCoursePricing,
+          computeEffectiveMonthlyMode(selectedCoursePricing)
+        ))
   );
 
   const computedSummary = useMemo(() => {
@@ -331,6 +419,10 @@ export function ParentEnrolmentView({
         kind: selectedPlan === 'one_time' ? 'one_time' : 'initial_monthly',
         gradeOrLevel: selectedLevel,
         frameworkId: selectedFramework,
+        durationMonths: selectedDurationMonths,
+        startDateIso: selectedStartDateIso,
+        sessionsPerWeek: selectedSessionsPerWeek,
+        hoursPerWeek: selectedHoursPerWeek,
       });
       setCheckoutSession(res);
     } catch (err) {
@@ -359,12 +451,16 @@ export function ParentEnrolmentView({
         existingEnrollments: enrollments,
         requestedGradeOrLevel: selectedLevel,
         requestedFrameworkId: selectedFramework,
+        requestedDurationMonths: selectedDurationMonths,
+        requestedStartDateIso: selectedStartDateIso,
+        requestedSessionsPerWeek: selectedSessionsPerWeek,
+        requestedHoursPerWeek: selectedHoursPerWeek,
       });
       if (outcome.verified) {
         setStatusBanner({ type: 'success', text: outcome.message });
         setCheckoutCourse(null);
         setCheckoutSession(null);
-        onEnrolmentCompleted();
+        onEnrolmentCompleted(outcome.enrolmentId);
       } else {
         setStatusBanner({ type: 'warning', text: outcome.message });
       }
@@ -378,10 +474,43 @@ export function ParentEnrolmentView({
     }
   };
 
+  const handleDirectEnrol = async () => {
+    if (!checkoutCourse || !activeChild) return;
+    setDirectEnrolling(true);
+    setStatusBanner(null);
+    try {
+      const outcome = await enrolParentChildDirect({
+        parentUser: platformUser,
+        student: activeChild,
+        course: checkoutCourse,
+        pricing: selectedCoursePricing,
+        templates,
+        existingEnrollments: enrollments,
+        gradeOrLevel: selectedLevel,
+        frameworkId: selectedFramework,
+        durationMonths: selectedDurationMonths,
+        startDateIso: selectedStartDateIso,
+        sessionsPerWeek: selectedSessionsPerWeek,
+        hoursPerWeek: selectedHoursPerWeek,
+      });
+      setStatusBanner({ type: 'success', text: outcome.message });
+      setCheckoutCourse(null);
+      setCheckoutSession(null);
+      onEnrolmentCompleted(outcome.enrolmentId);
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to complete enrolment.',
+      });
+    } finally {
+      setDirectEnrolling(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className={`${NAVY_PANEL_CLASS} p-5 sm:p-6 relative overflow-hidden`}>
+      <div className={`${NAVY_PANEL_CLASS} p-4 sm:p-6 relative overflow-hidden`}>
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-20 -right-16 w-72 h-72 rounded-full bg-[#6D28D9]/30 blur-3xl"
@@ -392,7 +521,7 @@ export function ParentEnrolmentView({
               <GraduationCap className="w-4 h-4 text-[#F97316]" />
               <span>Online Programme Enrolment</span>
             </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
               Enrol Your Child in ZetaHub Acad Programmes
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
@@ -400,11 +529,11 @@ export function ParentEnrolmentView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setAddChildOpen(true)}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-xs sm:text-sm font-semibold bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl shadow-sm transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-4 py-2 w-full sm:w-auto text-xs sm:text-sm font-semibold bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl shadow-sm transition-colors whitespace-nowrap"
             >
               <UserPlus className="w-4 h-4" />
               Add Child Profile
@@ -429,13 +558,13 @@ export function ParentEnrolmentView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
           {linkedStudents.length > 0 && (
             <select
               value={activeChild?.id || ''}
               onChange={(e) => setSelectedChildId(e.target.value)}
               aria-label="Select child to enrol"
-              className={FILTER_INPUT_CLASS}
+              className={`${FILTER_INPUT_CLASS} w-full sm:w-auto`}
             >
               {linkedStudents.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -446,7 +575,7 @@ export function ParentEnrolmentView({
           )}
           {!gatewayReady && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50">
-              <Lock className="w-3.5 h-3.5" />
+              <Lock className="w-3.5 h-3.5 shrink-0" />
               Online payment gateway awaiting admin setup
             </span>
           )}
@@ -521,21 +650,24 @@ export function ParentEnrolmentView({
           {filteredCourses.map((course) => {
             const pricing = pricingByCourseId.get(course.id);
             const visual = getCourseCategoryAsset(course.division, course.category);
-            const alreadyEnrolled = Boolean(
-              activeChild &&
-                enrollments.some(
+            const matchedEnrollment = activeChild
+              ? enrollments.find(
                   (e) =>
                     e.studentId === activeChild.id &&
                     e.courseId === course.id &&
                     (e.status === EnrollmentStatus.ACTIVE ||
                       e.status === EnrollmentStatus.PAUSED)
-                )
-            );
+                ) ?? null
+              : null;
+            const alreadyEnrolled = Boolean(matchedEnrollment);
             const hasOneTime = isPricingOptionCheckoutReady(pricing, 'one_time');
             const hasMonthly =
               isPricingOptionCheckoutReady(pricing, 'monthly_recurring') ||
               isPricingOptionCheckoutReady(pricing, 'fixed_instalments');
-            const isOpen = Boolean(pricing?.isOpenForEnrolment);
+            const isExplicitlyClosed = Boolean(
+              pricing && pricing.isOpenForEnrolment === false
+            );
+            const isOpen = !isExplicitlyClosed;
             const hasAnyPrice = hasOneTime || hasMonthly;
 
             return (
@@ -582,7 +714,7 @@ export function ParentEnrolmentView({
                         <span className="font-bold font-mono text-[#172033] dark:text-white">
                           {hasOneTime && pricing
                             ? formatProgrammeFee(pricing.oneTimeAmount, pricing.currency)
-                            : 'Price to be announced'}
+                            : 'Tuition TBA / Direct'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-xs">
@@ -595,7 +727,7 @@ export function ParentEnrolmentView({
                         <span className="font-bold font-mono text-[#6D28D9] dark:text-[#C4B5FD]">
                           {hasMonthly && pricing
                             ? formatProgrammeFee(pricing.monthlyAmount, pricing.currency)
-                            : 'Price to be announced'}
+                            : 'Tuition TBA / Direct'}
                         </span>
                       </div>
                       {pricing && isFeeConfigured(pricing.registrationFee) && (
@@ -612,38 +744,51 @@ export function ParentEnrolmentView({
                   </div>
                 </div>
 
-                <div className="px-4 pb-4 pt-1 flex items-center justify-between gap-2">
-                  {alreadyEnrolled ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                      <CheckCircle2 className="w-4 h-4" />
-                      {activeChild?.fullName} enrolled
-                    </span>
-                  ) : !isOpen || !hasAnyPrice ? (
-                    <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
-                      {!isOpen ? 'Enrolment closed' : 'Price to be announced'}
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Instant curriculum setup
-                    </span>
-                  )}
+                <div className="px-4 pb-4 pt-1 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    {alreadyEnrolled ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        {activeChild?.fullName} enrolled
+                      </span>
+                    ) : !isOpen ? (
+                      <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                        Enrolment closed
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                        {hasAnyPrice ? 'Open · Online Checkout' : 'Open · Instant Scheme Setup'}
+                      </span>
+                    )}
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEnrolModal(course)}
-                    className={
-                      alreadyEnrolled || !isOpen || !hasAnyPrice
-                        ? SECONDARY_BTN_CLASS
-                        : ACCENT_BTN_CLASS
-                    }
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    {alreadyEnrolled
-                      ? 'View Details'
-                      : isOpen && hasAnyPrice
-                        ? 'Enrol Child'
-                        : 'Inspect'}
-                  </button>
+                  <div className="flex flex-col min-[380px]:flex-row items-stretch min-[380px]:items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (alreadyEnrolled && matchedEnrollment && onOpenEnrolledScheme) {
+                          onOpenEnrolledScheme(matchedEnrollment.id);
+                        } else {
+                          handleOpenEnrolModal(course, true);
+                        }
+                      }}
+                      className={`${SECONDARY_BTN_CLASS} flex-1`}
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      {alreadyEnrolled ? 'View Course & Scheme' : 'Course & Scheme'}
+                    </button>
+
+                    {!alreadyEnrolled && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEnrolModal(course, false)}
+                        className={`${isOpen ? ACCENT_BTN_CLASS : SECONDARY_BTN_CLASS} flex-1`}
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        {isOpen ? 'Enrol Now' : 'View Details'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
@@ -653,17 +798,18 @@ export function ParentEnrolmentView({
 
       {/* Add Child Modal */}
       {addChildOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className={`${CARD_CLASS} w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4`}>
-            <div className="flex items-center justify-between">
+        <div className={MODAL_BACKDROP_CLASS}>
+          <div className={`${MODAL_PANEL_CLASS} max-w-lg p-4 sm:p-6 space-y-4`}>
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-[#172033] dark:text-white flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-[#6D28D9]" />
+                <UserPlus className="w-5 h-5 text-[#6D28D9] shrink-0" />
                 Add Child Profile
               </h2>
               <button
                 type="button"
                 onClick={() => setAddChildOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                aria-label="Close Add Child dialog"
+                className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-700 dark:hover:text-white shrink-0`}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -774,18 +920,18 @@ export function ParentEnrolmentView({
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setAddChildOpen(false)}
-                  className={SECONDARY_BTN_CLASS}
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingChild}
-                  className={PRIMARY_BTN_CLASS}
+                  className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   <Plus className="w-4 h-4" />
                   {savingChild ? 'Adding Child...' : 'Save Child Profile'}
@@ -798,17 +944,17 @@ export function ParentEnrolmentView({
 
       {/* Programme Inspection & Online Checkout Modal */}
       {checkoutCourse && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className={`${CARD_CLASS} w-full max-w-2xl max-h-[92vh] overflow-y-auto p-6 space-y-5`}>
+        <div className={MODAL_BACKDROP_CLASS}>
+          <div className={`${MODAL_PANEL_CLASS} max-w-2xl p-4 sm:p-6 space-y-5`}>
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
                   {checkoutCourse.division === 'technology'
                     ? 'Technology & Digital Skills'
                     : 'Academic Subject'}{' '}
                   · {checkoutCourse.category}
                 </p>
-                <h2 className="text-xl font-bold text-[#172033] dark:text-white mt-0.5">
+                <h2 className="text-lg sm:text-xl font-bold text-[#172033] dark:text-white mt-0.5">
                   {checkoutCourse.title}
                 </h2>
               </div>
@@ -818,7 +964,8 @@ export function ParentEnrolmentView({
                   setCheckoutCourse(null);
                   setCheckoutSession(null);
                 }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                aria-label="Close programme details"
+                className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-700 dark:hover:text-white shrink-0`}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -829,15 +976,15 @@ export function ParentEnrolmentView({
             </p>
 
             {/* Enrolling Child + Level + Curriculum Framework */}
-            <div className={`${SUBTLE_SURFACE_CLASS} p-4 space-y-3`}>
-              <div className="flex items-center justify-between gap-2">
+            <div className={`${SUBTLE_SURFACE_CLASS} p-3.5 sm:p-4 space-y-3`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   1. Student &amp; Academic Alignment
                 </span>
                 <button
                   type="button"
                   onClick={() => setAddChildOpen(true)}
-                  className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1"
+                  className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1 min-h-[36px]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add another child
@@ -849,6 +996,7 @@ export function ParentEnrolmentView({
                   Please add your child&apos;s profile before starting online enrolment.
                 </div>
               ) : (
+                <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
@@ -904,44 +1052,222 @@ export function ParentEnrolmentView({
                     </select>
                   </div>
                 </div>
-              )}
-
-              {previewTemplateMatch?.template && (
-                <div className="pt-2 border-t border-slate-200/70 dark:border-white/10 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#4C1D95] dark:text-[#C4B5FD]">
-                    <Layers className="w-3.5 h-3.5" />
-                    Auto-Assigned Scheme Preview ({previewTemplateMatch.template.termOrDuration})
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                      Learning Duration
+                    </label>
+                    <select
+                      value={selectedDurationMonths}
+                      onChange={(e) => setSelectedDurationMonths(Number(e.target.value) || 3)}
+                      className={INPUT_CLASS}
+                    >
+                      {getCourseDurationConfig(checkoutCourse).availableDurationMonths.map(
+                        (m) => (
+                          <option key={m} value={m}>
+                            {m} Months
+                          </option>
+                        )
+                      )}
+                    </select>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    {previewTemplateMatch.template.learningObjectives}
-                  </p>
-                  {previewTemplateMatch.template.modules.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {previewTemplateMatch.template.modules.slice(0, 4).map((m) => (
-                        <span
-                          key={m.moduleId}
-                          className="px-2 py-0.5 text-[11px] rounded bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#4C1D95] dark:text-[#DDD6FE]"
-                        >
-                          {m.title}
-                        </span>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                      Preferred Start Date
+                    </label>
+                    <input
+                      type="date"
+                      value={selectedStartDateIso}
+                      onChange={(e) => setSelectedStartDateIso(e.target.value)}
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                      Weekly Pace
+                    </label>
+                    <select
+                      value={selectedSessionsPerWeek}
+                      onChange={(e) => {
+                        const spw = Number(e.target.value) || 2;
+                        setSelectedSessionsPerWeek(spw);
+                        setSelectedHoursPerWeek(Number((spw * 1.5).toFixed(1)));
+                      }}
+                      className={INPUT_CLASS}
+                    >
+                      {[1, 2, 3, 4, 5].map((spw) => (
+                        <option key={spw} value={spw}>
+                          {spw} {spw === 1 ? 'session' : 'sessions'}/wk (~{(spw * 1.5).toFixed(1)}h)
+                        </option>
                       ))}
-                    </div>
-                  )}
+                    </select>
+                  </div>
+                </div>
                 </div>
               )}
+
+              <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#4C1D95] dark:text-[#C4B5FD]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5" />
+                    Course Syllabus &amp; {selectedDurationMonths}-Month Weekly Scheme
+                  </span>
+                  {isValidIsoDate(selectedStartDateIso) && (
+                    <span className="font-mono text-[11px]">
+                      {selectedStartDateIso} -&gt;{' '}
+                      {generatedPreviewPlan?.expectedCompletionDateIso ??
+                        addMonthsIso(selectedStartDateIso, selectedDurationMonths)}
+                    </span>
+                  )}
+                </div>
+
+                {previewTemplateMatch?.template ? (
+                  <div className="space-y-3">
+                    {!previewTemplateMatch.isExact && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {previewTemplateMatch.matchReason}
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      <div className="p-3 rounded-xl bg-white dark:bg-[#171E35] border border-slate-200/80 dark:border-white/10 space-y-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
+                          Learning Objectives
+                        </p>
+                        <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {previewTemplateMatch.template.learningObjectives}
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-xl bg-white dark:bg-[#171E35] border border-slate-200/80 dark:border-white/10 space-y-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
+                          Expected Outcomes
+                        </p>
+                        <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {previewTemplateMatch.template.expectedOutcomes}
+                        </p>
+                      </div>
+                    </div>
+
+                    {generatedPreviewPlan && generatedPreviewPlan.modules.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Curriculum Modules ({generatedPreviewPlan.modules.length})
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {generatedPreviewPlan.modules.map((m, idx) => (
+                            <span
+                              key={m.moduleId}
+                              className="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#4C1D95] dark:text-[#DDD6FE]"
+                            >
+                              {idx + 1}. {m.title}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {generatedPreviewPlan && generatedPreviewPlan.topics.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Weekly Scheme of Work ({generatedPreviewPlan.topics.length} Topics)
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setSchemePreviewExpanded((prev) => !prev)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
+                          >
+                            {schemePreviewExpanded ? (
+                              <>
+                                Collapse Plan <ChevronUp className="w-3.5 h-3.5" />
+                              </>
+                            ) : (
+                              <>
+                                View Full Weekly Scheme <ChevronDown className="w-3.5 h-3.5" />
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                          {(schemePreviewExpanded
+                            ? generatedPreviewPlan.topics
+                            : generatedPreviewPlan.topics.slice(0, 4)
+                          ).map((topic) => (
+                            <div
+                              key={topic.topicId}
+                              className="p-2.5 rounded-xl bg-white dark:bg-[#171E35] border border-slate-200/80 dark:border-white/10 text-xs space-y-1"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-mono text-[11px] font-bold text-[#6D28D9] dark:text-[#C4B5FD]">
+                                  Week {topic.weekNumber} · {topic.moduleTitle}
+                                </span>
+                                {topic.targetDateIso && (
+                                  <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                    {topic.targetDateIso}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="font-semibold text-[#172033] dark:text-white">
+                                {topic.title}
+                              </p>
+                              {topic.subtopics.length > 0 && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {topic.subtopics.join(' · ')}
+                                </p>
+                              )}
+                              {(topic.practicalActivities || topic.projects || topic.assessmentTasks) && (
+                                <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                                  {topic.projects
+                                    ? `Project: ${topic.projects}`
+                                    : topic.assessmentTasks
+                                      ? `Assessment: ${topic.assessmentTasks}`
+                                      : `Activity: ${topic.practicalActivities}`}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                          {!schemePreviewExpanded && generatedPreviewPlan.topics.length > 4 && (
+                            <button
+                              type="button"
+                              onClick={() => setSchemePreviewExpanded(true)}
+                              className="w-full py-2 rounded-xl border border-dashed border-[#6D28D9]/35 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:bg-[#F3E8FF]/60 dark:hover:bg-[#6D28D9]/15 transition-colors"
+                            >
+                              Show all {generatedPreviewPlan.topics.length} weeks of curriculum
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    An individualized learning scheme covering {selectedDurationMonths} months ({selectedSessionsPerWeek}x/week) will be attached upon enrolment.
+                  </p>
+                )}
+              </div>
             </div>
 
-            {/* Payment Option Picker */}
+            {/* Section 2: Enrolment / Payment Option */}
             <div className="space-y-3">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                2. Select Payment Arrangement
+                2. Enrolment &amp; Tuition Arrangement
               </p>
 
-              {!selectedCoursePricing || !selectedCoursePricing.isOpenForEnrolment ? (
+              {selectedCourseClosed ? (
                 <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-sm text-amber-800 dark:text-amber-200">
-                  {selectedCoursePricing
-                    ? 'Online enrolment is currently closed for this programme.'
-                    : 'Price to be announced. Online checkout unlocks once the administrator configures programme fees.'}
+                  Online enrolment is currently closed for this programme by the administrator.
+                </div>
+              ) : !hasConfiguredPaidPricing ? (
+                <div className={`${LAVENDER_PANEL_CLASS} p-4 text-xs sm:text-sm space-y-1.5`}>
+                  <p className="font-bold text-[#4C1D95] dark:text-[#DDD6FE]">
+                    Open Enrolment · Instant Curriculum &amp; Scheme Activation
+                  </p>
+                  <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                    No upfront online checkout fee is required right now for this programme. Click{' '}
+                    <strong>Enrol Now &amp; View Scheme</strong> below to enrol{' '}
+                    <strong>{activeChild?.fullName || 'your child'}</strong> immediately and view their full {selectedDurationMonths}-month curriculum and weekly scheme of work.
+                  </p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -960,12 +1286,13 @@ export function ParentEnrolmentView({
                       One-Time Full Payment
                     </p>
                     <p className="text-lg font-bold font-mono text-[#6D28D9] dark:text-[#C4B5FD] mt-1">
-                      {isPricingOptionCheckoutReady(selectedCoursePricing, 'one_time')
+                      {isPricingOptionCheckoutReady(selectedCoursePricing, 'one_time') &&
+                      selectedCoursePricing
                         ? formatProgrammeFee(
                             selectedCoursePricing.oneTimeAmount,
                             selectedCoursePricing.currency
                           )
-                        : 'Price to be announced'}
+                        : 'Not enabled'}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                       Settle full programme tuition once; zero future instalments.
@@ -973,49 +1300,50 @@ export function ParentEnrolmentView({
                   </button>
 
                   {/* Monthly Option */}
-                  {(() => {
-                    const monthlyMode = computeEffectiveMonthlyMode(selectedCoursePricing);
-                    const monthlyReady = isPricingOptionCheckoutReady(
-                      selectedCoursePricing,
-                      monthlyMode
-                    );
-                    return (
-                      <button
-                        type="button"
-                        disabled={!monthlyReady}
-                        onClick={() => setSelectedPlan(monthlyMode)}
-                        className={`text-left p-4 rounded-xl border transition-all disabled:opacity-50 ${
-                          selectedPlan !== 'one_time'
-                            ? 'border-[#6D28D9] bg-[#F3E8FF]/60 dark:bg-[#6D28D9]/20 ring-2 ring-[#6D28D9]/25'
-                            : 'border-slate-200 dark:border-white/10 hover:border-[#6D28D9]/40'
-                        }`}
-                      >
-                        <p className="text-xs font-bold text-[#172033] dark:text-white">
-                          {monthlyMode === 'fixed_instalments'
-                            ? `Fixed Monthly Instalments (${selectedCoursePricing.instalmentCount ?? '-'} months)`
-                            : 'Monthly Recurring Subscription'}
-                        </p>
-                        <p className="text-lg font-bold font-mono text-[#6D28D9] dark:text-[#C4B5FD] mt-1">
-                          {monthlyReady
-                            ? `${formatProgrammeFee(
-                                selectedCoursePricing.monthlyAmount,
-                                selectedCoursePricing.currency
-                              )} / mo`
-                            : 'Price to be announced'}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                          {monthlyMode === 'fixed_instalments'
-                            ? 'Grandfathered fixed monthly schedule until balance reaches zero.'
-                            : 'Billed each monthly cycle at your locked enrolment rate.'}
-                        </p>
-                      </button>
-                    );
-                  })()}
+                  {selectedCoursePricing &&
+                    (() => {
+                      const monthlyMode = computeEffectiveMonthlyMode(selectedCoursePricing);
+                      const monthlyReady = isPricingOptionCheckoutReady(
+                        selectedCoursePricing,
+                        monthlyMode
+                      );
+                      return (
+                        <button
+                          type="button"
+                          disabled={!monthlyReady}
+                          onClick={() => setSelectedPlan(monthlyMode)}
+                          className={`text-left p-4 rounded-xl border transition-all disabled:opacity-50 ${
+                            selectedPlan !== 'one_time'
+                              ? 'border-[#6D28D9] bg-[#F3E8FF]/60 dark:bg-[#6D28D9]/20 ring-2 ring-[#6D28D9]/25'
+                              : 'border-slate-200 dark:border-white/10 hover:border-[#6D28D9]/40'
+                          }`}
+                        >
+                          <p className="text-xs font-bold text-[#172033] dark:text-white">
+                            {monthlyMode === 'fixed_instalments'
+                              ? `Fixed Monthly Instalments (${selectedCoursePricing.instalmentCount ?? '-'} months)`
+                              : 'Monthly Recurring Subscription'}
+                          </p>
+                          <p className="text-lg font-bold font-mono text-[#6D28D9] dark:text-[#C4B5FD] mt-1">
+                            {monthlyReady
+                              ? `${formatProgrammeFee(
+                                  selectedCoursePricing.monthlyAmount,
+                                  selectedCoursePricing.currency
+                                )} / mo`
+                              : 'Not enabled'}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                            {monthlyMode === 'fixed_instalments'
+                              ? 'Grandfathered fixed monthly schedule until balance reaches zero.'
+                              : 'Billed each monthly cycle at your locked enrolment rate.'}
+                          </p>
+                        </button>
+                      );
+                    })()}
                 </div>
               )}
 
               {/* Clear Pre-Payment Breakdown */}
-              {selectedCoursePricing && computedSummary && checkoutOptionReady && (
+              {hasConfiguredPaidPricing && selectedCoursePricing && computedSummary && checkoutOptionReady && (
                 <div className={`${LAVENDER_PANEL_CLASS} p-4 space-y-2 text-xs`}>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-600 dark:text-slate-300">
@@ -1080,11 +1408,26 @@ export function ParentEnrolmentView({
               )}
             </div>
 
-            {isDuplicateActiveEnrolment && (
-              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-800 dark:text-amber-200">
-                {activeChild?.fullName} already has an active enrolment in{' '}
-                <strong>{checkoutCourse.title}</strong>. Manage ongoing monthly payments in
-                the Payments &amp; Receipts tab.
+            {isDuplicateActiveEnrolment && existingActiveEnrollment && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-xs text-emerald-900 dark:text-emerald-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <span>
+                  {activeChild?.fullName} is already enrolled in{' '}
+                  <strong>{checkoutCourse.title}</strong>.
+                </span>
+                {onOpenEnrolledScheme && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetId = existingActiveEnrollment.id;
+                      setCheckoutCourse(null);
+                      onOpenEnrolledScheme(targetId);
+                    }}
+                    className={`${PRIMARY_BTN_CLASS} shrink-0`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    Open Course &amp; Scheme
+                  </button>
+                )}
               </div>
             )}
 
@@ -1113,12 +1456,12 @@ export function ParentEnrolmentView({
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
                   <a
                     href={checkoutSession.authorizationUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={ACCENT_BTN_CLASS}
+                    className={`${ACCENT_BTN_CLASS} w-full sm:w-auto`}
                   >
                     <ExternalLink className="w-4 h-4" />
                     Open {checkoutSession.provider === 'paystack' ? 'Paystack' : 'Flutterwave'} Checkout
@@ -1127,7 +1470,7 @@ export function ParentEnrolmentView({
                     type="button"
                     disabled={verifyingSession}
                     onClick={() => void handleVerifySessionNow()}
-                    className={PRIMARY_BTN_CLASS}
+                    className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
                   >
                     <RefreshCw className={`w-4 h-4 ${verifyingSession ? 'animate-spin' : ''}`} />
                     {verifyingSession ? 'Verifying with Server...' : 'Verify Payment & Enrol'}
@@ -1135,38 +1478,53 @@ export function ParentEnrolmentView({
                 </div>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-white/10">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-3 border-t border-slate-200/70 dark:border-white/10">
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  Fees are verified server-side and locked for this enrolment.
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  {hasConfiguredPaidPricing
+                    ? 'Fees are verified server-side and locked for this enrolment.'
+                    : 'Individualized curriculum & weekly scheme generated upon enrolment.'}
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setCheckoutCourse(null)}
-                    className={SECONDARY_BTN_CLASS}
+                    className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
                   >
                     Close
                   </button>
-                  <button
-                    type="button"
-                    disabled={
-                      startingCheckout ||
-                      !activeChild ||
-                      !checkoutOptionReady ||
-                      !gatewayReady ||
-                      isDuplicateActiveEnrolment
-                    }
-                    onClick={() => void handleStartCheckout()}
-                    className={ACCENT_BTN_CLASS}
-                  >
-                    <CreditCard className="w-4 h-4" />
-                    {startingCheckout
-                      ? 'Preparing Checkout...'
-                      : !gatewayReady
-                        ? 'Gateway Awaiting Setup'
-                        : 'Proceed to Payment'}
-                  </button>
+                  {!selectedCourseClosed && !isDuplicateActiveEnrolment && (
+                    hasConfiguredPaidPricing ? (
+                      <button
+                        type="button"
+                        disabled={
+                          startingCheckout ||
+                          !activeChild ||
+                          !checkoutOptionReady ||
+                          !gatewayReady
+                        }
+                        onClick={() => void handleStartCheckout()}
+                        className={`${ACCENT_BTN_CLASS} w-full sm:w-auto`}
+                      >
+                        <CreditCard className="w-4 h-4" />
+                        {startingCheckout
+                          ? 'Preparing Checkout...'
+                          : !gatewayReady
+                            ? 'Gateway Awaiting Setup'
+                            : 'Proceed to Payment'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={directEnrolling || !activeChild}
+                        onClick={() => void handleDirectEnrol()}
+                        className={`${ACCENT_BTN_CLASS} w-full sm:w-auto`}
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        {directEnrolling ? 'Enrolling & Preparing Scheme...' : 'Enrol Now & View Scheme'}
+                      </button>
+                    )
+                  )}
                 </div>
               </div>
             )}

@@ -41,6 +41,8 @@ import {
   FILTER_INPUT_CLASS,
   INPUT_CLASS,
   LAVENDER_PANEL_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
   PRIMARY_BTN_CLASS,
   SECONDARY_BTN_CLASS,
   SUBTLE_SURFACE_CLASS,
@@ -412,7 +414,7 @@ export function AccessCodeManagementView({
 
   if (!canManageCodes) {
     return (
-      <div className={`${ELEVATED_CARD_CLASS} p-8 text-center space-y-3`}>
+      <div className={`${ELEVATED_CARD_CLASS} p-5 sm:p-8 text-center space-y-3`}>
         <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
           <ShieldAlert className="w-6 h-6" />
         </div>
@@ -431,17 +433,17 @@ export function AccessCodeManagementView({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className={`${LAVENDER_PANEL_CLASS} p-5 flex flex-wrap items-center justify-between gap-4`}>
+      <div className={`${LAVENDER_PANEL_CLASS} p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
         <div className="space-y-1 max-w-2xl">
           <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
-            <KeyRound className="w-4 h-4" />
+            <KeyRound className="w-4 h-4 shrink-0" />
             <span>Encrypted Cryptographic Onboarding</span>
           </div>
           <h2 className="text-xl font-bold text-[#172033] dark:text-white">
             Learner Portal Access Codes
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Issue single-use, time-limited <code className="font-mono text-xs">ZHA-XXXX-XXXX-XXXX</code>{' '}
+            Issue single-use, time-limited <code className="font-mono text-xs break-all">ZHA-XXXX-XXXX-XXXX</code>{' '}
             codes for students or parents. Codes are stored hashed and server-encrypted; authorized administrators can reveal active unused codes anytime.
           </p>
         </div>
@@ -449,7 +451,7 @@ export function AccessCodeManagementView({
         <button
           type="button"
           onClick={() => setShowBulkPanel((prev) => !prev)}
-          className={showBulkPanel ? SECONDARY_BTN_CLASS : ACCENT_BTN_CLASS}
+          className={`${showBulkPanel ? SECONDARY_BTN_CLASS : ACCENT_BTN_CLASS} w-full sm:w-auto shrink-0`}
         >
           <Layers className="w-4 h-4" />
           {showBulkPanel ? 'Close Bulk Generator' : 'Bulk Generate Codes'}
@@ -474,8 +476,8 @@ export function AccessCodeManagementView({
 
       {/* One-time Plaintext Reveal Banner */}
       {revealedCodes.length > 0 && (
-        <div className={`${ELEVATED_CARD_CLASS} p-5 border-2 border-[#6D28D9]/40 bg-[#F3E8FF]/45 dark:bg-[#171E35] space-y-4`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className={`${ELEVATED_CARD_CLASS} p-4 sm:p-5 border-2 border-[#6D28D9]/40 bg-[#F3E8FF]/45 dark:bg-[#171E35] space-y-4`}>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <ShieldCheck className="w-5 h-5 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0 mt-0.5" />
               <div>
@@ -498,7 +500,7 @@ export function AccessCodeManagementView({
                       .join('\n')
                   )
                 }
-                className={SECONDARY_BTN_CLASS}
+                className={`${SECONDARY_BTN_CLASS} w-full min-[420px]:w-auto`}
               >
                 {copiedKey === 'all-revealed' ? (
                   <>
@@ -515,7 +517,7 @@ export function AccessCodeManagementView({
               <button
                 type="button"
                 onClick={handleDownloadRevealedCsv}
-                className={PRIMARY_BTN_CLASS}
+                className={`${PRIMARY_BTN_CLASS} w-full min-[420px]:w-auto`}
               >
                 <Download className="w-4 h-4" />
                 Export CSV
@@ -523,7 +525,7 @@ export function AccessCodeManagementView({
               <button
                 type="button"
                 onClick={() => setRevealedCodes([])}
-                className={SECONDARY_BTN_CLASS}
+                className={`${SECONDARY_BTN_CLASS} w-full min-[420px]:w-auto`}
                 aria-label="Hide revealed plaintext codes"
               >
                 <EyeOff className="w-4 h-4" />
@@ -536,7 +538,7 @@ export function AccessCodeManagementView({
             {revealedCodes.map((rc) => (
               <div
                 key={rc.codeHash}
-                className="p-3.5 rounded-xl bg-white dark:bg-[#0F1526] border border-[#6D28D9]/20 flex items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-white dark:bg-[#0F1526] border border-[#6D28D9]/20 flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
@@ -545,7 +547,7 @@ export function AccessCodeManagementView({
                       {rc.allowedRole === 'any' ? 'Student or Parent' : `${rc.allowedRole} only`}
                     </span>
                   </p>
-                  <code className="block text-base font-mono font-bold text-[#6D28D9] dark:text-[#C4B5FD] tracking-wider mt-0.5 select-all">
+                  <code className="block text-base font-mono font-bold text-[#6D28D9] dark:text-[#C4B5FD] tracking-wider mt-0.5 select-all break-all">
                     {rc.code}
                   </code>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -555,7 +557,7 @@ export function AccessCodeManagementView({
                 <button
                   type="button"
                   onClick={() => void copyText(rc.codeHash, rc.code)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#4C1D95] dark:text-[#DDD6FE] hover:bg-[#6D28D9] hover:text-white transition-colors shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[36px] text-xs font-semibold rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#4C1D95] dark:text-[#DDD6FE] hover:bg-[#6D28D9] hover:text-white transition-colors shrink-0"
                 >
                   {copiedKey === rc.codeHash ? (
                     <>
@@ -576,15 +578,20 @@ export function AccessCodeManagementView({
       )}
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 min-[480px]:grid-cols-3 sm:grid-cols-5 gap-3">
         {[
           { label: 'Unused Active', value: stats.unused, tone: 'text-emerald-600 dark:text-emerald-400' },
           { label: 'Used / Claimed', value: stats.used, tone: 'text-indigo-600 dark:text-indigo-400' },
           { label: 'Expiring ≤ 7d', value: stats.expiringSoon, tone: 'text-[#F97316]' },
           { label: 'Expired', value: stats.expired, tone: 'text-amber-700 dark:text-amber-400' },
           { label: 'Revoked', value: stats.revoked, tone: 'text-rose-600 dark:text-rose-400' },
-        ].map((item) => (
-          <div key={item.label} className={`${CARD_CLASS} p-4`}>
+        ].map((item, idx, arr) => (
+          <div
+            key={item.label}
+            className={`${CARD_CLASS} p-3.5 sm:p-4 ${
+              idx === arr.length - 1 ? 'col-span-2 min-[480px]:col-span-1' : ''
+            }`}
+          >
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               {item.label}
             </p>
@@ -597,7 +604,7 @@ export function AccessCodeManagementView({
 
       {/* Bulk Generation Panel */}
       {showBulkPanel && (
-        <form onSubmit={handleBulkGenerate} className={`${CARD_CLASS} p-6 space-y-4`}>
+        <form onSubmit={handleBulkGenerate} className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div>
               <h3 className="text-base font-bold text-[#172033] dark:text-white">
@@ -675,8 +682,8 @@ export function AccessCodeManagementView({
           </div>
 
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="relative w-full sm:flex-1 sm:max-w-sm">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -686,20 +693,20 @@ export function AccessCodeManagementView({
                   className={`${FILTER_INPUT_CLASS} pl-9`}
                 />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() =>
                     setBulkStudentIds(bulkFilteredStudents.slice(0, 100).map((s) => s.id))
                   }
-                  className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
+                  className="inline-flex items-center min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
                 >
                   Select Visible ({Math.min(100, bulkFilteredStudents.length)})
                 </button>
                 <button
                   type="button"
                   onClick={() => setBulkStudentIds([])}
-                  className="text-xs font-semibold text-slate-500 hover:underline"
+                  className="inline-flex items-center min-h-[36px] text-xs font-semibold text-slate-500 hover:underline"
                 >
                   Clear
                 </button>
@@ -712,7 +719,7 @@ export function AccessCodeManagementView({
                 return (
                   <label
                     key={s.id}
-                    className={`flex items-center gap-2.5 p-2 rounded-lg text-xs cursor-pointer transition-colors ${
+                    className={`flex items-center gap-2.5 px-2.5 py-2 min-h-[44px] sm:min-h-[36px] rounded-lg text-xs cursor-pointer transition-colors ${
                       checked
                         ? 'bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#4C1D95] dark:text-white font-semibold'
                         : 'hover:bg-white dark:hover:bg-white/5 text-slate-700 dark:text-slate-300'
@@ -737,18 +744,18 @@ export function AccessCodeManagementView({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowBulkPanel(false)}
-              className={SECONDARY_BTN_CLASS}
+              className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={bulkGenerating || bulkStudentIds.length === 0}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
             >
               <Layers className="w-4 h-4" />
               {bulkGenerating
@@ -763,7 +770,7 @@ export function AccessCodeManagementView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form
           onSubmit={handleGenerateSingle}
-          className={`lg:col-span-4 ${CARD_CLASS} p-6 space-y-4 self-start`}
+          className={`lg:col-span-4 ${CARD_CLASS} p-4 sm:p-6 space-y-4 self-start`}
         >
           <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
@@ -877,7 +884,7 @@ export function AccessCodeManagementView({
 
         {/* Registry Table */}
         <div className={`lg:col-span-8 ${CARD_CLASS} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="p-4 sm:px-5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div>
               <h3 className="text-base font-bold text-[#172033] dark:text-white">
                 Issued Access Codes ({filteredCodes.length})
@@ -887,22 +894,22 @@ export function AccessCodeManagementView({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div className="relative w-full sm:w-52">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Student, suffix, issuer..."
-                  className={`${FILTER_INPUT_CLASS} pl-9 w-52`}
+                  className={`${FILTER_INPUT_CLASS} pl-9`}
                 />
               </div>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
                 aria-label="Filter access codes by status"
-                className={FILTER_INPUT_CLASS}
+                className={`${FILTER_INPUT_CLASS} sm:w-auto`}
               >
                 <option value="all">All Statuses</option>
                 <option value="unused">Unused (Active)</option>
@@ -915,7 +922,7 @@ export function AccessCodeManagementView({
           </div>
 
           {filteredCodes.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="p-6 sm:p-8 text-center text-sm text-slate-500 dark:text-slate-400">
               No learner access codes match the current filter.
             </div>
           ) : (
@@ -933,15 +940,15 @@ export function AccessCodeManagementView({
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <code className="text-sm font-mono font-bold text-[#172033] dark:text-white tracking-wide">
+                          <code className="text-sm font-mono font-bold text-[#172033] dark:text-white tracking-wide break-all">
                             {revealedPlaintext || code.maskedCode}
                           </code>
                           {revealedPlaintext && (
-                            <div className="inline-flex items-center gap-1">
+                            <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => void copyText(`row-${code.id}`, revealedPlaintext)}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#4C1D95] dark:text-[#DDD6FE] hover:bg-[#6D28D9] hover:text-white transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[36px] sm:min-h-[26px] text-xs sm:text-[11px] font-semibold rounded-md bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#4C1D95] dark:text-[#DDD6FE] hover:bg-[#6D28D9] hover:text-white transition-colors"
                               >
                                 {copiedKey === `row-${code.id}` ? (
                                   <>
@@ -958,7 +965,7 @@ export function AccessCodeManagementView({
                               <button
                                 type="button"
                                 onClick={() => handleHideRowCode(code.id)}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[36px] sm:min-h-[26px] text-xs sm:text-[11px] font-semibold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
                               >
                                 <EyeOff className="w-3 h-3" />
                                 Hide
@@ -999,7 +1006,7 @@ export function AccessCodeManagementView({
                               {code.studentName}
                             </span>
                           )}
-                          <span>
+                          <span className="break-all">
                             Issued by <span className="font-medium">{code.generatedByEmail}</span>
                           </span>
                           <span>Created {formatIsoDisplay(code.generatedAtIso)}</span>
@@ -1012,13 +1019,13 @@ export function AccessCodeManagementView({
                           </p>
                         )}
                         {effectiveStatus === 'used' && (
-                          <p className="text-xs text-indigo-700 dark:text-indigo-300">
+                          <p className="text-xs text-indigo-700 dark:text-indigo-300 break-all">
                             Claimed by <span className="font-semibold">{code.usedByEmail || code.usedByUid}</span> on{' '}
                             {formatIsoDisplay(code.usedAtIso)}
                           </p>
                         )}
                         {effectiveStatus === 'revoked' && (
-                          <p className="text-xs text-rose-700 dark:text-rose-300">
+                          <p className="text-xs text-rose-700 dark:text-rose-300 break-all">
                             Revoked by <span className="font-semibold">{code.revokedByEmail || code.revokedByUid}</span> on{' '}
                             {formatIsoDisplay(code.revokedAtIso)}
                             {code.revokeReason ? ` · ${code.revokeReason}` : ''}
@@ -1033,7 +1040,7 @@ export function AccessCodeManagementView({
                               type="button"
                               disabled={isBusy || isRevealing}
                               onClick={() => void handleRevealCode(code)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-lg transition-colors disabled:opacity-60"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] sm:min-h-[34px] text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-lg transition-colors disabled:opacity-60"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               {isRevealing ? 'Revealing...' : 'Reveal Code'}
@@ -1043,7 +1050,7 @@ export function AccessCodeManagementView({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleReplaceCode(code)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] sm:min-h-[34px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors disabled:opacity-60"
                           >
                             <RefreshCw className="w-3.5 h-3.5" />
                             Replace
@@ -1055,7 +1062,7 @@ export function AccessCodeManagementView({
                               setRevokeTarget(code);
                               setRevokeReason('');
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 rounded-lg transition-colors disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] sm:min-h-[34px] text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 rounded-lg transition-colors disabled:opacity-60"
                           >
                             <Ban className="w-3.5 h-3.5" />
                             Revoke
@@ -1074,24 +1081,24 @@ export function AccessCodeManagementView({
       {/* Revoke Confirmation Modal */}
       {revokeTarget && (
         <div
-          className="fixed inset-0 z-50 bg-[#172033]/65 backdrop-blur-sm flex items-center justify-center p-4"
+          className={MODAL_BACKDROP_CLASS}
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleConfirmRevoke}
-            className={`${CARD_CLASS} w-full max-w-md p-6 space-y-4`}
+            className={`${MODAL_PANEL_CLASS} max-w-md p-4 sm:p-6 space-y-4`}
           >
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center shrink-0">
                 <Ban className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3 className="text-base font-bold text-[#172033] dark:text-white">
                   Revoke Learner Access Code
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Code <code className="font-mono font-bold">{revokeTarget.maskedCode}</code> for{' '}
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words">
+                  Code <code className="font-mono font-bold break-all">{revokeTarget.maskedCode}</code> for{' '}
                   <strong>{revokeTarget.studentName}</strong> will immediately become unusable.
                 </p>
               </div>
@@ -1115,18 +1122,18 @@ export function AccessCodeManagementView({
               />
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setRevokeTarget(null)}
-                className={SECONDARY_BTN_CLASS}
+                className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busyHash === revokeTarget.id}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors disabled:opacity-60"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-[40px] text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors disabled:opacity-60"
               >
                 <Ban className="w-4 h-4" />
                 {busyHash === revokeTarget.id ? 'Revoking...' : 'Confirm Revoke'}

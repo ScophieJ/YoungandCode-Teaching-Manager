@@ -85,6 +85,7 @@ function toDraftFromSaved(rep: MonthlyReport): MonthlyReportDraft {
     progressMadeDuringMonth: rep.progressMadeDuringMonth,
     recommendedTeachingApproachAndTargets: rep.recommendedTeachingApproachAndTargets,
     conclusion: rep.conclusion,
+    curriculumComparisonSummary: rep.curriculumComparisonSummary ?? '',
   };
 }
 
@@ -229,11 +230,11 @@ export function MonthlyReportEditor({
     <div className="space-y-6">
       {/* Toolbar (hidden when printing) */}
       <div className="no-print space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[32px] text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Monthly Reports
@@ -243,7 +244,7 @@ export function MonthlyReportEditor({
             <button
               type="button"
               onClick={() => onOpenStudent(studentId)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
+              className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
             >
               <UserCheck className="w-3.5 h-3.5" />
               Open {form.studentName} Profile
@@ -251,10 +252,10 @@ export function MonthlyReportEditor({
           )}
         </div>
 
-        <div className={`${CARD_CLASS} p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4`}>
+        <div className={`${CARD_CLASS} p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4`}>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
                 {form.studentName} · {form.reportingMonthLabel}
               </h1>
               {savedReport ? (
@@ -282,11 +283,11 @@ export function MonthlyReportEditor({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {!isApproved && (
-              <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800">
+              <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-800 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setViewMode('edit')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex-1 sm:flex-initial ${
                     viewMode === 'edit'
                       ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-300'
@@ -298,7 +299,7 @@ export function MonthlyReportEditor({
                 <button
                   type="button"
                   onClick={() => setViewMode('preview')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex-1 sm:flex-initial ${
                     viewMode === 'preview'
                       ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-300'
@@ -315,7 +316,7 @@ export function MonthlyReportEditor({
                 type="button"
                 disabled={regenerating || Boolean(savingAction)}
                 onClick={() => void onRegenerate()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 border border-violet-200/80 dark:border-violet-500/30 rounded-xl transition-colors whitespace-nowrap disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 border border-violet-200/80 dark:border-violet-500/30 rounded-xl transition-colors whitespace-nowrap disabled:opacity-60"
               >
                 {regenerating ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -331,7 +332,7 @@ export function MonthlyReportEditor({
                 type="button"
                 disabled={regenerating || Boolean(savingAction)}
                 onClick={() => void persist(MonthlyReportStatus.DRAFT)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap disabled:opacity-60"
               >
                 {savingAction === 'draft' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -347,7 +348,7 @@ export function MonthlyReportEditor({
                 type="button"
                 disabled={regenerating || Boolean(savingAction)}
                 onClick={() => setApproveConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl shadow-xs transition-all whitespace-nowrap disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl shadow-xs transition-all whitespace-nowrap disabled:opacity-60 flex-1 sm:flex-initial"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Approve Report
@@ -359,7 +360,7 @@ export function MonthlyReportEditor({
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Print Report
@@ -367,7 +368,7 @@ export function MonthlyReportEditor({
                 <button
                   type="button"
                   onClick={handleDownloadPdf}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl shadow-xs transition-all whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl shadow-xs transition-all whitespace-nowrap flex-1 sm:flex-initial"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download PDF
@@ -379,7 +380,7 @@ export function MonthlyReportEditor({
               <button
                 type="button"
                 onClick={() => setDeleteOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-xl transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-xl transition-colors whitespace-nowrap"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete
@@ -439,7 +440,7 @@ export function MonthlyReportEditor({
           className="no-print space-y-6"
         >
           {/* Section A: Student Information */}
-          <section className={`${CARD_CLASS} p-6 space-y-4`}>
+          <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
             <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
               <span className="w-7 h-7 rounded-lg bg-[#6D28D9] text-white text-xs font-bold flex items-center justify-center shrink-0">
                 A
@@ -513,7 +514,7 @@ export function MonthlyReportEditor({
           </section>
 
           {/* Section B: Academic Activities and Coverage */}
-          <section className={`${CARD_CLASS} p-6 space-y-4`}>
+          <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
             <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
               <span className="w-7 h-7 rounded-lg bg-teal-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
                 B
@@ -578,11 +579,26 @@ export function MonthlyReportEditor({
                   className={INPUT_CLASS}
                 />
               </div>
+              <div className="lg:col-span-2">
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-1">
+                  Curriculum Alignment &amp; Plan vs. Actual Comparison
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={BLUEPRINT_LIMITS.monthlyReport.curriculumComparisonSummaryMax}
+                  value={form.curriculumComparisonSummary ?? ''}
+                  onChange={(e) =>
+                    setForm({ ...form, curriculumComparisonSummary: e.target.value })
+                  }
+                  placeholder="Planned curriculum topics, assessments, and pace vs. actual completed classes for this month..."
+                  className={INPUT_CLASS}
+                />
+              </div>
             </div>
           </section>
 
           {/* Section C: Academic Performance & Subject Evaluations */}
-          <section className={`${CARD_CLASS} p-6 space-y-5`}>
+          <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
             <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
               <span className="w-7 h-7 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
                 C
@@ -755,7 +771,7 @@ export function MonthlyReportEditor({
           </section>
 
           {/* Section D: Homework and Assessment */}
-          <section className={`${CARD_CLASS} p-6 space-y-4`}>
+          <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
             <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
               <span className="w-7 h-7 rounded-lg bg-orange-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
                 D
@@ -812,7 +828,7 @@ export function MonthlyReportEditor({
           </section>
 
           {/* Section E: Challenges and Areas for Improvement */}
-          <section className={`${CARD_CLASS} p-6 space-y-4`}>
+          <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
             <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
               <span className="w-7 h-7 rounded-lg bg-amber-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
                 E
@@ -869,7 +885,7 @@ export function MonthlyReportEditor({
           </section>
 
           {/* Section F: Teacher's Remarks */}
-          <section className={`${CARD_CLASS} p-6 space-y-4`}>
+          <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
             <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
               <span className="w-7 h-7 rounded-lg bg-violet-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
                 F
@@ -929,7 +945,7 @@ export function MonthlyReportEditor({
           </section>
 
           {/* Section G: Conclusion & Action Footer */}
-          <section className={`${CARD_CLASS} p-6 space-y-4`}>
+          <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
             <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
               <span className="w-7 h-7 rounded-lg bg-slate-800 dark:bg-slate-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                 G
@@ -952,14 +968,14 @@ export function MonthlyReportEditor({
               />
             </div>
 
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                 {onRegenerate && (
                   <button
                     type="button"
                     disabled={regenerating || Boolean(savingAction)}
                     onClick={() => void onRegenerate()}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-60"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-60"
                   >
                     <RefreshCw className="w-4 h-4" />
                     Regenerate Report
@@ -967,11 +983,11 @@ export function MonthlyReportEditor({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
                 <button
                   type="submit"
                   disabled={regenerating || Boolean(savingAction)}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors disabled:opacity-60"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors disabled:opacity-60"
                 >
                   <Save className="w-4 h-4" />
                   {savingAction === 'draft' ? 'Saving Draft...' : 'Save as Draft'}
@@ -980,7 +996,7 @@ export function MonthlyReportEditor({
                   type="button"
                   disabled={regenerating || Boolean(savingAction)}
                   onClick={() => setApproveConfirmOpen(true)}
-                  className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl shadow-xs transition-all disabled:opacity-60"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl shadow-xs transition-all disabled:opacity-60"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   {savingAction === 'approve' ? 'Approving...' : 'Approve Report'}

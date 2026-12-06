@@ -21,6 +21,7 @@ import {
   getEffectiveAccessCodeStatus,
   LearnerLinkRequestStatus,
   PlatformRole,
+  type EffectiveAccessCodeStatus,
   type LearnerAccessCode,
   type LearnerLinkRequest,
   type PlatformUser,
@@ -52,6 +53,20 @@ interface StudentAccessPanelProps {
   accessCodes?: LearnerAccessCode[];
   studentInvites?: StudentInvite[];
   linkRequests: LearnerLinkRequest[];
+}
+
+function getStatusBadgeClass(status: EffectiveAccessCodeStatus): string {
+  switch (status) {
+    case 'unused':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30';
+    case 'used':
+      return 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30';
+    case 'expired':
+      return 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30';
+    case 'revoked':
+    default:
+      return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30';
+  }
 }
 
 export function StudentAccessPanel({
@@ -305,10 +320,10 @@ export function StudentAccessPanel({
         {/* Authorized Emails */}
         <form
           onSubmit={handleSaveAuthorizedEmails}
-          className={`lg:col-span-6 ${CARD_CLASS} p-6 space-y-4`}
+          className={`lg:col-span-6 ${CARD_CLASS} p-4 sm:p-6 space-y-4`}
         >
-          <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-            <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
+          <div className="flex items-start sm:items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
               <Mail className="w-4 h-4" />
             </div>
             <div>
@@ -366,7 +381,7 @@ export function StudentAccessPanel({
               <button
                 type="submit"
                 disabled={savingEmails}
-                className={PRIMARY_BTN_CLASS}
+                className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
               >
                 {savingEmails ? 'Saving...' : 'Save Authorized Emails'}
               </button>
@@ -375,9 +390,9 @@ export function StudentAccessPanel({
         </form>
 
         {/* Learner Access Codes (Owner / Scoped Admin only) */}
-        <div className={`lg:col-span-6 ${CARD_CLASS} p-6 space-y-4`}>
-          <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+        <div className={`lg:col-span-6 ${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
+          <div className="flex items-start sm:items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <KeyRound className="w-4 h-4" />
             </div>
             <div>
@@ -405,14 +420,14 @@ export function StudentAccessPanel({
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2.5">
                 <select
                   value={allowedRole}
                   onChange={(e) =>
                     setAllowedRole(e.target.value as 'any' | 'student' | 'parent')
                   }
                   aria-label="Access code allowed role"
-                  className="px-3 py-2 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                  className={`${INPUT_CLASS} sm:w-auto sm:min-h-[38px] sm:py-2 sm:text-xs font-medium`}
                 >
                   <option value="any">Student or Parent</option>
                   <option value="student">Student Only</option>
@@ -422,7 +437,7 @@ export function StudentAccessPanel({
                   value={expiresInDays}
                   onChange={(e) => setExpiresInDays(Number(e.target.value))}
                   aria-label="Access code expiry"
-                  className="px-3 py-2 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                  className={`${INPUT_CLASS} sm:w-auto sm:min-h-[38px] sm:py-2 sm:text-xs font-medium`}
                 >
                   <option value={7}>7 days</option>
                   <option value={14}>14 days</option>
@@ -433,7 +448,7 @@ export function StudentAccessPanel({
                   type="button"
                   onClick={() => void handleGenerateCode()}
                   disabled={creatingCode || !firebaseUser}
-                  className={ACCENT_BTN_CLASS}
+                  className={`${ACCENT_BTN_CLASS} min-[420px]:col-span-2 sm:col-span-1 w-full sm:w-auto`}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {creatingCode ? 'Generating...' : 'Generate Access Code'}
@@ -442,29 +457,29 @@ export function StudentAccessPanel({
 
               {revealedCode && (
                 <div className="p-3.5 rounded-xl bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 border border-[#6D28D9]/30 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
                       Generated Access Code (Reveal Anytime While Unused)
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleCopyCode(revealedCode.code)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white bg-[#6D28D9] rounded-lg"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[30px] text-xs font-semibold text-white bg-[#6D28D9] rounded-lg shrink-0"
                     >
                       {copiedCode === revealedCode.code ? (
                         <>
-                          <Check className="w-3 h-3" />
+                          <Check className="w-3.5 h-3.5" />
                           Copied
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3 h-3" />
+                          <Copy className="w-3.5 h-3.5" />
                           Copy Code
                         </>
                       )}
                     </button>
                   </div>
-                  <code className="block text-base font-mono font-bold text-[#172033] dark:text-white tracking-wider select-all">
+                  <code className="block text-base font-mono font-bold text-[#172033] dark:text-white tracking-wider select-all break-all">
                     {revealedCode.code}
                   </code>
                 </div>
@@ -475,7 +490,7 @@ export function StudentAccessPanel({
                   No access codes generated for {student.fullName} yet.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
                   {codesForStudent.map((code) => {
                     const effectiveStatus = getEffectiveAccessCodeStatus(code);
                     const isBusy = busyCodeHash === code.id;
@@ -485,19 +500,19 @@ export function StudentAccessPanel({
                     return (
                       <div
                         key={code.id}
-                        className="py-3 flex flex-wrap items-center justify-between gap-2"
+                        className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
                       >
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <code className="text-sm font-mono font-bold text-slate-900 dark:text-white select-all">
+                            <code className="text-sm font-mono font-bold text-slate-900 dark:text-white select-all break-all">
                               {revealedPlaintext || code.maskedCode}
                             </code>
                             {revealedPlaintext && (
-                              <div className="inline-flex items-center gap-1">
+                              <div className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => void handleCopyCode(revealedPlaintext)}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-white bg-[#6D28D9] rounded-md"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[36px] sm:min-h-[26px] text-xs sm:text-[11px] font-semibold text-white bg-[#6D28D9] rounded-md"
                                 >
                                   {copiedCode === revealedPlaintext ? (
                                     <>
@@ -514,7 +529,7 @@ export function StudentAccessPanel({
                                 <button
                                   type="button"
                                   onClick={() => handleHideRowCode(code.id)}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-md"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[36px] sm:min-h-[26px] text-xs sm:text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-md"
                                 >
                                   <EyeOff className="w-3 h-3" />
                                   Hide
@@ -522,13 +537,9 @@ export function StudentAccessPanel({
                               </div>
                             )}
                             <span
-                              className={`px-2 py-0.5 text-[11px] font-semibold capitalize rounded-md border ${
-                                effectiveStatus === 'unused'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
-                                  : effectiveStatus === 'used'
-                                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30'
-                                  : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                              }`}
+                              className={`px-2 py-0.5 text-[11px] font-semibold capitalize rounded-md border ${getStatusBadgeClass(
+                                effectiveStatus
+                              )}`}
                             >
                               {effectiveStatus}
                             </span>
@@ -538,22 +549,22 @@ export function StudentAccessPanel({
                                 : `${code.allowedRole} only`}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 break-all">
                             Expires {new Date(code.expiresAtIso).toLocaleDateString()}
                             {code.usedByEmail ? ` · Claimed by ${code.usedByEmail}` : ''}
                           </p>
                         </div>
 
                         {effectiveStatus === 'unused' && (
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                             {!revealedPlaintext && (
                               <button
                                 type="button"
                                 disabled={isBusy || isRevealing || !firebaseUser}
                                 onClick={() => void handleRevealRowCode(code)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 rounded-lg transition-colors disabled:opacity-60"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[40px] sm:min-h-[30px] text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 rounded-lg transition-colors disabled:opacity-60"
                               >
-                                <Eye className="w-3 h-3" />
+                                <Eye className="w-3.5 h-3.5" />
                                 {isRevealing ? 'Revealing...' : 'Reveal'}
                               </button>
                             )}
@@ -561,18 +572,18 @@ export function StudentAccessPanel({
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleReplaceCode(code)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg transition-colors disabled:opacity-60"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[40px] sm:min-h-[30px] text-xs font-medium text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg transition-colors disabled:opacity-60"
                             >
-                              <RefreshCw className="w-3 h-3" />
+                              <RefreshCw className="w-3.5 h-3.5" />
                               Replace
                             </button>
                             <button
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleRevokeCode(code.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 rounded-lg transition-colors disabled:opacity-60"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[40px] sm:min-h-[30px] text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 rounded-lg transition-colors disabled:opacity-60"
                             >
-                              <Ban className="w-3 h-3" />
+                              <Ban className="w-3.5 h-3.5" />
                               Revoke
                             </button>
                           </div>
@@ -589,13 +600,13 @@ export function StudentAccessPanel({
 
       {/* Currently Linked Learner Accounts + Pending Link Requests */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className={`lg:col-span-6 ${CARD_CLASS} p-6 space-y-4`}>
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+        <div className={`lg:col-span-6 ${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
+          <div className="flex items-start sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                   Linked Learner &amp; Parent Accounts
                 </h2>
@@ -604,7 +615,7 @@ export function StudentAccessPanel({
                 </p>
               </div>
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
               {linkedUids.length} linked
             </span>
           </div>
@@ -620,14 +631,14 @@ export function StudentAccessPanel({
                   key={uid}
                   className="py-2.5 flex items-center justify-between gap-3"
                 >
-                  <code className="text-xs font-mono text-slate-700 dark:text-slate-300 truncate">
+                  <code className="text-xs font-mono text-slate-700 dark:text-slate-300 truncate min-w-0">
                     {uid}
                   </code>
                   {canManage && (
                     <button
                       type="button"
                       onClick={() => void handleRevokeUid(uid)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 rounded-lg transition-colors shrink-0"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[40px] sm:min-h-[30px] text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 rounded-lg transition-colors shrink-0"
                     >
                       <UserX className="w-3.5 h-3.5" />
                       Revoke
@@ -639,13 +650,13 @@ export function StudentAccessPanel({
           )}
         </div>
 
-        <div className={`lg:col-span-6 ${CARD_CLASS} p-6 space-y-4`}>
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+        <div className={`lg:col-span-6 ${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
+          <div className="flex items-start sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                 <UserCheck className="w-4 h-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                   Pending Link Requests
                 </h2>
@@ -654,7 +665,7 @@ export function StudentAccessPanel({
                 </p>
               </div>
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
               {pendingRequests.length} pending
             </span>
           </div>
@@ -666,16 +677,16 @@ export function StudentAccessPanel({
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {pendingRequests.map((req) => (
-                <div key={req.id} className="py-3 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                <div key={req.id} className="py-3 space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                    <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-900 dark:text-white">
                         {req.requesterName}{' '}
                         <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                           ({req.requesterRole})
                         </span>
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 break-all mt-0.5">
                         {req.requesterEmail} · Requested:{' '}
                         <span className="font-medium text-slate-700 dark:text-slate-200">
                           {req.requestedStudentName}
@@ -683,12 +694,12 @@ export function StudentAccessPanel({
                       </p>
                     </div>
                     {canManage && (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
                           disabled={reviewingId === req.id}
                           onClick={() => void handleReviewRequest(req, 'approved')}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-lg disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[30px] text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-lg disabled:opacity-60"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           Link to {student.fullName.split(' ')[0]}
@@ -697,7 +708,7 @@ export function StudentAccessPanel({
                           type="button"
                           disabled={reviewingId === req.id}
                           onClick={() => void handleReviewRequest(req, 'rejected')}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 rounded-lg disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[30px] text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 rounded-lg disabled:opacity-60"
                         >
                           <XCircle className="w-3.5 h-3.5" />
                           Decline

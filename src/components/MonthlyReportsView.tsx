@@ -64,9 +64,11 @@ import {
   getMonthlyReportStatusClass,
   getStudentAvatarGradient,
   getStudentInitials,
+  ICON_BTN_MOBILE_CLASS,
   INPUT_CLASS,
   PRIMARY_BTN_CLASS,
   SUBTLE_SURFACE_CLASS,
+  TAB_STRIP_CLASS,
 } from '../lib/uiTokens';
 import { VISUAL_ASSETS } from '../lib/visualAssets';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -223,6 +225,8 @@ export function MonthlyReportsView({
         approvedAiReports: aiReports,
         lessonPlans,
         homework,
+        enrollments,
+        curricula,
       })
     : null;
 
@@ -249,6 +253,8 @@ export function MonthlyReportsView({
         approvedAiReports: aiReports,
         lessonPlans,
         homework,
+        enrollments,
+        curricula,
       });
       const generatedDraft = await generateAiMonthlyReport(compiled);
       setEditorState({
@@ -491,7 +497,7 @@ export function MonthlyReportsView({
                 <FileBarChart2 className="w-5 h-5" />
               )}
             </div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               {sectionTab === 'analytics'
                 ? 'Teaching Analytics & Performance'
                 : 'Monthly Academic Progress Reports'}
@@ -504,12 +510,12 @@ export function MonthlyReportsView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <div className="inline-flex items-center p-1 bg-white dark:bg-[#14192B] border border-[#6D28D9]/15 dark:border-white/10 rounded-xl shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0 max-w-full">
+          <div className={`${TAB_STRIP_CLASS} max-w-full`}>
             <button
               type="button"
               onClick={() => setSectionTab('reports')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 flex-1 sm:flex-initial ${
                 sectionTab === 'reports'
                   ? 'bg-[#6D28D9] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
@@ -521,7 +527,7 @@ export function MonthlyReportsView({
             <button
               type="button"
               onClick={() => setSectionTab('analytics')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 flex-1 sm:flex-initial ${
                 sectionTab === 'analytics'
                   ? 'bg-[#6D28D9] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
@@ -533,7 +539,7 @@ export function MonthlyReportsView({
           </div>
 
           {sectionTab === 'reports' && (
-            <div className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 text-xs">
+            <div className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 text-xs text-center sm:text-left">
               <span className="text-slate-500 dark:text-slate-400">Saved: </span>
               <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                 {approvedCount} approved
@@ -626,8 +632,8 @@ export function MonthlyReportsView({
 
           {/* Analytics Row */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <section className={`lg:col-span-7 ${CARD_CLASS} p-5 sm:p-6`}>
-              <div className="flex items-center justify-between gap-3 mb-5">
+            <section className={`lg:col-span-7 ${CARD_CLASS} p-4 sm:p-6`}>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
                     <BarChart3 className="w-4 h-4" />
@@ -761,10 +767,10 @@ export function MonthlyReportsView({
             </section>
 
             {/* Homework Ring + Session Volume */}
-            <section className={`lg:col-span-5 ${CARD_CLASS} p-5 sm:p-6 flex flex-col justify-between gap-5`}>
-              <div className="flex items-center justify-between gap-3">
+            <section className={`lg:col-span-5 ${CARD_CLASS} p-4 sm:p-6 flex flex-col justify-between gap-5`}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center shrink-0">
                     <Award className="w-4 h-4" />
                   </div>
                   <div>
@@ -780,14 +786,14 @@ export function MonthlyReportsView({
                   <button
                     type="button"
                     onClick={() => onNavigate('homework')}
-                    className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline whitespace-nowrap"
+                    className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline whitespace-nowrap min-h-[36px] inline-flex items-center"
                   >
                     Open Homework
                   </button>
                 )}
               </div>
 
-              <div className="flex items-center gap-5">
+              <div className="flex flex-col min-[380px]:flex-row items-center gap-4 sm:gap-5">
                 <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
                   <svg className="w-24 h-24 -rotate-90" viewBox="0 0 84 84" aria-hidden="true">
                     <circle
@@ -914,9 +920,9 @@ export function MonthlyReportsView({
 
           {/* Curriculum Progression Overview */}
           <section className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="px-5 py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex items-center justify-between gap-4">
+            <div className="px-4 sm:px-5 py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#172033] dark:bg-white/10 text-white flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#172033] dark:bg-white/10 text-white flex items-center justify-center shrink-0">
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <div>
@@ -932,7 +938,7 @@ export function MonthlyReportsView({
                 <button
                   type="button"
                   onClick={() => onNavigate('courses')}
-                  className="text-sm font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline whitespace-nowrap"
+                  className="text-sm font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline whitespace-nowrap self-start sm:self-center min-h-[36px] inline-flex items-center"
                 >
                   Open Catalogue
                 </button>
@@ -940,7 +946,7 @@ export function MonthlyReportsView({
             </div>
 
             {activeEnrollments.length === 0 ? (
-              <div className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+              <div className="p-5 sm:p-6 text-center text-sm text-slate-500 dark:text-slate-400">
                 No active course enrollments yet. Assign courses in Courses &amp; Curriculum to track completion analytics here.
               </div>
             ) : (
@@ -950,7 +956,7 @@ export function MonthlyReportsView({
                     key={enr.id}
                     type="button"
                     onClick={() => onOpenStudent?.(enr.studentId)}
-                    className="w-full text-left px-5 py-4 hover:bg-[#F8F7FC] dark:hover:bg-white/[0.03] transition-colors space-y-2"
+                    className="w-full text-left px-4 sm:px-5 py-4 hover:bg-[#F8F7FC] dark:hover:bg-white/[0.03] transition-colors space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
@@ -985,7 +991,7 @@ export function MonthlyReportsView({
 
       {/* Generator Studio Card */}
       <section className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="px-6 py-4 bg-gradient-to-r from-[#F3E8FF]/90 via-purple-50/60 to-orange-50/40 dark:from-[#6D28D9]/20 dark:via-[#4C1D95]/15 dark:to-[#F97316]/10 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-[#F3E8FF]/90 via-purple-50/60 to-orange-50/40 dark:from-[#6D28D9]/20 dark:via-[#4C1D95]/15 dark:to-[#F97316]/10 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               1. Generate Individual Monthly Report
@@ -996,7 +1002,7 @@ export function MonthlyReportsView({
           </div>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-4 sm:p-6 space-y-5">
           {students.length === 0 ? (
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Add a student profile first to generate monthly academic progress reports.
@@ -1118,7 +1124,7 @@ export function MonthlyReportsView({
                           setSelectedMonth(m.month);
                           setGenError(null);
                         }}
-                        className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${
+                        className={`px-2.5 py-1.5 min-h-[36px] sm:min-h-[30px] text-xs font-medium rounded-lg border transition-colors ${
                           isSelected
                             ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
                             : 'bg-slate-50 dark:bg-[#0B0F1C] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#6D28D9]/50'
@@ -1133,7 +1139,7 @@ export function MonthlyReportsView({
 
               {/* Compiled Source Preview Strip */}
               {compiledPreview && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F8F7FC] dark:bg-[#0B0F1C] p-4 space-y-3">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F8F7FC] dark:bg-[#0B0F1C] p-3.5 sm:p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                       Compiled Records Preview · {compiledPreview.student.fullName} ·{' '}
@@ -1144,7 +1150,7 @@ export function MonthlyReportsView({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
                     <div className={`p-3 rounded-lg ${ELEVATED_CARD_CLASS}`}>
                       <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         Completed Classes
@@ -1180,6 +1186,21 @@ export function MonthlyReportsView({
                     </div>
                   </div>
 
+                  {compiledPreview.curriculumComparison.activeCurriculaCount > 0 && (
+                    <div className="p-3 rounded-lg bg-white/80 dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 text-xs space-y-1">
+                      <p className="font-semibold text-slate-700 dark:text-slate-200 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+                        <span>Individual Curriculum Alignment ({compiledPreview.reportingMonthLabel})</span>
+                        <span className="font-mono text-[11px] text-violet-700 dark:text-violet-300">
+                          {compiledPreview.curriculumComparison.overallCompletedInMonthCount}/
+                          {compiledPreview.curriculumComparison.overallPlannedInMonthCount} scheduled topic(s) completed
+                        </span>
+                      </p>
+                      <p className="text-slate-600 dark:text-slate-300 whitespace-pre-line">
+                        {compiledPreview.curriculumComparisonSummary}
+                      </p>
+                    </div>
+                  )}
+
                   {(compiledPreview.stats.excludedCancelledPlansCount > 0 ||
                     compiledPreview.stats.excludedDraftOrLiveClassesCount > 0) && (
                     <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1206,7 +1227,7 @@ export function MonthlyReportsView({
                   )}
 
                   {existingForSelection && (
-                    <div className="p-3.5 rounded-lg bg-[#F3E8FF]/80 dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 text-xs text-[#4C1D95] dark:text-[#DDD6FE] flex flex-wrap items-center justify-between gap-2">
+                    <div className="p-3.5 rounded-lg bg-[#F3E8FF]/80 dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 text-xs text-[#4C1D95] dark:text-[#DDD6FE] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                       <span>
                         A{' '}
                         <strong>
@@ -1220,7 +1241,7 @@ export function MonthlyReportsView({
                       <button
                         type="button"
                         onClick={() => handleOpenSaved(existingForSelection)}
-                        className="px-3 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors"
+                        className="w-full sm:w-auto min-h-[40px] sm:min-h-[32px] px-3 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors text-center"
                       >
                         {existingForSelection.status === MonthlyReportStatus.APPROVED
                           ? 'Open Approved Report'
@@ -1232,7 +1253,7 @@ export function MonthlyReportsView({
               )}
 
               {generating && (
-                <div className="p-5 rounded-xl bg-violet-50/70 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 flex items-center gap-3">
+                <div className="p-4 sm:p-5 rounded-xl bg-violet-50/70 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 flex items-center gap-3">
                   <Loader2 className="w-5 h-5 text-violet-600 dark:text-violet-400 animate-spin shrink-0" />
                   <div>
                     <p className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -1261,7 +1282,7 @@ export function MonthlyReportsView({
 
       {/* Report History Section */}
       <section className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               2. Monthly Report History
@@ -1364,7 +1385,8 @@ export function MonthlyReportsView({
                     setFilterStatus('all');
                   }}
                   title="Clear filters"
-                  className="p-2 text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg shrink-0"
+                  aria-label="Clear filters"
+                  className={`${ICON_BTN_MOBILE_CLASS} text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0`}
                 >
                   <FilterX className="w-4 h-4" />
                 </button>
@@ -1383,7 +1405,7 @@ export function MonthlyReportsView({
         )}
 
         {loading ? (
-          <div className="p-6 space-y-3">
+          <div className="p-4 sm:p-6 space-y-3">
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
@@ -1392,7 +1414,7 @@ export function MonthlyReportsView({
             ))}
           </div>
         ) : filteredHistory.length === 0 ? (
-          <div className="p-10 text-center space-y-2">
+          <div className="p-8 sm:p-10 text-center space-y-2">
             <Award className="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto" />
             <p className="text-sm font-medium text-slate-900 dark:text-white">
               {monthlyReports.length === 0
@@ -1414,9 +1436,9 @@ export function MonthlyReportsView({
               return (
                 <div
                   key={rep.id}
-                  className="p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                  className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 sm:gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
                 >
-                  <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
                     <div
                       className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getStudentAvatarGradient(
                         rep.studentName
@@ -1481,7 +1503,7 @@ export function MonthlyReportsView({
                     <button
                       type="button"
                       onClick={() => handleOpenSaved(rep)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
                     >
                       {isApproved ? (
                         <>
@@ -1501,7 +1523,7 @@ export function MonthlyReportsView({
                         <button
                           type="button"
                           onClick={() => downloadMonthlyReportPdf(rep, teacherName)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors whitespace-nowrap"
                         >
                           <Download className="w-3.5 h-3.5" />
                           Download PDF
@@ -1509,7 +1531,7 @@ export function MonthlyReportsView({
                         <button
                           type="button"
                           onClick={() => handlePrintSaved(rep)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
                         >
                           <Printer className="w-3.5 h-3.5" />
                           Print
@@ -1520,7 +1542,7 @@ export function MonthlyReportsView({
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(rep)}
-                      className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors"
+                      className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-red-600 dark:hover:text-red-400 ml-auto sm:ml-0`}
                       aria-label={`Delete ${rep.studentName} ${rep.reportingMonthLabel} report`}
                     >
                       <Trash2 className="w-4 h-4" />

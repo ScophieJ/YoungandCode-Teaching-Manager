@@ -65,14 +65,14 @@ function SwUpdatePromptInner() {
           <button
             type="button"
             onClick={() => void updateServiceWorker(true)}
-            className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white transition-colors"
+            className="min-h-[38px] sm:min-h-[32px] px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white transition-colors"
           >
             Reload App
           </button>
           <button
             type="button"
             onClick={() => setNeedRefresh(false)}
-            className="px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+            className="min-h-[38px] sm:min-h-[32px] px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
           >
             Later
           </button>
@@ -82,7 +82,7 @@ function SwUpdatePromptInner() {
         type="button"
         onClick={() => setNeedRefresh(false)}
         aria-label="Dismiss update notice"
-        className="p-1 text-slate-400 hover:text-white rounded-lg"
+        className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-slate-400 hover:text-white rounded-lg"
       >
         <X className="w-4 h-4" />
       </button>
@@ -107,12 +107,12 @@ export function PWAStatusBanner({
         <div
           role="status"
           aria-live="polite"
-          className="no-print bg-[#172033] text-white border-b border-[#F97316]/40 px-4 py-2.5 text-xs sm:text-sm"
+          className="no-print bg-[#172033] text-white border-b border-[#F97316]/40 px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm"
         >
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <WifiOff className="w-4 h-4 text-[#FB923C] shrink-0" />
-              <span className="truncate">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <WifiOff className="w-4 h-4 text-[#FB923C] shrink-0 mt-0.5 sm:mt-0" />
+              <span className="leading-snug">
                 You are offline. Public branding is available, while sign-in, enrolments, payments,
                 and private student records require an internet connection.
               </span>
@@ -121,7 +121,7 @@ export function PWAStatusBanner({
               type="button"
               onClick={() => void onRecheckConnection()}
               disabled={checkingConnection}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-xs font-semibold text-white transition-colors shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 text-xs font-semibold text-white transition-colors shrink-0 self-start sm:self-auto"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${checkingConnection ? 'animate-spin' : ''}`} />
               {checkingConnection ? 'Checking...' : 'Retry'}
@@ -151,9 +151,9 @@ export function OfflineProtectedGate({
   onGoPublicOffline,
 }: OfflineProtectedGateProps) {
   return (
-    <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] text-[#172033] dark:text-slate-100 flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] text-[#172033] dark:text-slate-100 flex items-center justify-center p-3.5 sm:p-6">
       <div className="w-full max-w-lg bg-white dark:bg-[#111629] border border-[#6D28D9]/15 dark:border-white/12 rounded-2xl shadow-xl overflow-hidden">
-        <div className="px-7 py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-center justify-between gap-4">
+        <div className="px-5 py-4 sm:px-7 sm:py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-center justify-between gap-3">
           <ZetaHubLogo
             size="md"
             variant="inverse"
@@ -165,7 +165,7 @@ export function OfflineProtectedGate({
           </div>
         </div>
 
-        <div className="p-7 space-y-5">
+        <div className="p-5 sm:p-7 space-y-5">
           <div className="space-y-2">
             <h1 className="text-xl font-bold tracking-tight">
               Internet connection required for portals

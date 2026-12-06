@@ -293,7 +293,7 @@ export function AdminDashboardView({
             className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(109,40,217,0.38),transparent_58%)] pointer-events-none"
             aria-hidden="true"
           />
-          <div className="relative px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="relative px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#FDBA74]">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#F97316]" />
@@ -303,14 +303,14 @@ export function AdminDashboardView({
                 Scoped Administrator Console
               </h1>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               <p className="text-xs font-medium text-slate-300/85 tabular-nums">
                 {formattedDate} · {timeZone} · {platformSettings.platformName || 'ZetaHub Acad'}
               </p>
               <button
                 type="button"
                 onClick={() => setTab('welcome')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-lg transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-lg transition-colors whitespace-nowrap"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#FDBA74]" />
                 Overview
@@ -336,7 +336,7 @@ export function AdminDashboardView({
       )}
 
       {/* Admin Navigation Tabs */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-[#6D28D9]/12 dark:border-white/10 rounded-2xl overflow-x-auto shadow-xs">
+      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-[#6D28D9]/12 dark:border-white/10 rounded-2xl overflow-x-auto no-scrollbar shadow-xs">
         {availableTabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -345,7 +345,7 @@ export function AdminDashboardView({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] sm:min-h-[42px] text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
                 active
                   ? 'bg-[#6D28D9] text-white shadow-sm shadow-[#6D28D9]/25'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-[#F3E8FF]/60 dark:hover:bg-white/[0.06] hover:text-[#172033] dark:hover:text-white'
@@ -519,7 +519,7 @@ export function AdminDashboardView({
 
       {tab === 'requests' && scopes.canManageLinkRequests && (
         <div className={`${CARD_CLASS} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-[#172033] dark:text-white">
               Learner &amp; Parent Link Requests
             </h2>
@@ -546,9 +546,9 @@ export function AdminDashboardView({
                 return (
                   <div
                     key={req.id}
-                    className="p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
+                    className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-slate-900 dark:text-white">
                           {req.requesterName} ({req.requesterRole})
@@ -565,8 +565,8 @@ export function AdminDashboardView({
                           {req.status}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        {req.requesterEmail} · Requested student:{' '}
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words">
+                        <span className="break-all">{req.requesterEmail}</span> · Requested student:{' '}
                         <span className="font-semibold text-slate-700 dark:text-slate-200">
                           {req.requestedStudentName}
                         </span>
@@ -575,7 +575,7 @@ export function AdminDashboardView({
                     </div>
 
                     {req.status === LearnerLinkRequestStatus.PENDING && (
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0 w-full lg:w-auto">
                         <select
                           value={selectedTargetId}
                           onChange={(e) =>
@@ -585,7 +585,7 @@ export function AdminDashboardView({
                             }))
                           }
                           aria-label="Select target student profile"
-                          className={FILTER_INPUT_CLASS}
+                          className={`${FILTER_INPUT_CLASS} w-full sm:w-52`}
                         >
                           {students.map((s) => (
                             <option key={s.id} value={s.id}>
@@ -593,24 +593,26 @@ export function AdminDashboardView({
                             </option>
                           ))}
                         </select>
-                        <button
-                          type="button"
-                          disabled={reviewingReqId === req.id || !selectedTargetId}
-                          onClick={() => void handleReviewRequest(req, 'approved')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl disabled:opacity-60"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          disabled={reviewingReqId === req.id}
-                          onClick={() => void handleReviewRequest(req, 'rejected')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 rounded-xl disabled:opacity-60"
-                        >
-                          <XCircle className="w-3.5 h-3.5" />
-                          Decline
-                        </button>
+                        <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={reviewingReqId === req.id || !selectedTargetId}
+                            onClick={() => void handleReviewRequest(req, 'approved')}
+                            className="inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl disabled:opacity-60"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={reviewingReqId === req.id}
+                            onClick={() => void handleReviewRequest(req, 'rejected')}
+                            className="inline-flex items-center justify-center gap-1 min-h-[44px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 rounded-xl disabled:opacity-60"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Decline
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>

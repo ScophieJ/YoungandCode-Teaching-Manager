@@ -14,7 +14,7 @@ import {
   type Student,
 } from '../types/teaching';
 import { createAnnouncement, deleteAnnouncement } from '../lib/platformService';
-import { CARD_CLASS, INPUT_CLASS, PRIMARY_BTN_CLASS } from '../lib/uiTokens';
+import { CARD_CLASS, ICON_BTN_MOBILE_CLASS, INPUT_CLASS, PRIMARY_BTN_CLASS } from '../lib/uiTokens';
 
 interface AnnouncementsViewProps {
   platformUser: PlatformUser;
@@ -97,7 +97,7 @@ export function AnnouncementsView({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
           Announcements
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
@@ -109,7 +109,7 @@ export function AnnouncementsView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form
           onSubmit={handlePublish}
-          className={`lg:col-span-5 ${CARD_CLASS} p-6 space-y-4 self-start`}
+          className={`lg:col-span-5 ${CARD_CLASS} p-4 sm:p-6 space-y-4 self-start`}
         >
           <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/18 text-[#EA580C] dark:text-[#FDBA74] flex items-center justify-center">
@@ -149,7 +149,7 @@ export function AnnouncementsView({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
                 Category
@@ -232,7 +232,7 @@ export function AnnouncementsView({
         </form>
 
         <div className={`lg:col-span-7 ${CARD_CLASS} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <h2 className="text-base font-semibold text-[#172033] dark:text-white">
               Published Announcements
             </h2>
@@ -242,7 +242,7 @@ export function AnnouncementsView({
           </div>
 
           {announcements.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="p-6 sm:p-8 text-center text-sm text-slate-500 dark:text-slate-400">
               No announcements published yet.
             </div>
           ) : (
@@ -250,8 +250,8 @@ export function AnnouncementsView({
               {announcements.map((ann) => {
                 const canDelete = isOwner || ann.teacherId === platformUser.uid;
                 return (
-                  <div key={ann.id} className="p-5 space-y-2">
-                    <div className="flex items-start justify-between gap-3">
+                  <div key={ann.id} className="p-4 sm:p-5 space-y-2">
+                    <div className="flex items-start justify-between gap-2.5 sm:gap-3">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -282,7 +282,7 @@ export function AnnouncementsView({
                         <button
                           type="button"
                           onClick={() => void handleDelete(ann.id)}
-                          className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors shrink-0"
+                          className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-red-600 dark:hover:text-red-400 shrink-0`}
                           aria-label={`Delete announcement ${ann.title}`}
                         >
                           <Trash2 className="w-4 h-4" />

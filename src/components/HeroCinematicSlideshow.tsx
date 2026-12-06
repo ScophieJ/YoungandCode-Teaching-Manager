@@ -158,8 +158,8 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
       </div>
 
       {/* Main Split Product Presentation Container */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <div className="relative z-10 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-8 sm:py-16 lg:py-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-8 lg:gap-12 items-center">
           {/* Left Column: Editorial Headline, Supporting Copy & Actions */}
           <div className="lg:col-span-5">{children}</div>
 
@@ -202,8 +202,8 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
               </div>
 
               {/* Footer Control & Caption Strip */}
-              <div className="bg-[#172033]/96 border-t border-white/10 px-4 py-3.5 sm:px-5 sm:py-4 space-y-3">
-                <div className="flex items-center justify-between gap-3">
+              <div className="bg-[#172033]/96 border-t border-white/10 px-3.5 py-3 sm:px-5 sm:py-4 space-y-2.5 sm:space-y-3">
+                <div className="flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-2.5 sm:gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FDBA74]">
                       <span className="font-mono tabular-nums shrink-0">
@@ -214,17 +214,17 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
                       </span>
                       <span className="truncate text-[#DDD6FE]">{activeSlide.label}</span>
                     </div>
-                    <p className="text-xs sm:text-sm font-medium text-slate-100 mt-0.5 truncate">
+                    <p className="text-xs sm:text-sm font-medium text-slate-100 mt-0.5 line-clamp-2 sm:truncate">
                       {activeSlide.caption}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0 self-end min-[380px]:self-auto">
                     <button
                       type="button"
                       onClick={() => stepSlide(-1)}
                       aria-label="Previous slide"
-                      className="w-9 h-9 rounded-lg bg-white/8 hover:bg-[#6D28D9] text-white border border-white/15 flex items-center justify-center transition-colors"
+                      className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-9 sm:h-9 rounded-lg bg-white/8 hover:bg-[#6D28D9] text-white border border-white/15 flex items-center justify-center transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -232,7 +232,7 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
                       type="button"
                       onClick={() => setIsPaused((p) => !p)}
                       aria-label={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
-                      className="w-9 h-9 rounded-lg bg-white/8 hover:bg-[#6D28D9] text-white border border-white/15 flex items-center justify-center transition-colors"
+                      className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-9 sm:h-9 rounded-lg bg-white/8 hover:bg-[#6D28D9] text-white border border-white/15 flex items-center justify-center transition-colors"
                     >
                       {isPaused ? (
                         <Play className="w-3.5 h-3.5" />
@@ -244,7 +244,7 @@ export function HeroCinematicSlideshow({ children }: HeroCinematicSlideshowProps
                       type="button"
                       onClick={() => stepSlide(1)}
                       aria-label="Next slide"
-                      className="w-9 h-9 rounded-lg bg-white/8 hover:bg-[#6D28D9] text-white border border-white/15 flex items-center justify-center transition-colors"
+                      className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-9 sm:h-9 rounded-lg bg-white/8 hover:bg-[#6D28D9] text-white border border-white/15 flex items-center justify-center transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>

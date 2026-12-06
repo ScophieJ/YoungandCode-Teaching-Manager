@@ -16,7 +16,7 @@ import {
   type HomeworkLink,
 } from '../types/teaching';
 import { sanitizeHttpUrl } from '../lib/firestoreService';
-import { INPUT_CLASS } from '../lib/uiTokens';
+import { ICON_BTN_MOBILE_CLASS, INPUT_CLASS } from '../lib/uiTokens';
 
 export function getHomeworkLinkStyle(kind: HomeworkLinkKind | string): {
   badgeClass: string;
@@ -208,7 +208,7 @@ export function HomeworkLinkListEditor({
                 <button
                   type="button"
                   onClick={() => handleRemove(index)}
-                  className="p-1 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors shrink-0"
+                  className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-red-600 dark:hover:text-red-400 shrink-0`}
                   aria-label={`Remove ${item.title}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -263,7 +263,7 @@ export function HomeworkLinkListEditor({
             <button
               type="button"
               onClick={handleAdd}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200/80 dark:border-blue-500/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200/80 dark:border-blue-500/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Link

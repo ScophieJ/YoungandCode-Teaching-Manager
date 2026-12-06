@@ -15,11 +15,12 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { fetchActiveAdminUidsBestEffort, todayIsoDate } from './firestoreService';
+import { getCourseDurationConfig } from './courseCatalogueData';
 import {
-  buildStudentTopicsFromTemplate,
-  computeTopicStats,
-  findMatchingCurriculumTemplate,
-} from './curriculumService';
+  generateIndividualizedCurriculumPlan,
+  isValidIsoDate,
+} from './curriculumGenerator';
+import { findMatchingCurriculumTemplate } from './curriculumService';
 import { createStaffNotificationBestEffort, recordAuditLog } from './platformService';
 import {
   AcademicGradeLevel,
@@ -758,6 +759,60 @@ export interface InitiatedCheckoutResult {
   mode: 'test' | 'live';
 }
 
+const CHECKOUT_CURRICULUM_PREFS_PREFIX = 'zetahub_checkout_cur_prefs_';
+
+export interface CheckoutCurriculumPreferences {
+  durationMonths?: number;
+  startDateIso?: string;
+  sessionsPerWeek?: number;
+  hoursPerWeek?: number;
+}
+
+function saveCheckoutCurriculumPrefs(
+  reference: string,
+  prefs: CheckoutCurriculumPreferences
+): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(
+        `${CHECKOUT_CURRICULUM_PREFS_PREFIX}${reference}`,
+        JSON.stringify(prefs)
+      );
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function readCheckoutCurriculumPrefs(
+  reference: string
+): CheckoutCurriculumPreferences | null {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(
+        `${CHECKOUT_CURRICULUM_PREFS_PREFIX}${reference}`
+      );
+      if (!raw) return null;
+      return JSON.parse(raw) as CheckoutCurriculumPreferences;
+    }
+  } catch {
+    // Ignore malformed JSON
+  }
+  return null;
+}
+
+function clearCheckoutCurriculumPrefs(reference: string): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(
+        `${CHECKOUT_CURRICULUM_PREFS_PREFIX}${reference}`
+      );
+    }
+  } catch {
+    // Ignore
+  }
+}
+
 export async function initiateParentCheckout(params: {
   firebaseUser: User;
   parentUser: PlatformUser;
@@ -769,6 +824,10 @@ export async function initiateParentCheckout(params: {
   existingAgreement?: PaymentAgreement;
   gradeOrLevel?: string;
   frameworkId?: CurriculumFrameworkId;
+  durationMonths?: number;
+  startDateIso?: string;
+  sessionsPerWeek?: number;
+  hoursPerWeek?: number;
 }): Promise<InitiatedCheckoutResult> {
   const {
     firebaseUser,
@@ -780,9 +839,18 @@ export async function initiateParentCheckout(params: {
     existingAgreement,
     gradeOrLevel,
     frameworkId,
+    durationMonths,
+    startDateIso,
+    sessionsPerWeek,
+    hoursPerWeek,
   } = params;
 
   const token = await getIdTokenOrThrow(firebaseUser);
+  const cfg = getCourseDurationConfig(course);
+  const resolvedDuration = durationMonths ?? cfg.defaultDurationMonths;
+  const resolvedStart = isValidIsoDate(startDateIso) ? startDateIso : todayIsoDate();
+  const resolvedSessions = sessionsPerWeek ?? cfg.recommendedSessionsPerWeek;
+  const resolvedHours = hoursPerWeek ?? cfg.expectedHoursPerWeek;
 
   const callbackUrl = `${window.location.origin}/?payment_verify=1&studentId=${encodeURIComponent(
     student.id
@@ -790,6 +858,10 @@ export async function initiateParentCheckout(params: {
     gradeOrLevel || student.grade || 'Primary 5'
   )}&fw=${encodeURIComponent(
     frameworkId || student.curriculumFrameworkId || CurriculumFrameworkId.NG_NERDC
+  )}&dur=${encodeURIComponent(String(resolvedDuration))}&start=${encodeURIComponent(
+    resolvedStart
+  )}&spw=${encodeURIComponent(String(resolvedSessions))}&hpw=${encodeURIComponent(
+    String(resolvedHours)
   )}`;
 
   const initResp = await fetch('/api/payments/initialize', {
@@ -866,6 +938,13 @@ export async function initiateParentCheckout(params: {
     handleFirestoreError(error, OperationType.CREATE, `paymentTransactions/${initData.reference}`);
   }
 
+  saveCheckoutCurriculumPrefs(initData.reference, {
+    durationMonths: resolvedDuration,
+    startDateIso: resolvedStart,
+    sessionsPerWeek: resolvedSessions,
+    hoursPerWeek: resolvedHours,
+  });
+
   return {
     reference: initData.reference,
     provider: initData.provider,
@@ -898,6 +977,10 @@ export async function verifyAndFinalizeCheckout(params: {
   existingEnrollments: StudentEnrollment[];
   requestedGradeOrLevel?: string;
   requestedFrameworkId?: CurriculumFrameworkId;
+  requestedDurationMonths?: number;
+  requestedStartDateIso?: string;
+  requestedSessionsPerWeek?: number;
+  requestedHoursPerWeek?: number;
 }): Promise<VerifyCheckoutOutcome> {
   const {
     firebaseUser,
@@ -910,6 +993,10 @@ export async function verifyAndFinalizeCheckout(params: {
     existingEnrollments,
     requestedGradeOrLevel,
     requestedFrameworkId,
+    requestedDurationMonths,
+    requestedStartDateIso,
+    requestedSessionsPerWeek,
+    requestedHoursPerWeek,
   } = params;
 
   const token = await getIdTokenOrThrow(firebaseUser);
@@ -1253,8 +1340,75 @@ export async function verifyAndFinalizeCheckout(params: {
   );
 
   const curriculumId = template && !existingEnrolment ? `cur_${reference}` : existingEnrolment?.curriculumId;
-  const studentTopics = template ? buildStudentTopicsFromTemplate(template) : [];
-  const stats = computeTopicStats(studentTopics);
+  const savedPrefs = readCheckoutCurriculumPrefs(reference);
+  const cfg = getCourseDurationConfig(course);
+  const resolvedDurationMonths = Math.max(
+    1,
+    Math.min(
+      36,
+      Math.round(
+        requestedDurationMonths ??
+          savedPrefs?.durationMonths ??
+          template?.defaultDurationMonths ??
+          cfg.defaultDurationMonths
+      )
+    )
+  );
+  const resolvedStartDateIso = isValidIsoDate(requestedStartDateIso)
+    ? requestedStartDateIso
+    : isValidIsoDate(savedPrefs?.startDateIso)
+    ? savedPrefs!.startDateIso!
+    : todayIsoDate();
+  const resolvedSessionsPerWeek = Math.max(
+    1,
+    Math.min(
+      14,
+      Math.round(
+        requestedSessionsPerWeek ??
+          savedPrefs?.sessionsPerWeek ??
+          template?.recommendedSessionsPerWeek ??
+          cfg.recommendedSessionsPerWeek
+      )
+    )
+  );
+  const resolvedHoursPerWeek = Number(
+    Math.max(
+      1,
+      Math.min(
+        40,
+        requestedHoursPerWeek ??
+          savedPrefs?.hoursPerWeek ??
+          template?.expectedHoursPerWeek ??
+          cfg.expectedHoursPerWeek
+      )
+    ).toFixed(1)
+  );
+
+  const generatedPlan = template
+    ? generateIndividualizedCurriculumPlan({
+        course,
+        template,
+        durationMonths: resolvedDurationMonths,
+        startDateIso: resolvedStartDateIso,
+        sessionsPerWeek: resolvedSessionsPerWeek,
+        hoursPerWeek: resolvedHoursPerWeek,
+      })
+    : null;
+
+  const studentTopics = generatedPlan ? generatedPlan.topics : [];
+  const stats = generatedPlan
+    ? {
+        completedTopicsCount: generatedPlan.completedTopicsCount,
+        totalTopicsCount: generatedPlan.totalTopicsCount,
+        progressPercent: generatedPlan.progressPercent,
+        plannedProgressPercent: generatedPlan.plannedProgressPercent,
+      }
+    : {
+        completedTopicsCount: 0,
+        totalTopicsCount: 0,
+        progressPercent: 0,
+        plannedProgressPercent: 0,
+      };
   const ownerTeacherId = student.teacherId || 'platform_owner';
   const learnerAccessUids = Array.from(
     new Set([parentUser.uid, ...(student.learnerAccessUids || [])])
@@ -1280,7 +1434,15 @@ export async function verifyAndFinalizeCheckout(params: {
       needsTemplateAttention: !template,
       templateMatchNote: clampStr(matchReason, BLUEPRINT_LIMITS.studentEnrollment.templateMatchNoteMax),
       status: EnrollmentStatus.ACTIVE,
-      enrolledDateIso: todayIsoDate(),
+      enrolledDateIso: resolvedStartDateIso,
+      durationMonths: resolvedDurationMonths,
+      startDateIso: resolvedStartDateIso,
+      ...(generatedPlan
+        ? { expectedCompletionDateIso: generatedPlan.expectedCompletionDateIso }
+        : {}),
+      sessionsPerWeek: resolvedSessionsPerWeek,
+      hoursPerWeek: resolvedHoursPerWeek,
+      plannedProgressPercent: stats.plannedProgressPercent,
       completedTopicsCount: stats.completedTopicsCount,
       totalTopicsCount: stats.totalTopicsCount,
       progressPercent: stats.progressPercent,
@@ -1322,7 +1484,7 @@ export async function verifyAndFinalizeCheckout(params: {
     enrolmentId: enrollmentId,
     type: 'enrolment_confirmed',
     title: `Enrolment Confirmed · ${txData.courseTitle}`,
-    message: `Payment #${v.receiptNumber} succeeded and ${student.fullName} is now enrolled in ${txData.courseTitle}.${
+    message: `Payment #${v.receiptNumber} succeeded and ${student.fullName} is now enrolled in ${txData.courseTitle} (${resolvedDurationMonths}-month curriculum starting ${resolvedStartDateIso}).${
       nextPaymentDateIso ? ` Next monthly payment date: ${nextPaymentDateIso}.` : ''
     }`,
     read: false,
@@ -1341,13 +1503,13 @@ export async function verifyAndFinalizeCheckout(params: {
     severity: 'info',
     actionStatus: 'info',
     title: `New programme enrolment: ${txData.courseTitle}`,
-    message: `${parentUser.displayName} enrolled ${student.fullName} in ${txData.courseTitle} (${txData.currency} ${txData.amount.toLocaleString()}, Receipt #${v.receiptNumber}).`,
+    message: `${parentUser.displayName} enrolled ${student.fullName} in ${txData.courseTitle} (${resolvedDurationMonths}m · ${txData.currency} ${txData.amount.toLocaleString()}, Receipt #${v.receiptNumber}).`,
     targetType: 'studentEnrollment',
     targetId: enrollmentId,
   });
 
   // Step 3: Create StudentCurriculum AFTER studentEnrollment exists so firestore rules validate exists(studentEnrollments/{enrollmentId})
-  if (template && curriculumId && !existingEnrolment) {
+  if (template && curriculumId && generatedPlan && !existingEnrolment) {
     await setDoc(doc(db, 'studentCurricula', curriculumId), {
       teacherId: ownerTeacherId,
       ...(assignedTeachers.length > 0 ? { assignedTeacherIds: assignedTeachers } : {}),
@@ -1362,7 +1524,14 @@ export async function verifyAndFinalizeCheckout(params: {
       frameworkId,
       templateId: template.id,
       templateVersion: template.version,
-      termOrDuration: clampStr(template.termOrDuration, BLUEPRINT_LIMITS.studentCurriculum.termOrDurationMax),
+      termOrDuration: generatedPlan.termOrDuration,
+      durationMonths: generatedPlan.durationMonths,
+      startDateIso: generatedPlan.startDateIso,
+      expectedCompletionDateIso: generatedPlan.expectedCompletionDateIso,
+      sessionsPerWeek: generatedPlan.sessionsPerWeek,
+      hoursPerWeek: generatedPlan.hoursPerWeek,
+      plannedProgressPercent: generatedPlan.plannedProgressPercent,
+      scheduleVersion: 1,
       learningObjectives: clampStr(template.learningObjectives, BLUEPRINT_LIMITS.studentCurriculum.learningObjectivesMax),
       expectedOutcomes: clampStr(template.expectedOutcomes, BLUEPRINT_LIMITS.studentCurriculum.expectedOutcomesMax),
       paceStatus: 'on_track',
@@ -1370,7 +1539,7 @@ export async function verifyAndFinalizeCheckout(params: {
       customizedManually: false,
       reviewPendingGradeChange: false,
       status: 'active',
-      modules: template.modules.slice(0, BLUEPRINT_LIMITS.curriculumTemplate.maxModules),
+      modules: generatedPlan.modules.slice(0, BLUEPRINT_LIMITS.curriculumTemplate.maxModules),
       topics: studentTopics.slice(0, BLUEPRINT_LIMITS.studentCurriculum.maxTopics),
       completedTopicsCount: stats.completedTopicsCount,
       totalTopicsCount: stats.totalTopicsCount,
@@ -1382,6 +1551,8 @@ export async function verifyAndFinalizeCheckout(params: {
     });
   }
 
+  clearCheckoutCurriculumPrefs(reference);
+
   return {
     reference,
     status: 'succeeded',
@@ -1389,7 +1560,7 @@ export async function verifyAndFinalizeCheckout(params: {
     agreementId: agrId,
     enrolmentId: enrollmentId,
     curriculumId,
-    message: `Payment verified! Receipt #${v.receiptNumber} issued and ${student.fullName} is enrolled in ${txData.courseTitle}.`,
+    message: `Payment verified! Receipt #${v.receiptNumber} issued and ${student.fullName}'s ${resolvedDurationMonths}-month individualized curriculum is ready.`,
   };
 }
 
@@ -1487,4 +1658,287 @@ export async function adminIssueOrRecordRefund(params: {
     targetId: tx.reference,
     summary: `Refunded ${tx.currency} ${data.refundedAmount} on ${tx.reference} (${tx.studentName}). Reason: ${cleanReason}`,
   });
+}
+
+export interface DirectEnrolmentResult {
+  enrolmentId: string;
+  curriculumId?: string;
+  message: string;
+}
+
+export async function enrolParentChildDirect(params: {
+  parentUser: PlatformUser;
+  student: Student;
+  course: CatalogCourse;
+  pricing: ProgrammePricing | null;
+  templates: CurriculumTemplate[];
+  existingEnrollments: StudentEnrollment[];
+  gradeOrLevel: string;
+  frameworkId: CurriculumFrameworkId;
+  durationMonths: number;
+  startDateIso: string;
+  sessionsPerWeek: number;
+  hoursPerWeek: number;
+}): Promise<DirectEnrolmentResult> {
+  const {
+    parentUser,
+    student,
+    course,
+    pricing,
+    templates,
+    existingEnrollments,
+    gradeOrLevel,
+    frameworkId,
+    durationMonths,
+    startDateIso,
+    sessionsPerWeek,
+    hoursPerWeek,
+  } = params;
+
+  if (pricing && pricing.isOpenForEnrolment === false) {
+    throw new Error('Enrolment is currently closed for this programme.');
+  }
+  if (pricing && pricing.pricingStatus === 'configured') {
+    throw new Error('This programme has configured fees. Please complete payment checkout.');
+  }
+
+  const dupInMem = existingEnrollments.find(
+    (e) =>
+      e.studentId === student.id &&
+      e.courseId === course.id &&
+      (e.status === EnrollmentStatus.ACTIVE || e.status === EnrollmentStatus.PAUSED)
+  );
+  if (dupInMem) {
+    return {
+      enrolmentId: dupInMem.id,
+      curriculumId: dupInMem.curriculumId,
+      message: `${student.fullName} is already enrolled in ${course.title}.`,
+    };
+  }
+
+  try {
+    const liveDupSnap = await getDocs(
+      query(
+        collection(db, 'studentEnrollments'),
+        where('learnerAccessUids', 'array-contains', parentUser.uid)
+      )
+    );
+    const liveDup = liveDupSnap.docs.find((d) => {
+      const data = d.data();
+      return (
+        data.studentId === student.id &&
+        data.courseId === course.id &&
+        (data.status === EnrollmentStatus.ACTIVE || data.status === EnrollmentStatus.PAUSED)
+      );
+    });
+    if (liveDup) {
+      return {
+        enrolmentId: liveDup.id,
+        curriculumId: liveDup.data().curriculumId as string | undefined,
+        message: `${student.fullName} is already enrolled in ${course.title}.`,
+      };
+    }
+  } catch {
+    // Fallback to in-memory duplicate check if query cannot run
+  }
+
+  const exactMatch = findMatchingCurriculumTemplate(
+    templates,
+    course.id,
+    gradeOrLevel,
+    frameworkId
+  );
+  const fallbackTemplate =
+    exactMatch.template ??
+    templates.find(
+      (t) =>
+        t.status === 'active' &&
+        t.courseId === course.id &&
+        (t.frameworkId === frameworkId || t.frameworkId === 'universal')
+    ) ??
+    templates.find((t) => t.status === 'active' && t.courseId === course.id) ??
+    null;
+
+  const matchReason = exactMatch.template
+    ? exactMatch.matchReason
+    : fallbackTemplate
+      ? `Matched ${course.title} (${fallbackTemplate.gradeOrLevel}) syllabus adapted for ${gradeOrLevel}.`
+      : exactMatch.matchReason;
+
+  const cfg = getCourseDurationConfig(course);
+  const resolvedDurationMonths = Math.max(
+    1,
+    Math.min(
+      36,
+      Math.round(durationMonths || fallbackTemplate?.defaultDurationMonths || cfg.defaultDurationMonths)
+    )
+  );
+  const resolvedStartDateIso = isValidIsoDate(startDateIso) ? startDateIso : todayIsoDate();
+  const resolvedSessionsPerWeek = Math.max(
+    1,
+    Math.min(
+      14,
+      Math.round(
+        sessionsPerWeek || fallbackTemplate?.recommendedSessionsPerWeek || cfg.recommendedSessionsPerWeek
+      )
+    )
+  );
+  const resolvedHoursPerWeek = Number(
+    Math.max(
+      1,
+      Math.min(40, hoursPerWeek || fallbackTemplate?.expectedHoursPerWeek || cfg.expectedHoursPerWeek)
+    ).toFixed(1)
+  );
+
+  const generatedPlan = fallbackTemplate
+    ? generateIndividualizedCurriculumPlan({
+        course,
+        template: fallbackTemplate,
+        durationMonths: resolvedDurationMonths,
+        startDateIso: resolvedStartDateIso,
+        sessionsPerWeek: resolvedSessionsPerWeek,
+        hoursPerWeek: resolvedHoursPerWeek,
+      })
+    : null;
+
+  const studentTopics = generatedPlan ? generatedPlan.topics : [];
+  const stats = generatedPlan
+    ? {
+        completedTopicsCount: generatedPlan.completedTopicsCount,
+        totalTopicsCount: generatedPlan.totalTopicsCount,
+        progressPercent: generatedPlan.progressPercent,
+        plannedProgressPercent: generatedPlan.plannedProgressPercent,
+      }
+    : {
+        completedTopicsCount: 0,
+        totalTopicsCount: 0,
+        progressPercent: 0,
+        plannedProgressPercent: 0,
+      };
+
+  const enrolmentRef = doc(collection(db, 'studentEnrollments'));
+  const enrollmentId = enrolmentRef.id;
+  const curriculumId = fallbackTemplate ? `cur_${enrollmentId}` : undefined;
+  const ownerTeacherId = student.teacherId || 'platform_owner';
+  const assignedTeachers = (student.assignedTeacherIds ?? []).filter(Boolean);
+  const learnerAccessUids = Array.from(
+    new Set([parentUser.uid, ...(student.learnerAccessUids || [])])
+  ).slice(0, BLUEPRINT_LIMITS.student.maxLearnerAccessUids);
+  const adminAccessUids = await fetchActiveAdminUidsBestEffort();
+
+  const enrollmentPayload: Record<string, unknown> = {
+    teacherId: ownerTeacherId,
+    ...(assignedTeachers.length > 0 ? { assignedTeacherIds: assignedTeachers } : {}),
+    studentId: student.id,
+    studentName: clampStr(student.fullName, BLUEPRINT_LIMITS.student.fullNameMax),
+    courseId: course.id,
+    courseTitle: clampStr(course.title, BLUEPRINT_LIMITS.studentEnrollment.courseTitleMax),
+    division: course.division,
+    category: clampStr(course.category || 'General Programme', BLUEPRINT_LIMITS.studentEnrollment.categoryMax),
+    gradeOrLevel: clampStr(gradeOrLevel, BLUEPRINT_LIMITS.studentEnrollment.gradeOrLevelMax),
+    frameworkId,
+    hasMatchingTemplate: Boolean(fallbackTemplate),
+    needsTemplateAttention: !fallbackTemplate,
+    templateMatchNote: clampStr(matchReason, BLUEPRINT_LIMITS.studentEnrollment.templateMatchNoteMax),
+    status: EnrollmentStatus.ACTIVE,
+    enrolledDateIso: resolvedStartDateIso,
+    durationMonths: resolvedDurationMonths,
+    startDateIso: resolvedStartDateIso,
+    ...(generatedPlan ? { expectedCompletionDateIso: generatedPlan.expectedCompletionDateIso } : {}),
+    sessionsPerWeek: resolvedSessionsPerWeek,
+    hoursPerWeek: resolvedHoursPerWeek,
+    plannedProgressPercent: stats.plannedProgressPercent,
+    completedTopicsCount: stats.completedTopicsCount,
+    totalTopicsCount: stats.totalTopicsCount,
+    progressPercent: stats.progressPercent,
+    customizedManually: false,
+    reviewPendingGradeChange: false,
+    paymentStatus: 'pending_pricing',
+    enrolmentSource: 'parent_direct',
+    learnerAccessUids,
+    ...(adminAccessUids.length > 0 ? { adminAccessUids } : {}),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  if (curriculumId) enrollmentPayload.curriculumId = curriculumId;
+
+  // Step 1: Write studentEnrollment first so firestore rules validate exists(studentEnrollments/{enrollmentId})
+  try {
+    await setDoc(enrolmentRef, enrollmentPayload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `studentEnrollments/${enrollmentId}`);
+  }
+
+  // Step 2: Write individualized studentCurriculum scheme of work
+  if (fallbackTemplate && curriculumId && generatedPlan) {
+    try {
+      await setDoc(doc(db, 'studentCurricula', curriculumId), {
+        teacherId: ownerTeacherId,
+        ...(assignedTeachers.length > 0 ? { assignedTeacherIds: assignedTeachers } : {}),
+        studentId: student.id,
+        studentName: clampStr(student.fullName, BLUEPRINT_LIMITS.student.fullNameMax),
+        enrollmentId,
+        courseId: course.id,
+        courseTitle: clampStr(course.title, BLUEPRINT_LIMITS.studentCurriculum.courseTitleMax),
+        division: course.division,
+        category: clampStr(course.category || 'Core', BLUEPRINT_LIMITS.studentCurriculum.categoryMax),
+        gradeOrLevel: clampStr(gradeOrLevel, BLUEPRINT_LIMITS.studentCurriculum.gradeOrLevelMax),
+        frameworkId,
+        templateId: fallbackTemplate.id,
+        templateVersion: fallbackTemplate.version,
+        termOrDuration: generatedPlan.termOrDuration,
+        durationMonths: generatedPlan.durationMonths,
+        startDateIso: generatedPlan.startDateIso,
+        expectedCompletionDateIso: generatedPlan.expectedCompletionDateIso,
+        sessionsPerWeek: generatedPlan.sessionsPerWeek,
+        hoursPerWeek: generatedPlan.hoursPerWeek,
+        plannedProgressPercent: generatedPlan.plannedProgressPercent,
+        scheduleVersion: 1,
+        learningObjectives: clampStr(
+          fallbackTemplate.learningObjectives,
+          BLUEPRINT_LIMITS.studentCurriculum.learningObjectivesMax
+        ),
+        expectedOutcomes: clampStr(
+          fallbackTemplate.expectedOutcomes,
+          BLUEPRINT_LIMITS.studentCurriculum.expectedOutcomesMax
+        ),
+        paceStatus: 'on_track',
+        paceAdjustmentNotes: '',
+        customizedManually: false,
+        reviewPendingGradeChange: false,
+        status: 'active',
+        modules: generatedPlan.modules.slice(0, BLUEPRINT_LIMITS.curriculumTemplate.maxModules),
+        topics: studentTopics.slice(0, BLUEPRINT_LIMITS.studentCurriculum.maxTopics),
+        completedTopicsCount: stats.completedTopicsCount,
+        totalTopicsCount: stats.totalTopicsCount,
+        progressPercent: stats.progressPercent,
+        learnerAccessUids,
+        ...(adminAccessUids.length > 0 ? { adminAccessUids } : {}),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `studentCurricula/${curriculumId}`);
+    }
+  }
+
+  await createStaffNotificationBestEffort({
+    actorUid: parentUser.uid,
+    actorEmail: parentUser.email,
+    actorName: parentUser.displayName,
+    actorRole: parentUser.role,
+    category: 'enrolment_created',
+    severity: 'info',
+    actionStatus: 'info',
+    title: `New programme enrolment: ${course.title}`,
+    message: `${parentUser.displayName} enrolled ${student.fullName} in ${course.title} (${resolvedDurationMonths}m · Direct enrolment).`,
+    targetType: 'studentEnrollment',
+    targetId: enrollmentId,
+  });
+
+  return {
+    enrolmentId: enrollmentId,
+    curriculumId,
+    message: `${student.fullName} is now enrolled in ${course.title} with a personalized ${resolvedDurationMonths}-month scheme of work!`,
+  };
 }

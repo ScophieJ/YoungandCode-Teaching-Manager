@@ -967,6 +967,7 @@ service cloud.firestore {
           'conceptsNeedingRevision', 'skillsRequiringPractice',
           'overallMonthlyAssessment', 'progressMadeDuringMonth',
           'recommendedTeachingApproachAndTargets', 'conclusion',
+          'curriculumComparisonSummary',
           'status', 'approvedAt', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.teacherId)
@@ -1006,6 +1007,7 @@ service cloud.firestore {
         && isValidOptString(data, 'progressMadeDuringMonth', 3500)
         && isValidOptString(data, 'recommendedTeachingApproachAndTargets', 3500)
         && isValidOptString(data, 'conclusion', 3000)
+        && isValidOptString(data, 'curriculumComparisonSummary', 3500)
         && data.status is string && data.status in ['draft', 'approved']
         && (
           (data.status == 'draft' && !('approvedAt' in data))
@@ -1154,6 +1156,14 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidOptDurationMonthsList(data, key) {
+      return !(key in data) || (
+        data[key] is list
+        && data[key].size() <= 8
+        && (data[key].size() == 0 || isValidIntRange(data[key][0], 1, 36))
+      );
+    }
+
     function isValidCatalogCourse(data) {
       return data.keys().hasAll([
           'code', 'title', 'division', 'category', 'description',
@@ -1164,6 +1174,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'code', 'title', 'division', 'category', 'description',
           'applicableLevels', 'applicableFrameworks', 'defaultDurationWeeks',
+          'availableDurationMonths', 'defaultDurationMonths',
+          'recommendedSessionsPerWeek', 'expectedHoursPerWeek',
           'legacySubject', 'isActive', 'isSystemCourse', 'visibility',
           'sortOrder', 'createdByUid', 'createdAt', 'updatedAt'
         ])
@@ -1177,6 +1189,10 @@ service cloud.firestore {
         && data.applicableFrameworks is list && data.applicableFrameworks.size() >= 1 && data.applicableFrameworks.size() <= 10
         && data.applicableFrameworks[0] is string && data.applicableFrameworks[0].size() >= 1 && data.applicableFrameworks[0].size() <= 40
         && isValidIntRange(data.defaultDurationWeeks, 1, 52)
+        && isValidOptDurationMonthsList(data, 'availableDurationMonths')
+        && (!('defaultDurationMonths' in data) || isValidIntRange(data.defaultDurationMonths, 1, 36))
+        && (!('recommendedSessionsPerWeek' in data) || isValidIntRange(data.recommendedSessionsPerWeek, 1, 14))
+        && (!('expectedHoursPerWeek' in data) || isValidIntRange(data.expectedHoursPerWeek, 1, 40))
         && isValidSubject(data.legacySubject)
         && data.isActive is bool
         && data.isSystemCourse is bool
@@ -1222,7 +1238,10 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'courseId', 'courseTitle', 'division', 'category', 'gradeOrLevel',
-          'frameworkId', 'termOrDuration', 'learningObjectives', 'expectedOutcomes',
+          'frameworkId', 'termOrDuration',
+          'availableDurationMonths', 'defaultDurationMonths',
+          'recommendedSessionsPerWeek', 'expectedHoursPerWeek',
+          'learningObjectives', 'expectedOutcomes',
           'modules', 'topics', 'status', 'version', 'visibility',
           'createdByUid', 'createdAt', 'updatedAt'
         ])
@@ -1233,6 +1252,10 @@ service cloud.firestore {
         && data.gradeOrLevel is string && data.gradeOrLevel.size() >= 1 && data.gradeOrLevel.size() <= 60
         && isValidFrameworkScope(data.frameworkId)
         && data.termOrDuration is string && data.termOrDuration.size() >= 1 && data.termOrDuration.size() <= 120
+        && isValidOptDurationMonthsList(data, 'availableDurationMonths')
+        && (!('defaultDurationMonths' in data) || isValidIntRange(data.defaultDurationMonths, 1, 36))
+        && (!('recommendedSessionsPerWeek' in data) || isValidIntRange(data.recommendedSessionsPerWeek, 1, 14))
+        && (!('expectedHoursPerWeek' in data) || isValidIntRange(data.expectedHoursPerWeek, 1, 40))
         && data.learningObjectives is string && data.learningObjectives.size() <= 3000
         && data.expectedOutcomes is string && data.expectedOutcomes.size() <= 3000
         && isValidCurriculumModuleList(data.modules)
@@ -1259,9 +1282,12 @@ service cloud.firestore {
           'division', 'category', 'gradeOrLevel', 'frameworkId',
           'curriculumId', 'hasMatchingTemplate', 'needsTemplateAttention',
           'templateMatchNote', 'status', 'enrolledDateIso',
+          'durationMonths', 'startDateIso', 'expectedCompletionDateIso',
+          'sessionsPerWeek', 'hoursPerWeek', 'plannedProgressPercent',
           'completedTopicsCount', 'totalTopicsCount', 'progressPercent',
           'customizedManually', 'reviewPendingGradeChange', 'previousGradeOrLevel',
           'paymentAgreementId', 'paymentStatus', 'enrolmentSource',
+          'migratedAtIso', 'migrationSource', 'migrationNeedsConfirmation',
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.teacherId)
@@ -1282,6 +1308,12 @@ service cloud.firestore {
         && isValidOptString(data, 'templateMatchNote', 500)
         && data.status is string && data.status in ['active', 'completed', 'paused', 'archived']
         && isValidDateStr(data.enrolledDateIso)
+        && (!('durationMonths' in data) || isValidIntRange(data.durationMonths, 1, 36))
+        && isValidOptDateStr(data, 'startDateIso')
+        && isValidOptDateStr(data, 'expectedCompletionDateIso')
+        && (!('sessionsPerWeek' in data) || isValidIntRange(data.sessionsPerWeek, 1, 14))
+        && (!('hoursPerWeek' in data) || isValidIntRange(data.hoursPerWeek, 1, 40))
+        && (!('plannedProgressPercent' in data) || isValidIntRange(data.plannedProgressPercent, 0, 100))
         && isValidIntRange(data.completedTopicsCount, 0, 200)
         && isValidIntRange(data.totalTopicsCount, 0, 200)
         && isValidIntRange(data.progressPercent, 0, 100)
@@ -1289,8 +1321,11 @@ service cloud.firestore {
         && (!('reviewPendingGradeChange' in data) || data.reviewPendingGradeChange is bool)
         && isValidOptString(data, 'previousGradeOrLevel', 60)
         && isValidOptId(data, 'paymentAgreementId')
-        && (!('paymentStatus' in data) || (data.paymentStatus is string && data.paymentStatus in ['paid', 'active_subscription', 'past_due', 'staff_assigned', 'refunded']))
-        && (!('enrolmentSource' in data) || (data.enrolmentSource is string && data.enrolmentSource in ['staff', 'parent_checkout']))
+        && (!('paymentStatus' in data) || (data.paymentStatus is string && data.paymentStatus in ['paid', 'active_subscription', 'past_due', 'staff_assigned', 'pending_pricing', 'refunded']))
+        && (!('enrolmentSource' in data) || (data.enrolmentSource is string && data.enrolmentSource in ['staff', 'parent_checkout', 'parent_direct']))
+        && isValidOptString(data, 'migratedAtIso', 40)
+        && isValidOptString(data, 'migrationSource', 60)
+        && (!('migrationNeedsConfirmation' in data) || data.migrationNeedsConfirmation is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -1310,6 +1345,9 @@ service cloud.firestore {
           'studentId', 'studentName', 'enrollmentId', 'courseId',
           'courseTitle', 'division', 'category', 'gradeOrLevel', 'frameworkId',
           'templateId', 'templateVersion', 'termOrDuration',
+          'durationMonths', 'startDateIso', 'expectedCompletionDateIso',
+          'sessionsPerWeek', 'hoursPerWeek', 'plannedProgressPercent',
+          'scheduleVersion', 'migratedAtIso',
           'learningObjectives', 'expectedOutcomes', 'paceStatus',
           'paceAdjustmentNotes', 'customizedManually', 'reviewPendingGradeChange',
           'status', 'modules', 'topics', 'completedTopicsCount',
@@ -1331,6 +1369,14 @@ service cloud.firestore {
         && isValidId(data.templateId)
         && isValidIntRange(data.templateVersion, 1, 1000)
         && data.termOrDuration is string && data.termOrDuration.size() >= 1 && data.termOrDuration.size() <= 120
+        && (!('durationMonths' in data) || isValidIntRange(data.durationMonths, 1, 36))
+        && isValidOptDateStr(data, 'startDateIso')
+        && isValidOptDateStr(data, 'expectedCompletionDateIso')
+        && (!('sessionsPerWeek' in data) || isValidIntRange(data.sessionsPerWeek, 1, 14))
+        && (!('hoursPerWeek' in data) || isValidIntRange(data.hoursPerWeek, 1, 40))
+        && (!('plannedProgressPercent' in data) || isValidIntRange(data.plannedProgressPercent, 0, 100))
+        && (!('scheduleVersion' in data) || isValidIntRange(data.scheduleVersion, 1, 1000))
+        && isValidOptString(data, 'migratedAtIso', 40)
         && data.learningObjectives is string && data.learningObjectives.size() <= 3000
         && data.expectedOutcomes is string && data.expectedOutcomes.size() <= 3000
         && data.paceStatus is string && data.paceStatus in ['on_track', 'accelerated', 'needs_reinforcement']
@@ -2549,7 +2595,8 @@ service cloud.firestore {
                   'assessmentResultsAndFeedback', 'specificDifficultiesObserved',
                   'conceptsNeedingRevision', 'skillsRequiringPractice',
                   'overallMonthlyAssessment', 'progressMadeDuringMonth',
-                  'recommendedTeachingApproachAndTargets', 'conclusion', 'updatedAt'
+                  'recommendedTeachingApproachAndTargets', 'conclusion',
+                  'curriculumComparisonSummary', 'updatedAt'
                 ])
               )
               || (
@@ -2569,6 +2616,7 @@ service cloud.firestore {
                   'conceptsNeedingRevision', 'skillsRequiringPractice',
                   'overallMonthlyAssessment', 'progressMadeDuringMonth',
                   'recommendedTeachingApproachAndTargets', 'conclusion',
+                  'curriculumComparisonSummary',
                   'status', 'approvedAt', 'updatedAt'
                 ])
               )
@@ -2783,6 +2831,8 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'code', 'title', 'division', 'category', 'description',
               'applicableLevels', 'applicableFrameworks', 'defaultDurationWeeks',
+              'availableDurationMonths', 'defaultDurationMonths',
+              'recommendedSessionsPerWeek', 'expectedHoursPerWeek',
               'legacySubject', 'isActive', 'sortOrder', 'updatedAt'
             ])
           )
@@ -2828,7 +2878,9 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'courseTitle', 'division', 'category', 'gradeOrLevel', 'frameworkId',
-          'termOrDuration', 'learningObjectives', 'expectedOutcomes',
+          'termOrDuration', 'availableDurationMonths', 'defaultDurationMonths',
+          'recommendedSessionsPerWeek', 'expectedHoursPerWeek',
+          'learningObjectives', 'expectedOutcomes',
           'modules', 'topics', 'status', 'version', 'updatedAt'
         ]);
       allow delete: if isValidId(templateId)
@@ -2884,6 +2936,26 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/paymentAgreements/$(incoming().paymentAgreementId)).data.studentId == incoming().studentId
             && get(/databases/$(database)/documents/paymentAgreements/$(incoming().paymentAgreementId)).data.courseId == incoming().courseId
           )
+          || (
+            isActiveParentUser()
+            && isLinkedLearnerOnStudent(incoming().studentId)
+            && ('learnerAccessUids' in incoming())
+            && incoming().learnerAccessUids is list
+            && request.auth.uid in incoming().learnerAccessUids
+            && incoming().teacherId == get(/databases/$(database)/documents/students/$(incoming().studentId)).data.teacherId
+            && !('paymentAgreementId' in incoming())
+            && ('enrolmentSource' in incoming())
+            && incoming().enrolmentSource == 'parent_direct'
+            && ('paymentStatus' in incoming())
+            && incoming().paymentStatus == 'pending_pricing'
+            && (
+              !exists(/databases/$(database)/documents/programmePricing/$(incoming().courseId))
+              || (
+                get(/databases/$(database)/documents/programmePricing/$(incoming().courseId)).data.isOpenForEnrolment == true
+                && get(/databases/$(database)/documents/programmePricing/$(incoming().courseId)).data.pricingStatus != 'configured'
+              )
+            )
+          )
         );
       allow update: if isValidId(enrollmentId)
         && isVerifiedUser()
@@ -2899,10 +2971,13 @@ service cloud.firestore {
               'teacherId', 'assignedTeacherIds', 'learnerAccessUids', 'adminAccessUids',
               'studentName', 'courseTitle', 'gradeOrLevel', 'frameworkId',
               'curriculumId', 'hasMatchingTemplate', 'needsTemplateAttention',
-              'templateMatchNote', 'status', 'completedTopicsCount',
-              'totalTopicsCount', 'progressPercent', 'customizedManually',
+              'templateMatchNote', 'status',
+              'durationMonths', 'startDateIso', 'expectedCompletionDateIso',
+              'sessionsPerWeek', 'hoursPerWeek', 'plannedProgressPercent',
+              'completedTopicsCount', 'totalTopicsCount', 'progressPercent', 'customizedManually',
               'reviewPendingGradeChange', 'previousGradeOrLevel',
-              'paymentAgreementId', 'paymentStatus', 'enrolmentSource', 'updatedAt'
+              'paymentAgreementId', 'paymentStatus', 'enrolmentSource',
+              'migratedAtIso', 'migrationSource', 'migrationNeedsConfirmation', 'updatedAt'
             ])
           )
           || (
@@ -2912,9 +2987,12 @@ service cloud.firestore {
               'learnerAccessUids', 'studentName', 'courseTitle', 'gradeOrLevel',
               'frameworkId', 'curriculumId', 'hasMatchingTemplate',
               'needsTemplateAttention', 'templateMatchNote', 'status',
+              'durationMonths', 'startDateIso', 'expectedCompletionDateIso',
+              'sessionsPerWeek', 'hoursPerWeek', 'plannedProgressPercent',
               'completedTopicsCount', 'totalTopicsCount', 'progressPercent',
               'customizedManually', 'reviewPendingGradeChange',
-              'previousGradeOrLevel', 'updatedAt'
+              'previousGradeOrLevel',
+              'migratedAtIso', 'migrationSource', 'migrationNeedsConfirmation', 'updatedAt'
             ])
           )
           || (
@@ -2930,9 +3008,12 @@ service cloud.firestore {
               'learnerAccessUids', 'studentName', 'courseTitle', 'gradeOrLevel',
               'frameworkId', 'curriculumId', 'hasMatchingTemplate',
               'needsTemplateAttention', 'templateMatchNote', 'status',
+              'durationMonths', 'startDateIso', 'expectedCompletionDateIso',
+              'sessionsPerWeek', 'hoursPerWeek', 'plannedProgressPercent',
               'completedTopicsCount', 'totalTopicsCount', 'progressPercent',
               'customizedManually', 'reviewPendingGradeChange',
-              'previousGradeOrLevel', 'updatedAt'
+              'previousGradeOrLevel',
+              'migratedAtIso', 'migrationSource', 'migrationNeedsConfirmation', 'updatedAt'
             ])
           )
           || (
@@ -3004,6 +3085,9 @@ service cloud.firestore {
               'teacherId', 'assignedTeacherIds', 'learnerAccessUids', 'adminAccessUids',
               'studentName', 'courseTitle', 'gradeOrLevel', 'frameworkId',
               'templateId', 'templateVersion', 'termOrDuration',
+              'durationMonths', 'startDateIso', 'expectedCompletionDateIso',
+              'sessionsPerWeek', 'hoursPerWeek', 'plannedProgressPercent',
+              'scheduleVersion', 'migratedAtIso',
               'learningObjectives', 'expectedOutcomes', 'paceStatus',
               'paceAdjustmentNotes', 'customizedManually', 'reviewPendingGradeChange',
               'status', 'modules', 'topics', 'completedTopicsCount',
@@ -3016,6 +3100,9 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'learnerAccessUids', 'studentName', 'courseTitle', 'gradeOrLevel',
               'frameworkId', 'templateId', 'templateVersion', 'termOrDuration',
+              'durationMonths', 'startDateIso', 'expectedCompletionDateIso',
+              'sessionsPerWeek', 'hoursPerWeek', 'plannedProgressPercent',
+              'scheduleVersion', 'migratedAtIso',
               'learningObjectives', 'expectedOutcomes', 'paceStatus',
               'paceAdjustmentNotes', 'customizedManually', 'reviewPendingGradeChange',
               'status', 'modules', 'topics', 'completedTopicsCount',
@@ -3034,6 +3121,9 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'learnerAccessUids', 'studentName', 'courseTitle', 'gradeOrLevel',
               'frameworkId', 'templateId', 'templateVersion', 'termOrDuration',
+              'durationMonths', 'startDateIso', 'expectedCompletionDateIso',
+              'sessionsPerWeek', 'hoursPerWeek', 'plannedProgressPercent',
+              'scheduleVersion', 'migratedAtIso',
               'learningObjectives', 'expectedOutcomes', 'paceStatus',
               'paceAdjustmentNotes', 'customizedManually', 'reviewPendingGradeChange',
               'status', 'modules', 'topics', 'completedTopicsCount',

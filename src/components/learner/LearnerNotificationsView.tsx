@@ -33,7 +33,7 @@ export function LearnerNotificationsView({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
           Notifications &amp; Announcements
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
@@ -94,7 +94,7 @@ export function LearnerNotificationsView({
 
       {/* Announcements Feed */}
       <div className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Megaphone className="w-4 h-4 text-[#F97316]" />
             <h2 className="text-base font-bold text-[#172033] dark:text-white">
@@ -107,7 +107,7 @@ export function LearnerNotificationsView({
         </div>
 
         {announcements.length === 0 ? (
-          <div className="p-10 text-center space-y-2">
+          <div className="p-8 sm:p-10 text-center space-y-2">
             <Bell className="w-8 h-8 text-slate-400 mx-auto" />
             <p className="text-sm text-slate-500 dark:text-slate-400">
               No announcements have been posted for your account yet.
@@ -116,7 +116,7 @@ export function LearnerNotificationsView({
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {announcements.map((ann) => (
-              <div key={ann.id} className="p-5 space-y-2">
+              <div key={ann.id} className="p-4 sm:p-5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-base font-bold text-slate-900 dark:text-white">

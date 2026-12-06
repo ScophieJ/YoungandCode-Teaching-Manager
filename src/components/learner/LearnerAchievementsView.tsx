@@ -105,7 +105,7 @@ export function LearnerAchievementsView({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
           Learning History &amp; Achievements
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
@@ -122,7 +122,7 @@ export function LearnerAchievementsView({
         {milestones.map((m) => (
           <div
             key={m.title}
-            className={`${CARD_CLASS} p-5 flex items-start gap-3.5 ${
+            className={`${CARD_CLASS} p-4 sm:p-5 flex items-start gap-3.5 ${
               m.unlocked
                 ? 'border-emerald-300/80 dark:border-emerald-500/40'
                 : 'opacity-80'
@@ -157,7 +157,7 @@ export function LearnerAchievementsView({
 
       {/* Chronological Learning Timeline */}
       <div className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
             <h2 className="text-base font-bold text-[#172033] dark:text-white">

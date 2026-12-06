@@ -1171,6 +1171,57 @@ const ACADEMIC_COURSE_SEEDS: AcademicCourseSeedDef[] = [
   },
 ];
 
+export const DEFAULT_DURATION_MONTH_OPTIONS = [3, 6, 9, 12];
+
+export function getCourseDurationConfig(course?: Partial<CatalogCourse> | null): {
+  availableDurationMonths: number[];
+  defaultDurationMonths: number;
+  recommendedSessionsPerWeek: number;
+  expectedHoursPerWeek: number;
+} {
+  const rawOptions = Array.isArray(course?.availableDurationMonths)
+    ? course.availableDurationMonths.filter(
+        (m) => typeof m === 'number' && Number.isFinite(m) && m >= 1 && m <= 36
+      )
+    : [];
+  const availableDurationMonths =
+    rawOptions.length > 0
+      ? Array.from(new Set(rawOptions.map((m) => Math.round(m)))).sort((a, b) => a - b)
+      : [...DEFAULT_DURATION_MONTH_OPTIONS];
+
+  const weeksFallback =
+    typeof course?.defaultDurationWeeks === 'number' && course.defaultDurationWeeks > 0
+      ? Math.max(1, Math.round(course.defaultDurationWeeks / 4))
+      : 3;
+
+  const candidateDefault =
+    typeof course?.defaultDurationMonths === 'number' && course.defaultDurationMonths >= 1
+      ? Math.round(course.defaultDurationMonths)
+      : availableDurationMonths.includes(weeksFallback)
+      ? weeksFallback
+      : availableDurationMonths[0] ?? 3;
+
+  const recommendedSessionsPerWeek =
+    typeof course?.recommendedSessionsPerWeek === 'number' &&
+    course.recommendedSessionsPerWeek >= 1
+      ? Math.round(course.recommendedSessionsPerWeek)
+      : course?.division === 'technology'
+      ? 2
+      : 2;
+
+  const expectedHoursPerWeek =
+    typeof course?.expectedHoursPerWeek === 'number' && course.expectedHoursPerWeek >= 1
+      ? Number(course.expectedHoursPerWeek)
+      : recommendedSessionsPerWeek * 1.5;
+
+  return {
+    availableDurationMonths,
+    defaultDurationMonths: candidateDefault,
+    recommendedSessionsPerWeek,
+    expectedHoursPerWeek,
+  };
+}
+
 export const SEED_CATALOG_COURSES: Array<
   Omit<CatalogCourse, 'createdAt' | 'updatedAt'>
 > = [
@@ -1183,7 +1234,12 @@ export const SEED_CATALOG_COURSES: Array<
     description: c.description,
     applicableLevels: c.levels ?? ['Beginner', 'Intermediate', 'Advanced'],
     applicableFrameworks: ['universal', ...ALL_FRAMEWORKS],
-    defaultDurationWeeks: c.weeks ?? 10,
+    defaultDurationWeeks: c.weeks ?? 12,
+    availableDurationMonths: [3, 6, 9, 12],
+    defaultDurationMonths:
+      (c.weeks ?? 12) >= 16 ? 6 : (c.weeks ?? 12) <= 8 ? 3 : 3,
+    recommendedSessionsPerWeek: 2,
+    expectedHoursPerWeek: 3,
     legacySubject: Subject.TECHNOLOGY,
     isActive: true,
     isSystemCourse: true,
@@ -1201,6 +1257,10 @@ export const SEED_CATALOG_COURSES: Array<
     applicableLevels: c.nerdcGrades,
     applicableFrameworks: c.frameworks,
     defaultDurationWeeks: 12,
+    availableDurationMonths: [3, 6, 9, 12],
+    defaultDurationMonths: 3,
+    recommendedSessionsPerWeek: 2,
+    expectedHoursPerWeek: 3,
     legacySubject: c.legacySubject,
     isActive: true,
     isSystemCourse: true,

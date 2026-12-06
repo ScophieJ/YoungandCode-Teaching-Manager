@@ -338,6 +338,7 @@ function WorkspaceApp() {
   // Learner Portal State
   const [learnerTab, setLearnerTab] = useState<LearnerNavTab>('dashboard');
   const [selectedLearnerStudentId, setSelectedLearnerStudentId] = useState<string>('all');
+  const [selectedLearnerEnrollmentId, setSelectedLearnerEnrollmentId] = useState<string | null>(null);
   const [learnerStudents, setLearnerStudents] = useState<Student[]>([]);
   const [learnerPlans, setLearnerPlans] = useState<LessonPlan[]>([]);
   const [learnerHomework, setLearnerHomework] = useState<Homework[]>([]);
@@ -491,6 +492,7 @@ function WorkspaceApp() {
     setActiveTab('dashboard');
     setLearnerTab('dashboard');
     setSelectedLearnerStudentId('all');
+    setSelectedLearnerEnrollmentId(null);
     setWorkspaceError(null);
     lastReconcileSignatureRef.current = '';
     lastAdminSyncSigRef.current = '';
@@ -713,27 +715,34 @@ function WorkspaceApp() {
       let cancelled = false;
       void autoLinkPreAuthorizedStudents(user);
 
-      const unsubLearner = subscribeLearnerWorkspace(user.uid, {
-        onStudents: (list) => {
-          if (cancelled) return;
-          setLearnerStudents(list);
-          setWorkspaceLoading(false);
+      const unsubLearner = subscribeLearnerWorkspace(
+        user.uid,
+        {
+          onStudents: (list) => {
+            if (cancelled) return;
+            setLearnerStudents(list);
+            setWorkspaceError((prev) =>
+              prev === 'Unable to load your student profile(s).' ? null : prev
+            );
+            setWorkspaceLoading(false);
+          },
+          onLessonPlans: (list) => !cancelled && setLearnerPlans(list),
+          onHomework: (list) => !cancelled && setLearnerHomework(list),
+          onResources: (list) => !cancelled && setLearnerResources(list),
+          onIntegrationResources: (list) => !cancelled && setLearnerIntResources(list),
+          onAiReports: (list) => !cancelled && setLearnerAiReports(list),
+          onMonthlyReports: (list) => !cancelled && setLearnerMonthlyReports(list),
+          onAnnouncements: (list) => !cancelled && setLearnerAnnouncements(list),
+          onEnrollments: (list) => !cancelled && setLearnerEnrollments(list),
+          onCurricula: (list) => !cancelled && setLearnerCurricula(list),
+          onError: (msg) => {
+            if (cancelled) return;
+            setWorkspaceError(msg);
+            setWorkspaceLoading(false);
+          },
         },
-        onLessonPlans: (list) => !cancelled && setLearnerPlans(list),
-        onHomework: (list) => !cancelled && setLearnerHomework(list),
-        onResources: (list) => !cancelled && setLearnerResources(list),
-        onIntegrationResources: (list) => !cancelled && setLearnerIntResources(list),
-        onAiReports: (list) => !cancelled && setLearnerAiReports(list),
-        onMonthlyReports: (list) => !cancelled && setLearnerMonthlyReports(list),
-        onAnnouncements: (list) => !cancelled && setLearnerAnnouncements(list),
-        onEnrollments: (list) => !cancelled && setLearnerEnrollments(list),
-        onCurricula: (list) => !cancelled && setLearnerCurricula(list),
-        onError: (msg) => {
-          if (cancelled) return;
-          setWorkspaceError(msg);
-          setWorkspaceLoading(false);
-        },
-      });
+        platformUser.linkedStudentIds
+      );
 
       const unsubReq = subscribeLearnerLinkRequests(
         user.uid,
@@ -1037,6 +1046,16 @@ function WorkspaceApp() {
 
     const requestedGradeOrLevel = params.get('grade') || undefined;
     const requestedFrameworkId = (params.get('fw') as CurriculumFrameworkId) || undefined;
+    const durRaw = params.get('dur');
+    const requestedDurationMonths =
+      durRaw && Number.isFinite(Number(durRaw)) ? Number(durRaw) : undefined;
+    const requestedStartDateIso = params.get('start') || undefined;
+    const spwRaw = params.get('spw');
+    const requestedSessionsPerWeek =
+      spwRaw && Number.isFinite(Number(spwRaw)) ? Number(spwRaw) : undefined;
+    const hpwRaw = params.get('hpw');
+    const requestedHoursPerWeek =
+      hpwRaw && Number.isFinite(Number(hpwRaw)) ? Number(hpwRaw) : undefined;
 
     setLearnerTab('payments');
     setPaymentVerifyBanner({
@@ -1055,6 +1074,10 @@ function WorkspaceApp() {
       existingEnrollments: learnerEnrollments,
       requestedGradeOrLevel,
       requestedFrameworkId,
+      requestedDurationMonths,
+      requestedStartDateIso,
+      requestedSessionsPerWeek,
+      requestedHoursPerWeek,
     })
       .then((res) => {
         setPaymentVerifyBanner({
@@ -1543,7 +1566,16 @@ function WorkspaceApp() {
             pricingList={programmePricing}
             enrollments={learnerEnrollments}
             gatewayConfig={gatewayConfig}
-            onEnrolmentCompleted={() => setLearnerTab('payments')}
+            onEnrolmentCompleted={(enrollmentId) => {
+              if (enrollmentId) {
+                setSelectedLearnerEnrollmentId(enrollmentId);
+              }
+              setLearnerTab('curriculum');
+            }}
+            onOpenEnrolledScheme={(enrollmentId) => {
+              setSelectedLearnerEnrollmentId(enrollmentId);
+              setLearnerTab('curriculum');
+            }}
           />
         )}
 
@@ -1571,6 +1603,7 @@ function WorkspaceApp() {
             linkedStudents={scopedLearnerStudents}
             enrollments={scopedLearnerEnrollments}
             curricula={scopedLearnerCurricula}
+            initialEnrollmentId={selectedLearnerEnrollmentId}
           />
         )}
 
@@ -1813,7 +1846,7 @@ function WorkspaceApp() {
         hasLiveClass={hasLiveClass}
       />
 
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 print:p-0">
+      <main className="flex-1 min-w-0 px-3 py-4 sm:p-6 lg:p-8 print:p-0">
         <div className="max-w-6xl mx-auto">
           {workspaceError && (
             <div
@@ -1907,6 +1940,8 @@ function WorkspaceApp() {
                 loading={workspaceLoading}
                 platformSettings={platformSettings}
                 enrollments={activeStaffEnrollments}
+                courses={catalogCourses}
+                templates={curriculumTemplates}
                 onOpenProfile={handleOpenStudent}
               />
             )}
@@ -1953,11 +1988,15 @@ function WorkspaceApp() {
               <CourseCatalogueView
                 staffUid={user.uid}
                 isOwner={isOwnerUser}
+                canRunMigration={isOwnerUser || isAdminUser}
                 courses={catalogCourses}
                 templates={curriculumTemplates}
                 enrollments={activeStaffEnrollments}
                 curricula={activeStaffCurricula}
                 students={activeStaffStudents}
+                classReports={isOwnerUser && ownerClassReports.length > 0 ? ownerClassReports : classReports}
+                lessonPlans={isOwnerUser && ownerLessonPlans.length > 0 ? ownerLessonPlans : lessonPlans}
+                homework={isOwnerUser && ownerHomework.length > 0 ? ownerHomework : homework}
                 platformSettings={platformSettings}
                 onOpenStudent={handleOpenStudent}
               />
@@ -2036,8 +2075,8 @@ function WorkspaceApp() {
                 aiReports={aiReports}
                 homework={homework}
                 monthlyReports={monthlyReports}
-                enrollments={enrollments}
-                curricula={curricula}
+                enrollments={activeStaffEnrollments}
+                curricula={activeStaffCurricula}
                 loading={workspaceLoading}
                 initialStudentId={monthlyReportStudentId}
                 onClearInitialStudentId={() => setMonthlyReportStudentId(null)}

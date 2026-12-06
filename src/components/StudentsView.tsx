@@ -12,7 +12,9 @@ import {
   ClassReportStatus,
   StudentStatus,
   Subject,
+  type CatalogCourse,
   type ClassReport,
+  type CurriculumTemplate,
   type Homework,
   type PlatformSettings,
   type Student,
@@ -41,6 +43,8 @@ interface StudentsViewProps {
   loading: boolean;
   platformSettings?: PlatformSettings;
   enrollments?: StudentEnrollment[];
+  courses?: CatalogCourse[];
+  templates?: CurriculumTemplate[];
   onOpenProfile: (studentId: string) => void;
 }
 
@@ -68,6 +72,8 @@ export function StudentsView({
   loading,
   platformSettings,
   enrollments = [],
+  courses = [],
+  templates = [],
   onOpenProfile,
 }: StudentsViewProps) {
   const [search, setSearch] = useState('');
@@ -153,7 +159,7 @@ export function StudentsView({
         <button
           type="button"
           onClick={openCreateModal}
-          className={`${PRIMARY_BTN_CLASS} self-start sm:self-auto`}
+          className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
         >
           <Plus className="w-4 h-4" />
           Add Student
@@ -171,7 +177,7 @@ export function StudentsView({
 
       {/* Search & Filter Toolbar */}
       <div className={`${CARD_CLASS} p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3`}>
-        <div className="relative flex-1 max-w-md">
+        <div className="relative w-full lg:flex-1 lg:max-w-md">
           <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
@@ -183,14 +189,14 @@ export function StudentsView({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0E1629] rounded-xl border border-slate-200/60 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0E1629] rounded-xl border border-slate-200/60 dark:border-slate-800 overflow-x-auto no-scrollbar max-w-full">
             {(['all', Subject.MATHEMATICS, Subject.TECHNOLOGY] as const).map((opt) => (
               <button
                 key={opt}
                 type="button"
                 onClick={() => setSubjectFilter(opt)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                className={`px-3 py-1.5 min-h-[38px] sm:min-h-[32px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   subjectFilter === opt
                     ? 'bg-white dark:bg-[#1B2847] text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -201,13 +207,13 @@ export function StudentsView({
             ))}
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0E1629] rounded-xl border border-slate-200/60 dark:border-slate-800">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0E1629] rounded-xl border border-slate-200/60 dark:border-slate-800 overflow-x-auto no-scrollbar max-w-full">
             {[StudentStatus.ACTIVE, StudentStatus.ARCHIVED].map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors capitalize whitespace-nowrap ${
+                className={`px-3 py-1.5 min-h-[38px] sm:min-h-[32px] text-xs font-medium rounded-lg transition-colors capitalize whitespace-nowrap ${
                   statusFilter === st
                     ? 'bg-white dark:bg-[#1B2847] text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -429,18 +435,18 @@ export function StudentsView({
                       ))}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="grid grid-cols-2 min-[400px]:flex min-[400px]:flex-wrap items-center gap-2 pt-1">
                       <button
                         type="button"
                         onClick={() => onOpenProfile(student.id)}
-                        className="px-3.5 py-2 min-h-[40px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg transition-colors"
+                        className="col-span-2 min-[400px]:col-span-1 px-3.5 py-2 min-h-[44px] inline-flex items-center justify-center text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg transition-colors"
                       >
                         View Profile
                       </button>
                       <button
                         type="button"
                         onClick={() => openEditModal(student)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 rounded-lg"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 rounded-lg"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         Edit
@@ -448,14 +454,14 @@ export function StudentsView({
                       <button
                         type="button"
                         onClick={() => void handleToggleArchive(student)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 rounded-lg"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 rounded-lg"
                       >
                         {student.status === StudentStatus.ACTIVE ? 'Archive' : 'Restore'}
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(student)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-lg"
+                        className="col-span-2 min-[400px]:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-lg"
                       >
                         Delete
                       </button>
@@ -478,6 +484,8 @@ export function StudentsView({
             ? enrollments.filter((e) => e.studentId === editingStudent.id)
             : []
         }
+        courses={courses}
+        templates={templates}
         onClose={() => setModalOpen(false)}
       />
 

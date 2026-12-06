@@ -16,9 +16,24 @@ import {
   ALL_SEED_CURRICULUM_TEMPLATES,
   CURRICULUM_FRAMEWORKS,
   SEED_CATALOG_COURSES,
+  getCourseDurationConfig,
   isCourseAvailableForEnrollment,
   slugifyCourseId,
 } from './courseCatalogueData';
+import {
+  addDaysIso,
+  applyHistoricalProgressToPlan,
+  collectHistoricalRecordsForStudent,
+  computeCurriculumProgressMetrics,
+  generateIndividualizedCurriculumPlan,
+  isCurriculumAlreadyMigrated,
+  isValidIsoDate,
+  recalculateCurriculumForDurationChange,
+  weeksForDurationMonths,
+  type AutoReadyMigrationItem,
+  type HistoricalMatchRecord,
+  type NeedsConfirmationMigrationItem,
+} from './curriculumGenerator';
 import {
   BLUEPRINT_LIMITS,
   CurriculumFrameworkId,
@@ -26,20 +41,46 @@ import {
   Subject,
   UnderstandingLevel,
   type CatalogCourse,
+  type ClassReport,
   type CourseDivision,
   type CurriculumFrameworkScope,
   type CurriculumModuleSummary,
   type CurriculumPaceStatus,
   type CurriculumTemplate,
   type CurriculumTopic,
+  type CurriculumTopicKind,
+  type Homework,
+  type LessonPlan,
   type Student,
   type StudentCurriculum,
   type StudentEnrollment,
   type StudentTopicProgress,
+  type TopicComplexity,
+  type TopicProgressStatus,
 } from '../types/teaching';
 
 function clampStr(val: string | undefined, max: number): string {
   return (val ?? '').trim().slice(0, max);
+}
+
+function sanitizeDurationMonthsList(
+  list: number[] | undefined,
+  fallbackDefault?: number
+): number[] {
+  const cleaned = Array.from(
+    new Set(
+      (list ?? [])
+        .map((n) => Math.round(Number(n)))
+        .filter((n) => Number.isFinite(n) && n >= 1 && n <= 36)
+    )
+  )
+    .sort((a, b) => a - b)
+    .slice(0, BLUEPRINT_LIMITS.courseCatalogue.maxDurationOptions);
+  if (cleaned.length > 0) return cleaned;
+  if (fallbackDefault && fallbackDefault >= 1 && fallbackDefault <= 36) {
+    return [Math.round(fallbackDefault)];
+  }
+  return [3, 6, 9, 12];
 }
 
 function sanitizeUidList(list: string[] | undefined, max: number): string[] {
@@ -70,6 +111,15 @@ function sanitizeModules(
     }));
 }
 
+const VALID_TOPIC_KINDS: CurriculumTopicKind[] = ['lesson', 'project', 'revision', 'assessment'];
+const VALID_COMPLEXITIES: TopicComplexity[] = ['foundational', 'standard', 'intensive'];
+const VALID_PROGRESS_STATUSES: TopicProgressStatus[] = [
+  'pending',
+  'in_progress',
+  'completed',
+  'needs_revision',
+];
+
 function sanitizeTopics(
   topics: CurriculumTopic[],
   prefix: string
@@ -79,7 +129,7 @@ function sanitizeTopics(
     .map((t, idx) => ({
       topicId: clampStr(t.topicId, 80) || `${prefix}_top_${idx + 1}`,
       moduleTitle: clampStr(t.moduleTitle, 200) || 'Core Module',
-      weekNumber: Math.max(1, Math.min(52, Math.round(Number(t.weekNumber) || idx + 1))),
+      weekNumber: Math.max(1, Math.min(156, Math.round(Number(t.weekNumber) || idx + 1))),
       termLabel: clampStr(t.termLabel, 60) || 'Term 1',
       title: clampStr(t.title, 240) || `Topic ${idx + 1}`,
       subtopics: (t.subtopics ?? [])
@@ -93,6 +143,23 @@ function sanitizeTopics(
       homework: clampStr(t.homework, 1000),
       assessmentTasks: clampStr(t.assessmentTasks, 1000),
       expectedOutcomes: clampStr(t.expectedOutcomes, 1000),
+      ...(t.topicKind && VALID_TOPIC_KINDS.includes(t.topicKind)
+        ? { topicKind: t.topicKind }
+        : {}),
+      ...(t.complexity && VALID_COMPLEXITIES.includes(t.complexity)
+        ? { complexity: t.complexity }
+        : {}),
+      ...(t.estimatedHours !== undefined && Number.isFinite(Number(t.estimatedHours))
+        ? { estimatedHours: Math.max(0.5, Math.min(40, Number(Number(t.estimatedHours).toFixed(1)))) }
+        : {}),
+      ...(Array.isArray(t.prerequisiteTopicIds) && t.prerequisiteTopicIds.length > 0
+        ? {
+            prerequisiteTopicIds: t.prerequisiteTopicIds
+              .map((pid) => clampStr(pid, 80))
+              .filter(Boolean)
+              .slice(0, 6),
+          }
+        : {}),
     }));
 }
 
@@ -102,31 +169,44 @@ function sanitizeStudentTopics(
 ): StudentTopicProgress[] {
   return topics
     .slice(0, BLUEPRINT_LIMITS.studentCurriculum.maxTopics)
-    .map((t, idx) => ({
-      ...sanitizeTopics([t], prefix)[0],
-      completed: Boolean(t.completed),
-      taughtDateIso: clampStr(t.taughtDateIso, 10),
-      lessonNotes: clampStr(t.lessonNotes, 1500),
-      understandingLevel: t.understandingLevel ?? '',
-      customActivities: clampStr(t.customActivities, 1000),
-      ...(t.paceAdjustedWeeks !== undefined
-        ? { paceAdjustedWeeks: Math.max(1, Math.min(20, Math.round(t.paceAdjustedWeeks))) }
-        : {}),
-    }));
+    .map((t) => {
+      const completed = Boolean(t.completed || t.status === 'completed');
+      const resolvedStatus: TopicProgressStatus = completed
+        ? 'completed'
+        : t.status && VALID_PROGRESS_STATUSES.includes(t.status)
+        ? t.status
+        : 'pending';
+      return {
+        ...sanitizeTopics([t], prefix)[0],
+        completed,
+        status: resolvedStatus,
+        taughtDateIso: clampStr(t.taughtDateIso, 10),
+        lessonNotes: clampStr(t.lessonNotes, 1500),
+        understandingLevel: t.understandingLevel ?? '',
+        customActivities: clampStr(t.customActivities, 1000),
+        ...(isValidIsoDate(t.targetDateIso) ? { targetDateIso: t.targetDateIso } : {}),
+        ...(isValidIsoDate(t.targetEndDateIso) ? { targetEndDateIso: t.targetEndDateIso } : {}),
+        ...(t.isSupplementary ? { isSupplementary: true } : {}),
+        ...(t.assessmentScore !== undefined
+          ? { assessmentScore: clampStr(t.assessmentScore, 60) }
+          : {}),
+        ...(t.assessmentOutcome !== undefined
+          ? { assessmentOutcome: clampStr(t.assessmentOutcome, 400) }
+          : {}),
+        ...(t.paceAdjustedWeeks !== undefined
+          ? { paceAdjustedWeeks: Math.max(1, Math.min(20, Math.round(t.paceAdjustedWeeks))) }
+          : {}),
+      };
+    });
 }
 
 export function computeTopicStats(topics: StudentTopicProgress[]): {
   completedTopicsCount: number;
   totalTopicsCount: number;
   progressPercent: number;
+  plannedProgressPercent: number;
 } {
-  const totalTopicsCount = topics.length;
-  const completedTopicsCount = topics.filter((t) => t.completed).length;
-  const progressPercent =
-    totalTopicsCount === 0
-      ? 0
-      : Math.min(100, Math.round((completedTopicsCount / totalTopicsCount) * 100));
-  return { completedTopicsCount, totalTopicsCount, progressPercent };
+  return computeCurriculumProgressMetrics(topics, todayIsoDate());
 }
 
 // --- Idempotent Initial Seeding ---
@@ -324,6 +404,10 @@ export interface CatalogCourseInput {
   applicableLevels: string[];
   applicableFrameworks: string[];
   defaultDurationWeeks: number;
+  availableDurationMonths?: number[];
+  defaultDurationMonths?: number;
+  recommendedSessionsPerWeek?: number;
+  expectedHoursPerWeek?: number;
   legacySubject?: Subject;
   sortOrder?: number;
 }
@@ -355,6 +439,25 @@ export async function createCatalogCourse(
     );
   }
 
+  const defaultDurationMonths = Math.max(
+    1,
+    Math.min(36, Math.round(Number(input.defaultDurationMonths) || 3))
+  );
+  const availableDurationMonths = sanitizeDurationMonthsList(
+    input.availableDurationMonths,
+    defaultDurationMonths
+  );
+  const ensuredDefaultDurationMonths = availableDurationMonths.includes(defaultDurationMonths)
+    ? defaultDurationMonths
+    : availableDurationMonths[0];
+  const recommendedSessionsPerWeek = Math.max(
+    1,
+    Math.min(14, Math.round(Number(input.recommendedSessionsPerWeek) || 2))
+  );
+  const expectedHoursPerWeek = Number(
+    Math.max(1, Math.min(40, Number(input.expectedHoursPerWeek) || 3)).toFixed(1)
+  );
+
   const legacySubject =
     input.legacySubject ??
     (input.division === 'technology' ? Subject.TECHNOLOGY : Subject.MATHEMATICS);
@@ -377,8 +480,18 @@ export async function createCatalogCourse(
       applicableFrameworks,
       defaultDurationWeeks: Math.max(
         1,
-        Math.min(52, Math.round(Number(input.defaultDurationWeeks) || 12))
+        Math.min(
+          52,
+          Math.round(
+            Number(input.defaultDurationWeeks) ||
+              weeksForDurationMonths(ensuredDefaultDurationMonths)
+          )
+        )
       ),
+      availableDurationMonths,
+      defaultDurationMonths: ensuredDefaultDurationMonths,
+      recommendedSessionsPerWeek,
+      expectedHoursPerWeek,
       legacySubject,
       isActive: true,
       isSystemCourse: false,
@@ -447,6 +560,29 @@ export async function updateCatalogCourse(
       Math.min(52, Math.round(Number(input.defaultDurationWeeks) || 12))
     );
   }
+  if (input.availableDurationMonths !== undefined) {
+    payload.availableDurationMonths = sanitizeDurationMonthsList(
+      input.availableDurationMonths,
+      input.defaultDurationMonths
+    );
+  }
+  if (input.defaultDurationMonths !== undefined) {
+    payload.defaultDurationMonths = Math.max(
+      1,
+      Math.min(36, Math.round(Number(input.defaultDurationMonths) || 3))
+    );
+  }
+  if (input.recommendedSessionsPerWeek !== undefined) {
+    payload.recommendedSessionsPerWeek = Math.max(
+      1,
+      Math.min(14, Math.round(Number(input.recommendedSessionsPerWeek) || 2))
+    );
+  }
+  if (input.expectedHoursPerWeek !== undefined) {
+    payload.expectedHoursPerWeek = Number(
+      Math.max(1, Math.min(40, Number(input.expectedHoursPerWeek) || 3)).toFixed(1)
+    );
+  }
   if (input.legacySubject !== undefined) {
     payload.legacySubject = input.legacySubject;
   }
@@ -489,6 +625,10 @@ export interface CurriculumTemplateInput {
   gradeOrLevel: string;
   frameworkId: CurriculumFrameworkScope;
   termOrDuration: string;
+  availableDurationMonths?: number[];
+  defaultDurationMonths?: number;
+  recommendedSessionsPerWeek?: number;
+  expectedHoursPerWeek?: number;
   learningObjectives: string;
   expectedOutcomes: string;
   modules: CurriculumModuleSummary[];
@@ -536,6 +676,10 @@ export async function createCurriculumTemplate(
           }
         );
 
+  const defaultDurationMonths = input.defaultDurationMonths
+    ? Math.max(1, Math.min(36, Math.round(input.defaultDurationMonths)))
+    : undefined;
+
   try {
     const batch = writeBatch(db);
     batch.set(tplRef, {
@@ -546,6 +690,30 @@ export async function createCurriculumTemplate(
       gradeOrLevel,
       frameworkId: input.frameworkId,
       termOrDuration,
+      ...(input.availableDurationMonths?.length
+        ? {
+            availableDurationMonths: sanitizeDurationMonthsList(
+              input.availableDurationMonths,
+              defaultDurationMonths
+            ),
+          }
+        : {}),
+      ...(defaultDurationMonths !== undefined ? { defaultDurationMonths } : {}),
+      ...(input.recommendedSessionsPerWeek !== undefined
+        ? {
+            recommendedSessionsPerWeek: Math.max(
+              1,
+              Math.min(14, Math.round(input.recommendedSessionsPerWeek))
+            ),
+          }
+        : {}),
+      ...(input.expectedHoursPerWeek !== undefined
+        ? {
+            expectedHoursPerWeek: Number(
+              Math.max(1, Math.min(40, input.expectedHoursPerWeek)).toFixed(1)
+            ),
+          }
+        : {}),
       learningObjectives: clampStr(
         input.learningObjectives,
         BLUEPRINT_LIMITS.curriculumTemplate.learningObjectivesMax
@@ -604,6 +772,29 @@ export async function updateCurriculumTemplate(
     payload.termOrDuration = clampStr(
       input.termOrDuration,
       BLUEPRINT_LIMITS.curriculumTemplate.termOrDurationMax
+    );
+  }
+  if (input.availableDurationMonths !== undefined) {
+    payload.availableDurationMonths = sanitizeDurationMonthsList(
+      input.availableDurationMonths,
+      input.defaultDurationMonths
+    );
+  }
+  if (input.defaultDurationMonths !== undefined) {
+    payload.defaultDurationMonths = Math.max(
+      1,
+      Math.min(36, Math.round(input.defaultDurationMonths))
+    );
+  }
+  if (input.recommendedSessionsPerWeek !== undefined) {
+    payload.recommendedSessionsPerWeek = Math.max(
+      1,
+      Math.min(14, Math.round(input.recommendedSessionsPerWeek))
+    );
+  }
+  if (input.expectedHoursPerWeek !== undefined) {
+    payload.expectedHoursPerWeek = Number(
+      Math.max(1, Math.min(40, input.expectedHoursPerWeek)).toFixed(1)
     );
   }
   if (input.learningObjectives !== undefined) {
@@ -710,13 +901,19 @@ export function buildStudentTopicsFromTemplate(
     const prev = preserveProgress
       ? existingByTopicId.get(t.topicId) ?? existingByTitle.get(t.title.trim().toLowerCase())
       : undefined;
+    const completed = Boolean(prev?.completed || prev?.status === 'completed');
     return {
       ...t,
-      completed: prev?.completed ?? false,
+      completed,
+      status: completed ? 'completed' : prev?.status ?? 'pending',
       taughtDateIso: prev?.taughtDateIso ?? '',
       lessonNotes: prev?.lessonNotes ?? '',
       understandingLevel: prev?.understandingLevel ?? '',
       customActivities: prev?.customActivities ?? '',
+      assessmentScore: prev?.assessmentScore ?? '',
+      assessmentOutcome: prev?.assessmentOutcome ?? '',
+      ...(prev?.targetDateIso ? { targetDateIso: prev.targetDateIso } : {}),
+      ...(prev?.targetEndDateIso ? { targetEndDateIso: prev.targetEndDateIso } : {}),
       ...(prev?.paceAdjustedWeeks !== undefined
         ? { paceAdjustedWeeks: prev.paceAdjustedWeeks }
         : {}),
@@ -739,6 +936,12 @@ export async function enrollStudentInCourse(params: {
   frameworkId: CurriculumFrameworkId;
   templates: CurriculumTemplate[];
   existingEnrollments: StudentEnrollment[];
+  durationMonths?: number;
+  startDateIso?: string;
+  sessionsPerWeek?: number;
+  hoursPerWeek?: number;
+  historicalRecords?: HistoricalMatchRecord[];
+  migrationSource?: string;
 }): Promise<EnrollStudentResult> {
   const {
     staffUid,
@@ -748,6 +951,8 @@ export async function enrollStudentInCourse(params: {
     frameworkId,
     templates,
     existingEnrollments,
+    historicalRecords,
+    migrationSource,
   } = params;
 
   const eligibility = isCourseAvailableForEnrollment(course, gradeOrLevel, frameworkId);
@@ -760,16 +965,41 @@ export async function enrollStudentInCourse(params: {
     );
   }
 
-  const duplicate = existingEnrollments.find(
+  const duplicateInMemory = existingEnrollments.find(
     (e) =>
       e.studentId === student.id &&
       e.courseId === course.id &&
       (e.status === EnrollmentStatus.ACTIVE || e.status === EnrollmentStatus.PAUSED)
   );
-  if (duplicate) {
+  if (duplicateInMemory) {
     throw new Error(
-      `${student.fullName} already has an active enrollment in ${course.title} (${duplicate.gradeOrLevel}). Archive or complete the existing enrollment first.`
+      `${student.fullName} already has an active enrollment in ${course.title} (${duplicateInMemory.gradeOrLevel}). Archive or complete the existing enrollment first.`
     );
+  }
+
+  // Authoritative Firestore duplicate guard so stale UI state cannot create duplicates
+  try {
+    const liveDupSnap = await getDocs(
+      query(
+        collection(db, 'studentEnrollments'),
+        where('studentId', '==', student.id),
+        where('courseId', '==', course.id)
+      )
+    );
+    const liveDup = liveDupSnap.docs.find((d) => {
+      const st = d.data().status;
+      return st === EnrollmentStatus.ACTIVE || st === EnrollmentStatus.PAUSED;
+    });
+    if (liveDup) {
+      throw new Error(
+        `${student.fullName} already has an active enrollment in ${course.title}.`
+      );
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('already has an active enrollment')) {
+      throw err;
+    }
+    // Non-fatal fallback to in-memory duplicate check if query requires index
   }
 
   const { template, matchReason } = findMatchingCurriculumTemplate(
@@ -778,6 +1008,59 @@ export async function enrollStudentInCourse(params: {
     gradeOrLevel,
     frameworkId
   );
+
+  const cfg = getCourseDurationConfig(course);
+  const resolvedDurationMonths = Math.max(
+    1,
+    Math.min(
+      36,
+      Math.round(
+        params.durationMonths ??
+          template?.defaultDurationMonths ??
+          cfg.defaultDurationMonths
+      )
+    )
+  );
+  const resolvedStartDateIso = isValidIsoDate(params.startDateIso)
+    ? params.startDateIso
+    : todayIsoDate();
+  const resolvedSessionsPerWeek = Math.max(
+    1,
+    Math.min(
+      14,
+      Math.round(
+        params.sessionsPerWeek ??
+          template?.recommendedSessionsPerWeek ??
+          cfg.recommendedSessionsPerWeek
+      )
+    )
+  );
+  const resolvedHoursPerWeek = Number(
+    Math.max(
+      1,
+      Math.min(
+        40,
+        params.hoursPerWeek ??
+          template?.expectedHoursPerWeek ??
+          cfg.expectedHoursPerWeek
+      )
+    ).toFixed(1)
+  );
+
+  let generatedPlan = template
+    ? generateIndividualizedCurriculumPlan({
+        course,
+        template,
+        durationMonths: resolvedDurationMonths,
+        startDateIso: resolvedStartDateIso,
+        sessionsPerWeek: resolvedSessionsPerWeek,
+        hoursPerWeek: resolvedHoursPerWeek,
+      })
+    : null;
+
+  if (generatedPlan && historicalRecords && historicalRecords.length > 0) {
+    generatedPlan = applyHistoricalProgressToPlan(generatedPlan, historicalRecords);
+  }
 
   const assignedTeacherIds = sanitizeUidList(
     student.assignedTeacherIds,
@@ -790,10 +1073,23 @@ export async function enrollStudentInCourse(params: {
 
   const enrollmentRef = doc(collection(db, 'studentEnrollments'));
   const curriculumRef = template ? doc(collection(db, 'studentCurricula')) : null;
-  const studentTopics = template ? buildStudentTopicsFromTemplate(template) : [];
-  const stats = computeTopicStats(studentTopics);
+  const studentTopics = generatedPlan ? generatedPlan.topics : [];
+  const stats = generatedPlan
+    ? {
+        completedTopicsCount: generatedPlan.completedTopicsCount,
+        totalTopicsCount: generatedPlan.totalTopicsCount,
+        progressPercent: generatedPlan.progressPercent,
+        plannedProgressPercent: generatedPlan.plannedProgressPercent,
+      }
+    : {
+        completedTopicsCount: 0,
+        totalTopicsCount: 0,
+        progressPercent: 0,
+        plannedProgressPercent: 0,
+      };
   const ownerTeacherId = student.teacherId || staffUid;
   const adminAccessUids = await fetchActiveAdminUidsBestEffort();
+  const migratedNowIso = migrationSource ? new Date().toISOString() : undefined;
 
   try {
     const batch = writeBatch(db);
@@ -812,12 +1108,28 @@ export async function enrollStudentInCourse(params: {
       needsTemplateAttention: !template,
       templateMatchNote: clampStr(matchReason, BLUEPRINT_LIMITS.studentEnrollment.templateMatchNoteMax),
       status: EnrollmentStatus.ACTIVE,
-      enrolledDateIso: todayIsoDate(),
+      enrolledDateIso: resolvedStartDateIso,
+      durationMonths: resolvedDurationMonths,
+      startDateIso: resolvedStartDateIso,
+      ...(generatedPlan
+        ? { expectedCompletionDateIso: generatedPlan.expectedCompletionDateIso }
+        : {}),
+      sessionsPerWeek: resolvedSessionsPerWeek,
+      hoursPerWeek: resolvedHoursPerWeek,
+      plannedProgressPercent: stats.plannedProgressPercent,
       completedTopicsCount: stats.completedTopicsCount,
       totalTopicsCount: stats.totalTopicsCount,
       progressPercent: stats.progressPercent,
       customizedManually: false,
       reviewPendingGradeChange: false,
+      enrolmentSource: 'staff',
+      ...(migratedNowIso ? { migratedAtIso: migratedNowIso } : {}),
+      ...(migrationSource
+        ? {
+            migrationSource: clampStr(migrationSource, 60),
+            migrationNeedsConfirmation: false,
+          }
+        : {}),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -828,7 +1140,7 @@ export async function enrollStudentInCourse(params: {
 
     batch.set(enrollmentRef, enrollmentPayload);
 
-    if (template && curriculumRef) {
+    if (template && curriculumRef && generatedPlan) {
       const curriculumPayload: Record<string, unknown> = {
         teacherId: ownerTeacherId,
         studentId: student.id,
@@ -842,10 +1154,15 @@ export async function enrollStudentInCourse(params: {
         frameworkId,
         templateId: template.id,
         templateVersion: template.version,
-        termOrDuration: clampStr(
-          template.termOrDuration,
-          BLUEPRINT_LIMITS.studentCurriculum.termOrDurationMax
-        ),
+        termOrDuration: generatedPlan.termOrDuration,
+        durationMonths: generatedPlan.durationMonths,
+        startDateIso: generatedPlan.startDateIso,
+        expectedCompletionDateIso: generatedPlan.expectedCompletionDateIso,
+        sessionsPerWeek: generatedPlan.sessionsPerWeek,
+        hoursPerWeek: generatedPlan.hoursPerWeek,
+        plannedProgressPercent: generatedPlan.plannedProgressPercent,
+        scheduleVersion: 1,
+        ...(migratedNowIso ? { migratedAtIso: migratedNowIso } : {}),
         learningObjectives: clampStr(
           template.learningObjectives,
           BLUEPRINT_LIMITS.studentCurriculum.learningObjectivesMax
@@ -859,7 +1176,7 @@ export async function enrollStudentInCourse(params: {
         customizedManually: false,
         reviewPendingGradeChange: false,
         status: 'active',
-        modules: sanitizeModules(template.modules, `cur_${curriculumRef.id.slice(0, 6)}`),
+        modules: sanitizeModules(generatedPlan.modules, `cur_${curriculumRef.id.slice(0, 6)}`),
         topics: sanitizeStudentTopics(studentTopics, `cur_${curriculumRef.id.slice(0, 6)}`),
         completedTopicsCount: stats.completedTopicsCount,
         totalTopicsCount: stats.totalTopicsCount,
@@ -880,8 +1197,8 @@ export async function enrollStudentInCourse(params: {
       enrollmentId: enrollmentRef.id,
       curriculumId: curriculumRef?.id,
       hasMatchingTemplate: Boolean(template),
-      message: template
-        ? `Enrolled ${student.fullName} in ${course.title} (${gradeOrLevel}) and assigned scheme of work automatically.`
+      message: template && generatedPlan
+        ? `Enrolled ${student.fullName} in ${course.title} (${resolvedDurationMonths}-month individualized schedule from ${generatedPlan.startDateIso} to ${generatedPlan.expectedCompletionDateIso}).`
         : `Enrolled ${student.fullName} in ${course.title} (${gradeOrLevel}), but no matching curriculum template exists yet. Admin/teacher review is required.`,
     };
   } catch (error) {
@@ -892,28 +1209,94 @@ export async function enrollStudentInCourse(params: {
 export async function assignTemplateToExistingEnrollment(params: {
   enrollment: StudentEnrollment;
   template: CurriculumTemplate;
+  course?: CatalogCourse | null;
   existingCurriculum?: StudentCurriculum;
   preserveCompletedTopics?: boolean;
   newGradeOrLevel?: string;
   newFrameworkId?: CurriculumFrameworkId;
+  durationMonths?: number;
+  startDateIso?: string;
+  sessionsPerWeek?: number;
+  hoursPerWeek?: number;
+  historicalRecords?: HistoricalMatchRecord[];
+  migrationSource?: string;
 }): Promise<string> {
   const {
     enrollment,
     template,
+    course,
     existingCurriculum,
     preserveCompletedTopics = true,
     newGradeOrLevel,
     newFrameworkId,
+    historicalRecords,
+    migrationSource,
   } = params;
 
   const targetGrade = newGradeOrLevel ?? enrollment.gradeOrLevel;
   const targetFramework = newFrameworkId ?? enrollment.frameworkId;
-  const nextTopics = buildStudentTopicsFromTemplate(
-    template,
-    existingCurriculum?.topics ?? [],
-    preserveCompletedTopics
+  const cfg = getCourseDurationConfig(course ?? undefined);
+
+  const resolvedDurationMonths = Math.max(
+    1,
+    Math.min(
+      36,
+      Math.round(
+        params.durationMonths ??
+          enrollment.durationMonths ??
+          existingCurriculum?.durationMonths ??
+          template.defaultDurationMonths ??
+          cfg.defaultDurationMonths
+      )
+    )
   );
-  const stats = computeTopicStats(nextTopics);
+  const resolvedStartDateIso = isValidIsoDate(params.startDateIso)
+    ? params.startDateIso
+    : isValidIsoDate(enrollment.startDateIso)
+    ? enrollment.startDateIso
+    : isValidIsoDate(enrollment.enrolledDateIso)
+    ? enrollment.enrolledDateIso
+    : todayIsoDate();
+  const resolvedSessionsPerWeek = Math.max(
+    1,
+    Math.min(
+      14,
+      Math.round(
+        params.sessionsPerWeek ??
+          enrollment.sessionsPerWeek ??
+          existingCurriculum?.sessionsPerWeek ??
+          template.recommendedSessionsPerWeek ??
+          cfg.recommendedSessionsPerWeek
+      )
+    )
+  );
+  const resolvedHoursPerWeek = Number(
+    Math.max(
+      1,
+      Math.min(
+        40,
+        params.hoursPerWeek ??
+          enrollment.hoursPerWeek ??
+          existingCurriculum?.hoursPerWeek ??
+          template.expectedHoursPerWeek ??
+          cfg.expectedHoursPerWeek
+      )
+    ).toFixed(1)
+  );
+
+  let generatedPlan = generateIndividualizedCurriculumPlan({
+    course,
+    template,
+    durationMonths: resolvedDurationMonths,
+    startDateIso: resolvedStartDateIso,
+    sessionsPerWeek: resolvedSessionsPerWeek,
+    hoursPerWeek: resolvedHoursPerWeek,
+    preservedTopics: preserveCompletedTopics ? existingCurriculum?.topics ?? [] : [],
+  });
+  if (historicalRecords && historicalRecords.length > 0) {
+    generatedPlan = applyHistoricalProgressToPlan(generatedPlan, historicalRecords);
+  }
+  const migratedNowIso = migrationSource ? new Date().toISOString() : undefined;
 
   try {
     const batch = writeBatch(db);
@@ -925,10 +1308,15 @@ export async function assignTemplateToExistingEnrollment(params: {
         frameworkId: targetFramework,
         templateId: template.id,
         templateVersion: template.version,
-        termOrDuration: clampStr(
-          template.termOrDuration,
-          BLUEPRINT_LIMITS.studentCurriculum.termOrDurationMax
-        ),
+        termOrDuration: generatedPlan.termOrDuration,
+        durationMonths: generatedPlan.durationMonths,
+        startDateIso: generatedPlan.startDateIso,
+        expectedCompletionDateIso: generatedPlan.expectedCompletionDateIso,
+        sessionsPerWeek: generatedPlan.sessionsPerWeek,
+        hoursPerWeek: generatedPlan.hoursPerWeek,
+        plannedProgressPercent: generatedPlan.plannedProgressPercent,
+        scheduleVersion: Math.max(1, (existingCurriculum.scheduleVersion ?? 0) + 1),
+        ...(migratedNowIso ? { migratedAtIso: migratedNowIso } : {}),
         learningObjectives: clampStr(
           template.learningObjectives,
           BLUEPRINT_LIMITS.studentCurriculum.learningObjectivesMax
@@ -937,11 +1325,17 @@ export async function assignTemplateToExistingEnrollment(params: {
           template.expectedOutcomes,
           BLUEPRINT_LIMITS.studentCurriculum.expectedOutcomesMax
         ),
-        modules: sanitizeModules(template.modules, `cur_${existingCurriculum.id.slice(0, 6)}`),
-        topics: sanitizeStudentTopics(nextTopics, `cur_${existingCurriculum.id.slice(0, 6)}`),
-        completedTopicsCount: stats.completedTopicsCount,
-        totalTopicsCount: stats.totalTopicsCount,
-        progressPercent: stats.progressPercent,
+        modules: sanitizeModules(
+          generatedPlan.modules,
+          `cur_${existingCurriculum.id.slice(0, 6)}`
+        ),
+        topics: sanitizeStudentTopics(
+          generatedPlan.topics,
+          `cur_${existingCurriculum.id.slice(0, 6)}`
+        ),
+        completedTopicsCount: generatedPlan.completedTopicsCount,
+        totalTopicsCount: generatedPlan.totalTopicsCount,
+        progressPercent: generatedPlan.progressPercent,
         customizedManually: false,
         reviewPendingGradeChange: false,
         updatedAt: serverTimestamp(),
@@ -963,10 +1357,15 @@ export async function assignTemplateToExistingEnrollment(params: {
         frameworkId: targetFramework,
         templateId: template.id,
         templateVersion: template.version,
-        termOrDuration: clampStr(
-          template.termOrDuration,
-          BLUEPRINT_LIMITS.studentCurriculum.termOrDurationMax
-        ),
+        termOrDuration: generatedPlan.termOrDuration,
+        durationMonths: generatedPlan.durationMonths,
+        startDateIso: generatedPlan.startDateIso,
+        expectedCompletionDateIso: generatedPlan.expectedCompletionDateIso,
+        sessionsPerWeek: generatedPlan.sessionsPerWeek,
+        hoursPerWeek: generatedPlan.hoursPerWeek,
+        plannedProgressPercent: generatedPlan.plannedProgressPercent,
+        scheduleVersion: 1,
+        ...(migratedNowIso ? { migratedAtIso: migratedNowIso } : {}),
         learningObjectives: clampStr(
           template.learningObjectives,
           BLUEPRINT_LIMITS.studentCurriculum.learningObjectivesMax
@@ -980,11 +1379,11 @@ export async function assignTemplateToExistingEnrollment(params: {
         customizedManually: false,
         reviewPendingGradeChange: false,
         status: enrollment.status === EnrollmentStatus.COMPLETED ? 'completed' : 'active',
-        modules: sanitizeModules(template.modules, `cur_${curRef.id.slice(0, 6)}`),
-        topics: sanitizeStudentTopics(nextTopics, `cur_${curRef.id.slice(0, 6)}`),
-        completedTopicsCount: stats.completedTopicsCount,
-        totalTopicsCount: stats.totalTopicsCount,
-        progressPercent: stats.progressPercent,
+        modules: sanitizeModules(generatedPlan.modules, `cur_${curRef.id.slice(0, 6)}`),
+        topics: sanitizeStudentTopics(generatedPlan.topics, `cur_${curRef.id.slice(0, 6)}`),
+        completedTopicsCount: generatedPlan.completedTopicsCount,
+        totalTopicsCount: generatedPlan.totalTopicsCount,
+        progressPercent: generatedPlan.progressPercent,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
@@ -1009,12 +1408,25 @@ export async function assignTemplateToExistingEnrollment(params: {
       curriculumId,
       hasMatchingTemplate: true,
       needsTemplateAttention: false,
-      templateMatchNote: `Assigned template "${template.courseTitle} (${template.gradeOrLevel})" v${template.version}.`,
-      completedTopicsCount: stats.completedTopicsCount,
-      totalTopicsCount: stats.totalTopicsCount,
-      progressPercent: stats.progressPercent,
+      templateMatchNote: `Assigned ${generatedPlan.durationMonths}-month individualized scheme (${generatedPlan.startDateIso} to ${generatedPlan.expectedCompletionDateIso}) from template "${template.courseTitle}" v${template.version}.`,
+      durationMonths: generatedPlan.durationMonths,
+      startDateIso: generatedPlan.startDateIso,
+      expectedCompletionDateIso: generatedPlan.expectedCompletionDateIso,
+      sessionsPerWeek: generatedPlan.sessionsPerWeek,
+      hoursPerWeek: generatedPlan.hoursPerWeek,
+      plannedProgressPercent: generatedPlan.plannedProgressPercent,
+      completedTopicsCount: generatedPlan.completedTopicsCount,
+      totalTopicsCount: generatedPlan.totalTopicsCount,
+      progressPercent: generatedPlan.progressPercent,
       customizedManually: false,
       reviewPendingGradeChange: false,
+      ...(migratedNowIso ? { migratedAtIso: migratedNowIso } : {}),
+      ...(migrationSource
+        ? {
+            migrationSource: clampStr(migrationSource, 60),
+            migrationNeedsConfirmation: false,
+          }
+        : {}),
       updatedAt: serverTimestamp(),
     });
 
@@ -1030,25 +1442,41 @@ export async function updateTopicProgress(
   topicId: string,
   patch: {
     completed?: boolean;
+    status?: TopicProgressStatus;
     taughtDateIso?: string;
+    targetDateIso?: string;
     lessonNotes?: string;
     understandingLevel?: UnderstandingLevel | '';
     customActivities?: string;
+    assessmentScore?: string;
+    assessmentOutcome?: string;
     paceAdjustedWeeks?: number;
   }
 ): Promise<void> {
   const nextTopics = curriculum.topics.map((t) => {
     if (t.topicId !== topicId) return t;
-    const nextCompleted = patch.completed !== undefined ? patch.completed : t.completed;
+    let nextCompleted = patch.completed !== undefined ? patch.completed : t.completed;
+    let nextStatus: TopicProgressStatus = patch.status ?? t.status ?? (nextCompleted ? 'completed' : 'pending');
+    if (patch.status !== undefined) {
+      nextCompleted = patch.status === 'completed';
+    } else if (patch.completed !== undefined) {
+      nextStatus = patch.completed ? 'completed' : 'pending';
+    }
     return {
       ...t,
       completed: nextCompleted,
+      status: nextStatus,
       taughtDateIso:
         patch.taughtDateIso !== undefined
           ? patch.taughtDateIso
           : nextCompleted && !t.taughtDateIso
           ? todayIsoDate()
           : t.taughtDateIso ?? '',
+      ...(patch.targetDateIso !== undefined
+        ? { targetDateIso: patch.targetDateIso }
+        : t.targetDateIso
+        ? { targetDateIso: t.targetDateIso }
+        : {}),
       lessonNotes: patch.lessonNotes !== undefined ? patch.lessonNotes : t.lessonNotes ?? '',
       understandingLevel:
         patch.understandingLevel !== undefined
@@ -1058,6 +1486,14 @@ export async function updateTopicProgress(
         patch.customActivities !== undefined
           ? patch.customActivities
           : t.customActivities ?? '',
+      assessmentScore:
+        patch.assessmentScore !== undefined
+          ? patch.assessmentScore
+          : t.assessmentScore ?? '',
+      assessmentOutcome:
+        patch.assessmentOutcome !== undefined
+          ? patch.assessmentOutcome
+          : t.assessmentOutcome ?? '',
       ...(patch.paceAdjustedWeeks !== undefined
         ? { paceAdjustedWeeks: patch.paceAdjustedWeeks }
         : t.paceAdjustedWeeks !== undefined
@@ -1076,6 +1512,7 @@ export async function updateTopicProgress(
       completedTopicsCount: stats.completedTopicsCount,
       totalTopicsCount: stats.totalTopicsCount,
       progressPercent: stats.progressPercent,
+      plannedProgressPercent: stats.plannedProgressPercent,
       customizedManually: true,
       updatedAt: serverTimestamp(),
     });
@@ -1083,6 +1520,7 @@ export async function updateTopicProgress(
       completedTopicsCount: stats.completedTopicsCount,
       totalTopicsCount: stats.totalTopicsCount,
       progressPercent: stats.progressPercent,
+      plannedProgressPercent: stats.plannedProgressPercent,
       customizedManually: true,
       updatedAt: serverTimestamp(),
     });
@@ -1094,7 +1532,10 @@ export async function updateTopicProgress(
 
 export async function addCustomCurriculumTopic(
   curriculum: StudentCurriculum,
-  newTopic: Omit<CurriculumTopic, 'topicId'>
+  newTopic: Omit<CurriculumTopic, 'topicId'> & {
+    targetDateIso?: string;
+    isSupplementary?: boolean;
+  }
 ): Promise<void> {
   if (curriculum.topics.length >= BLUEPRINT_LIMITS.studentCurriculum.maxTopics) {
     throw new Error(
@@ -1116,10 +1557,13 @@ export async function addCustomCurriculumTopic(
       `cur_${curriculum.id.slice(0, 6)}`
     )[0],
     completed: false,
+    status: 'pending',
     taughtDateIso: '',
     lessonNotes: '',
     understandingLevel: '',
     customActivities: '',
+    ...(isValidIsoDate(newTopic.targetDateIso) ? { targetDateIso: newTopic.targetDateIso } : {}),
+    ...(newTopic.isSupplementary ? { isSupplementary: true } : {}),
   };
 
   const nextTopics = [...curriculum.topics, added];
@@ -1132,6 +1576,7 @@ export async function addCustomCurriculumTopic(
       completedTopicsCount: stats.completedTopicsCount,
       totalTopicsCount: stats.totalTopicsCount,
       progressPercent: stats.progressPercent,
+      plannedProgressPercent: stats.plannedProgressPercent,
       customizedManually: true,
       updatedAt: serverTimestamp(),
     });
@@ -1139,6 +1584,7 @@ export async function addCustomCurriculumTopic(
       completedTopicsCount: stats.completedTopicsCount,
       totalTopicsCount: stats.totalTopicsCount,
       progressPercent: stats.progressPercent,
+      plannedProgressPercent: stats.plannedProgressPercent,
       customizedManually: true,
       updatedAt: serverTimestamp(),
     });
@@ -1174,6 +1620,236 @@ export async function updateCurriculumPaceAndNotes(
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `studentCurricula/${curriculum.id}`);
   }
+}
+
+export async function changeCurriculumDuration(params: {
+  curriculum: StudentCurriculum;
+  newDurationMonths: number;
+  newSessionsPerWeek?: number;
+  newHoursPerWeek?: number;
+  rescheduleFromDateIso?: string;
+}): Promise<{ expectedCompletionDateIso: string }> {
+  const recalculated = recalculateCurriculumForDurationChange({
+    curriculum: params.curriculum,
+    newDurationMonths: params.newDurationMonths,
+    newSessionsPerWeek: params.newSessionsPerWeek,
+    newHoursPerWeek: params.newHoursPerWeek,
+    rescheduleFromDateIso: params.rescheduleFromDateIso,
+  });
+
+  const cleanTopics = sanitizeStudentTopics(
+    recalculated.topics,
+    `cur_${params.curriculum.id.slice(0, 6)}`
+  );
+  const cleanModules = sanitizeModules(
+    recalculated.modules,
+    `cur_${params.curriculum.id.slice(0, 6)}`
+  );
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'studentCurricula', params.curriculum.id), {
+      termOrDuration: recalculated.termOrDuration,
+      durationMonths: recalculated.durationMonths,
+      startDateIso: recalculated.startDateIso,
+      expectedCompletionDateIso: recalculated.expectedCompletionDateIso,
+      sessionsPerWeek: recalculated.sessionsPerWeek,
+      hoursPerWeek: recalculated.hoursPerWeek,
+      plannedProgressPercent: recalculated.plannedProgressPercent,
+      scheduleVersion: Math.max(1, (params.curriculum.scheduleVersion ?? 1) + 1),
+      modules: cleanModules,
+      topics: cleanTopics,
+      completedTopicsCount: recalculated.completedTopicsCount,
+      totalTopicsCount: recalculated.totalTopicsCount,
+      progressPercent: recalculated.progressPercent,
+      customizedManually: true,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'studentEnrollments', params.curriculum.enrollmentId), {
+      durationMonths: recalculated.durationMonths,
+      startDateIso: recalculated.startDateIso,
+      expectedCompletionDateIso: recalculated.expectedCompletionDateIso,
+      sessionsPerWeek: recalculated.sessionsPerWeek,
+      hoursPerWeek: recalculated.hoursPerWeek,
+      plannedProgressPercent: recalculated.plannedProgressPercent,
+      completedTopicsCount: recalculated.completedTopicsCount,
+      totalTopicsCount: recalculated.totalTopicsCount,
+      progressPercent: recalculated.progressPercent,
+      customizedManually: true,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    return { expectedCompletionDateIso: recalculated.expectedCompletionDateIso };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `studentCurricula/${params.curriculum.id}`);
+  }
+}
+
+export async function rescheduleCurriculumFutureTopics(params: {
+  curriculum: StudentCurriculum;
+  shiftDays?: number;
+  rescheduleFromDateIso?: string;
+}): Promise<void> {
+  const shiftDays = Math.round(params.shiftDays ?? 7);
+  const fromIso = isValidIsoDate(params.rescheduleFromDateIso)
+    ? params.rescheduleFromDateIso
+    : todayIsoDate();
+
+  const updatedTopics = params.curriculum.topics.map((t) => {
+    if (t.completed || t.status === 'completed' || t.status === 'in_progress') {
+      return t;
+    }
+    const baseDate = isValidIsoDate(t.targetDateIso) ? t.targetDateIso : fromIso;
+    const shiftedDate =
+      baseDate >= fromIso ? addDaysIso(baseDate, shiftDays) : addDaysIso(fromIso, Math.max(0, shiftDays));
+    const shiftedEnd = isValidIsoDate(t.targetEndDateIso)
+      ? addDaysIso(t.targetEndDateIso >= fromIso ? t.targetEndDateIso : fromIso, Math.max(0, shiftDays))
+      : shiftedDate;
+    return {
+      ...t,
+      targetDateIso: shiftedDate,
+      targetEndDateIso: shiftedEnd >= shiftedDate ? shiftedEnd : shiftedDate,
+    };
+  });
+
+  const cleanTopics = sanitizeStudentTopics(updatedTopics, `cur_${params.curriculum.id.slice(0, 6)}`);
+  const stats = computeTopicStats(cleanTopics);
+  const latestTarget = cleanTopics.reduce<string>((mx, t) => {
+    const candidate = t.targetEndDateIso || t.targetDateIso || '';
+    return isValidIsoDate(candidate) && candidate > mx ? candidate : mx;
+  }, params.curriculum.expectedCompletionDateIso || '');
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'studentCurricula', params.curriculum.id), {
+      topics: cleanTopics,
+      ...(isValidIsoDate(latestTarget) ? { expectedCompletionDateIso: latestTarget } : {}),
+      plannedProgressPercent: stats.plannedProgressPercent,
+      completedTopicsCount: stats.completedTopicsCount,
+      totalTopicsCount: stats.totalTopicsCount,
+      progressPercent: stats.progressPercent,
+      scheduleVersion: Math.max(1, (params.curriculum.scheduleVersion ?? 1) + 1),
+      customizedManually: true,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'studentEnrollments', params.curriculum.enrollmentId), {
+      ...(isValidIsoDate(latestTarget) ? { expectedCompletionDateIso: latestTarget } : {}),
+      plannedProgressPercent: stats.plannedProgressPercent,
+      completedTopicsCount: stats.completedTopicsCount,
+      totalTopicsCount: stats.totalTopicsCount,
+      progressPercent: stats.progressPercent,
+      customizedManually: true,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `studentCurricula/${params.curriculum.id}`);
+  }
+}
+
+export async function runAutoMigrationForReadyEnrollments(params: {
+  items: AutoReadyMigrationItem[];
+}): Promise<{ migratedCount: number; skippedCount: number }> {
+  let migratedCount = 0;
+  let skippedCount = 0;
+
+  for (const item of params.items) {
+    if (isCurriculumAlreadyMigrated(item.enrollment, item.existingCurriculum)) {
+      skippedCount += 1;
+      continue;
+    }
+
+    await assignTemplateToExistingEnrollment({
+      enrollment: item.enrollment,
+      template: item.template,
+      course: item.course,
+      existingCurriculum: item.existingCurriculum,
+      preserveCompletedTopics: true,
+      durationMonths: item.durationMonths,
+      startDateIso: item.startDateIso,
+      sessionsPerWeek: item.sessionsPerWeek,
+      hoursPerWeek: item.hoursPerWeek,
+      historicalRecords: item.matchedHistoricalRecords,
+      migrationSource: 'auto_migration',
+    });
+    migratedCount += 1;
+  }
+
+  return { migratedCount, skippedCount };
+}
+
+export async function confirmAndMigrateIncompleteRecord(params: {
+  staffUid: string;
+  item: NeedsConfirmationMigrationItem;
+  course: CatalogCourse;
+  template: CurriculumTemplate;
+  durationMonths: number;
+  startDateIso: string;
+  sessionsPerWeek: number;
+  hoursPerWeek: number;
+  existingEnrollments: StudentEnrollment[];
+  classReports: ClassReport[];
+  lessonPlans: LessonPlan[];
+  homework: Homework[];
+}): Promise<string> {
+  const {
+    staffUid,
+    item,
+    course,
+    template,
+    durationMonths,
+    startDateIso,
+    sessionsPerWeek,
+    hoursPerWeek,
+    existingEnrollments,
+    classReports,
+    lessonPlans,
+    homework,
+  } = params;
+
+  const historicalRecords = collectHistoricalRecordsForStudent({
+    studentId: item.student.id,
+    subjectHint: course.legacySubject,
+    classReports,
+    lessonPlans,
+    homework,
+  });
+
+  if (item.kind === 'existing_enrollment' && item.enrollment) {
+    return assignTemplateToExistingEnrollment({
+      enrollment: item.enrollment,
+      template,
+      course,
+      existingCurriculum: item.existingCurriculum,
+      preserveCompletedTopics: true,
+      durationMonths,
+      startDateIso,
+      sessionsPerWeek,
+      hoursPerWeek,
+      historicalRecords,
+      migrationSource: 'admin_confirmed_enrollment',
+    });
+  }
+
+  const res = await enrollStudentInCourse({
+    staffUid,
+    student: item.student,
+    course,
+    gradeOrLevel: template.gradeOrLevel,
+    frameworkId:
+      template.frameworkId === 'universal'
+        ? item.student.curriculumFrameworkId ?? CurriculumFrameworkId.NG_NERDC
+        : (template.frameworkId as CurriculumFrameworkId),
+    templates: [template],
+    existingEnrollments,
+    durationMonths,
+    startDateIso,
+    sessionsPerWeek,
+    hoursPerWeek,
+    historicalRecords,
+    migrationSource: 'admin_confirmed_legacy',
+  });
+  return res.curriculumId ?? res.enrollmentId;
 }
 
 export async function updateEnrollmentStatus(

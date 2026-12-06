@@ -42,6 +42,7 @@ import {
   getSubjectBadgeClass,
   INPUT_CLASS,
   PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import { IntegrationIcon } from './IntegrationIcon';
 
@@ -398,13 +399,13 @@ export function LessonPlanEditorView({
     }
 
     return (
-      <section className={`${CARD_CLASS} p-5 space-y-4`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className={`${CARD_CLASS} p-4 sm:p-5 space-y-4`}>
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <Plug className="w-4 h-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Connected Tools &amp; Linked Student Boards
               </h2>
@@ -419,14 +420,14 @@ export function LessonPlanEditorView({
               <button
                 type="button"
                 onClick={() => onOpenIntegrations('miro')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 rounded-lg border border-indigo-200/80 dark:border-indigo-500/30 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 rounded-lg border border-indigo-200/80 dark:border-indigo-500/30 transition-colors"
               >
                 Manage Miro Boards
               </button>
               <button
                 type="button"
                 onClick={() => onOpenIntegrations('catalog')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors"
               >
                 Integrations Hub
               </button>
@@ -557,10 +558,10 @@ export function LessonPlanEditorView({
             Back to Lesson Plans
           </button>
 
-          <div className={`${CARD_CLASS} p-6 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4`}>
+          <div className={`${CARD_CLASS} p-4 sm:p-6 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4`}>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
                   {plan.topic}
                 </h1>
                 <span
@@ -615,7 +616,7 @@ export function LessonPlanEditorView({
                   setStatusMessage(null);
                   setMode('edit');
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
               >
                 <Edit3 className="w-4 h-4" />
                 Edit Lesson Plan
@@ -623,7 +624,7 @@ export function LessonPlanEditorView({
               <button
                 type="button"
                 onClick={() => onDuplicate(plan)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
               >
                 <Copy className="w-4 h-4" />
                 Duplicate
@@ -631,7 +632,7 @@ export function LessonPlanEditorView({
               <button
                 type="button"
                 onClick={() => onDeleteRequest(plan)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 hover:border-red-200 dark:hover:border-red-500/30 rounded-xl transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-sm font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 hover:border-red-200 dark:hover:border-red-500/30 rounded-xl transition-colors whitespace-nowrap"
               >
                 <Trash2 className="w-4 h-4" />
                 Delete
@@ -656,7 +657,7 @@ export function LessonPlanEditorView({
         )}
 
         {/* Quick Status Switcher */}
-        <div className={`${CARD_CLASS} px-5 py-4 flex flex-wrap items-center justify-between gap-3`}>
+        <div className={`${CARD_CLASS} px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3`}>
           <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
             Lesson Status
           </span>
@@ -677,7 +678,7 @@ export function LessonPlanEditorView({
                   type="button"
                   disabled={saving}
                   onClick={() => void handleQuickStatusUpdate(opt.value)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap disabled:opacity-60 ${
+                  className={`px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium rounded-lg border transition-colors whitespace-nowrap disabled:opacity-60 ${
                     active
                       ? 'bg-[#F3E8FF] dark:bg-[#6D28D9]/25 border-[#6D28D9]/40 dark:border-[#8B5CF6]/40 text-[#6D28D9] dark:text-[#DDD6FE]'
                       : 'bg-white dark:bg-[#0E1629] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -695,7 +696,7 @@ export function LessonPlanEditorView({
         {/* All Lesson Sections */}
         <div className={`${CARD_CLASS} divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden`}>
           {detailSections.map((sec) => (
-            <div key={sec.label} className="p-6">
+            <div key={sec.label} className="p-4 sm:p-6">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
                 {sec.label}
               </h2>
@@ -734,7 +735,7 @@ export function LessonPlanEditorView({
               onBack();
             }
           }}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white mb-3"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white mb-3 min-h-[40px] sm:min-h-0"
         >
           <ArrowLeft className="w-4 h-4" />
           {mode === 'edit' && plan && initialMode === 'view'
@@ -744,10 +745,10 @@ export function LessonPlanEditorView({
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               {headingText}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
               Select the student and subject, then structure objectives, activities, exercises, and outcomes.
             </p>
           </div>
@@ -775,7 +776,7 @@ export function LessonPlanEditorView({
         className="space-y-6"
       >
         {/* 1. Lesson Setup */}
-        <section className={`${CARD_CLASS} p-6 space-y-5`}>
+        <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center">
@@ -906,7 +907,7 @@ export function LessonPlanEditorView({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
               <div>
                 <label
                   htmlFor="lp-duration"
@@ -949,7 +950,7 @@ export function LessonPlanEditorView({
         {renderConnectedToolsCard()}
 
         {/* 2. Objectives & Preparation */}
-        <section className={`${CARD_CLASS} p-6 space-y-5`}>
+        <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
           <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3.5">
             <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
               <Target className="w-4 h-4" />
@@ -1040,7 +1041,7 @@ export function LessonPlanEditorView({
         </section>
 
         {/* 3. Activities & Practice */}
-        <section className={`${CARD_CLASS} p-6 space-y-5`}>
+        <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
           <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3.5">
             <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
               <ClipboardList className="w-4 h-4" />
@@ -1113,7 +1114,7 @@ export function LessonPlanEditorView({
         </section>
 
         {/* 4. Homework & Expected Outcomes */}
-        <section className={`${CARD_CLASS} p-6 space-y-5`}>
+        <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
           <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3.5">
             <div className="w-8 h-8 rounded-lg bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center">
               <BookOpen className="w-4 h-4" />
@@ -1146,7 +1147,7 @@ export function LessonPlanEditorView({
                 className={INPUT_CLASS}
               />
               {form.homework.trim() && mode !== 'edit' && (
-                <label className="mt-2.5 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                <label className="mt-2.5 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer min-h-[36px]">
                   <input
                     type="checkbox"
                     checked={form.alsoAssignHomework}
@@ -1181,7 +1182,7 @@ export function LessonPlanEditorView({
         </section>
 
         {/* Form Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 pt-1">
           <button
             type="button"
             disabled={saving}
@@ -1193,17 +1194,17 @@ export function LessonPlanEditorView({
                 onBack();
               }
             }}
-            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
+            className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto justify-center`}
           >
             Cancel
           </button>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               disabled={saving}
               onClick={() => void handlePersist(LessonPlanStatus.DRAFT)}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25 rounded-xl transition-colors disabled:opacity-60"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-sm font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25 rounded-xl transition-colors disabled:opacity-60"
             >
               <FileText className="w-4 h-4" />
               {saving ? 'Saving...' : 'Save as Draft'}
@@ -1212,7 +1213,7 @@ export function LessonPlanEditorView({
             <button
               type="submit"
               disabled={saving}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
             >
               <CheckCircle2 className="w-4 h-4" />
               {saving

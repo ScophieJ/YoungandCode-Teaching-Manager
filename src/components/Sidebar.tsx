@@ -17,7 +17,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   PlatformRole,
   type AdminScopes,
@@ -151,6 +151,22 @@ export function Sidebar({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileOpen]);
+
   const isOwner = platformUser?.role === PlatformRole.OWNER;
   const isAdmin = platformUser?.role === PlatformRole.ADMIN;
   const canManageAccessCodes =
@@ -231,7 +247,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="lg:hidden min-w-[40px] min-h-[40px] p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl flex items-center justify-center"
+          className="lg:hidden min-w-[44px] min-h-[44px] p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl flex items-center justify-center"
           aria-label="Close navigation"
         >
           <X className="w-5 h-5" />
@@ -247,7 +263,7 @@ export function Sidebar({
               key={item.id}
               type="button"
               onClick={() => handleNavClick(item.id)}
-              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 min-h-[42px] text-sm font-medium rounded-xl transition-all whitespace-nowrap ${
+              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 min-h-[44px] text-sm font-medium rounded-xl transition-all whitespace-nowrap ${
                 active
                   ? item.id === 'owner-admin'
                     ? 'bg-[#F97316] text-white shadow-md shadow-[#F97316]/25 font-semibold'
@@ -313,7 +329,7 @@ export function Sidebar({
   return (
     <>
       {/* Compact mobile top bar */}
-      <header className="no-print lg:hidden sticky top-0 z-30 h-14 bg-[#172033] dark:bg-[#0D1322] border-b border-white/10 px-4 flex items-center justify-between gap-3">
+      <header className="no-print lg:hidden sticky top-0 z-30 h-14 bg-[#172033] dark:bg-[#0D1322] border-b border-white/10 px-3 sm:px-4 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => handleNavClick('dashboard')}
@@ -329,6 +345,7 @@ export function Sidebar({
             onClick={() => setMobileOpen(true)}
             className="min-w-[44px] min-h-[44px] p-2 text-white hover:bg-white/10 rounded-xl border border-white/15 flex items-center justify-center"
             aria-label="Open menu"
+            aria-expanded={mobileOpen}
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -337,12 +354,17 @@ export function Sidebar({
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div className="no-print lg:hidden fixed inset-0 z-40 flex">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+          className="no-print lg:hidden fixed inset-0 z-40 flex"
+        >
           <div
             className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-50 w-72 max-w-[85vw] h-full shadow-2xl">
+          <aside className="relative z-50 w-[min(18.5rem,85vw)] h-full shadow-2xl">
             {navContent}
           </aside>
         </div>

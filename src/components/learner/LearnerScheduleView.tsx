@@ -47,7 +47,7 @@ export function LearnerScheduleView({ lessonPlans }: LearnerScheduleViewProps) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Class Schedules
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
@@ -55,14 +55,14 @@ export function LearnerScheduleView({ lessonPlans }: LearnerScheduleViewProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex p-1 rounded-xl bg-white dark:bg-[#14192B] border border-[#6D28D9]/15 dark:border-white/10">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          <div className="flex sm:inline-flex p-1 rounded-xl bg-white dark:bg-[#14192B] border border-[#6D28D9]/15 dark:border-white/10 w-full sm:w-auto">
             {(['upcoming', 'past', 'all'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setFilterMode(m)}
-                className={`px-3.5 py-2 min-h-[38px] text-xs font-semibold rounded-lg capitalize transition-colors ${
+                className={`flex-1 sm:flex-initial px-3.5 py-2 min-h-[40px] sm:min-h-[38px] text-xs font-semibold rounded-lg capitalize transition-colors ${
                   filterMode === m
                     ? 'bg-[#6D28D9] text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-[#F3E8FF]/60 dark:hover:bg-white/[0.06]'
@@ -77,7 +77,7 @@ export function LearnerScheduleView({ lessonPlans }: LearnerScheduleViewProps) {
             value={subjectFilter}
             onChange={(e) => setSubjectFilter(e.target.value as 'all' | Subject)}
             aria-label="Filter schedule by subject"
-            className={`${FILTER_INPUT_CLASS} w-auto`}
+            className={`${FILTER_INPUT_CLASS} w-full sm:w-auto`}
           >
             <option value="all">All Subjects</option>
             <option value={Subject.MATHEMATICS}>Mathematics</option>
@@ -87,7 +87,7 @@ export function LearnerScheduleView({ lessonPlans }: LearnerScheduleViewProps) {
       </div>
 
       {filtered.length === 0 ? (
-        <div className={`${CARD_CLASS} p-10 text-center space-y-2`}>
+        <div className={`${CARD_CLASS} p-8 sm:p-10 text-center space-y-2`}>
           <CalendarClock className="w-8 h-8 text-slate-400 mx-auto" />
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
             No {filterMode === 'all' ? '' : filterMode} classes found.
@@ -99,7 +99,7 @@ export function LearnerScheduleView({ lessonPlans }: LearnerScheduleViewProps) {
       ) : (
         <div className="space-y-4">
           {filtered.map((plan) => (
-            <div key={plan.id} className={`${CARD_CLASS} p-5 sm:p-6 space-y-3`}>
+            <div key={plan.id} className={`${CARD_CLASS} p-4 sm:p-6 space-y-3`}>
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">

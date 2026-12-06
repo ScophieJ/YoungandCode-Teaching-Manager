@@ -30,7 +30,10 @@ import {
   getStudentAvatarGradient,
   getStudentInitials,
   getSubjectBadgeClass,
+  ICON_BTN_MOBILE_CLASS,
   INPUT_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
   PRIMARY_BTN_CLASS,
   SECONDARY_BTN_CLASS,
 } from '../lib/uiTokens';
@@ -176,14 +179,14 @@ export function HomeworkDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto"
+      className={MODAL_BACKDROP_CLASS}
       role="dialog"
       aria-modal="true"
       aria-labelledby="homework-detail-title"
     >
-      <div className="w-full max-w-3xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
+      <div className={`${MODAL_PANEL_CLASS} max-w-3xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[90vh]`}>
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-[#F97316]/10 via-[#F3E8FF]/80 to-[#6D28D9]/10 dark:from-[#F97316]/12 dark:via-[#6D28D9]/15 dark:to-[#172033]/60 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-4">
+        <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-[#F97316]/10 via-[#F3E8FF]/80 to-[#6D28D9]/10 dark:from-[#F97316]/12 dark:via-[#6D28D9]/15 dark:to-[#172033]/60 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 shrink-0">
           <div className="flex items-start gap-3 min-w-0">
             <div
               className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getStudentAvatarGradient(
@@ -192,11 +195,11 @@ export function HomeworkDetailModal({
             >
               {getStudentInitials(item.studentName)}
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2
                   id="homework-detail-title"
-                  className="text-lg font-bold text-slate-900 dark:text-white"
+                  className="text-base sm:text-lg font-bold text-slate-900 dark:text-white"
                 >
                   {item.title}
                 </h2>
@@ -254,11 +257,11 @@ export function HomeworkDetailModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center justify-end gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => onEditAssignment(item)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors"
             >
               <Edit3 className="w-3.5 h-3.5" />
               Edit Assignment
@@ -266,7 +269,7 @@ export function HomeworkDetailModal({
             <button
               type="button"
               onClick={() => onDeleteRequest(item)}
-              className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors"
+              className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-red-600 dark:hover:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700`}
               aria-label={`Delete ${item.title}`}
             >
               <Trash2 className="w-4 h-4" />
@@ -274,7 +277,7 @@ export function HomeworkDetailModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg"
+              className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200`}
               aria-label="Close homework details"
             >
               <X className="w-5 h-5" />
@@ -282,7 +285,7 @@ export function HomeworkDetailModal({
           </div>
         </div>
 
-        <div className="p-6 max-h-[78vh] overflow-y-auto space-y-6">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1">
           {/* Assignment Brief */}
           <section className="p-4 rounded-xl bg-slate-50/80 dark:bg-[#0E1629] border border-slate-200/80 dark:border-slate-800 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -389,7 +392,7 @@ export function HomeworkDetailModal({
                     key={opt.value}
                     type="button"
                     onClick={() => handleStatusSelect(opt.value)}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
+                    className={`px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
                       status === opt.value
                         ? 'bg-white dark:bg-[#171E35] text-slate-900 dark:text-white shadow-xs ring-1 ring-[#6D28D9]/30'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -493,19 +496,19 @@ export function HomeworkDetailModal({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={saving}
-                className={SECONDARY_BTN_CLASS}
+                className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto justify-center`}
               >
                 Close
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className={PRIMARY_BTN_CLASS}
+                className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
               >
                 <Save className="w-4 h-4" />
                 {saving ? 'Saving...' : 'Save Submission & Assessment'}

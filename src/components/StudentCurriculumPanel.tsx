@@ -19,25 +19,39 @@ import {
 import {
   ACADEMIC_GRADES,
   CURRICULUM_FRAMEWORKS,
+  DEFAULT_DURATION_MONTH_OPTIONS,
+  getCourseDurationConfig,
   getGradeDisplayLabel,
   inferNormalizedGrade,
   isCourseAvailableForEnrollment,
   TECH_CATEGORIES_ORDER,
   TECH_SKILL_LEVELS,
 } from '../lib/courseCatalogueData';
+import { addMonthsIso, isValidIsoDate } from '../lib/curriculumGenerator';
 import {
   addCustomCurriculumTopic,
   assignTemplateToExistingEnrollment,
+  changeCurriculumDuration,
   createCurriculumTemplate,
   enrollStudentInCourse,
   findMatchingCurriculumTemplate,
+  rescheduleCurriculumFutureTopics,
   resolveGradeChangeKeepCurrent,
   updateCurriculumPaceAndNotes,
   updateEnrollmentStatus,
   updateTopicProgress,
 } from '../lib/curriculumService';
 import { todayIsoDate } from '../lib/firestoreService';
-import { CARD_CLASS, FILTER_INPUT_CLASS, INPUT_CLASS, PRIMARY_BTN_CLASS } from '../lib/uiTokens';
+import {
+  CARD_CLASS,
+  FILTER_INPUT_CLASS,
+  ICON_BTN_MOBILE_CLASS,
+  INPUT_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
+  PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
+} from '../lib/uiTokens';
 import {
   CurriculumFrameworkId,
   EnrollmentStatus,
@@ -52,6 +66,7 @@ import {
   type StudentCurriculum,
   type StudentEnrollment,
   type StudentTopicProgress,
+  type TopicProgressStatus,
 } from '../types/teaching';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -134,6 +149,10 @@ export function StudentCurriculumPanel({
   const [enrollLevel, setEnrollLevel] = useState<string>('Beginner');
   const [enrollFramework, setEnrollFramework] = useState<CurriculumFrameworkId>(defaultFramework);
   const [enrollCourseId, setEnrollCourseId] = useState<string>('');
+  const [enrollDurationMonths, setEnrollDurationMonths] = useState<number>(3);
+  const [enrollStartDateIso, setEnrollStartDateIso] = useState<string>(todayIsoDate());
+  const [enrollSessionsPerWeek, setEnrollSessionsPerWeek] = useState<number>(2);
+  const [enrollHoursPerWeek, setEnrollHoursPerWeek] = useState<number>(3);
   const [showIneligible, setShowIneligible] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
 
@@ -143,10 +162,14 @@ export function StudentCurriculumPanel({
     Record<
       string,
       {
+        status: TopicProgressStatus;
+        targetDateIso: string;
         taughtDateIso: string;
         lessonNotes: string;
         understandingLevel: UnderstandingLevel | '';
         customActivities: string;
+        assessmentScore: string;
+        assessmentOutcome: string;
       }
     >
   >({});
@@ -156,12 +179,21 @@ export function StudentCurriculumPanel({
   const [paceNotesDraft, setPaceNotesDraft] = useState<string>('');
   const [savingPace, setSavingPace] = useState(false);
 
+  // Schedule Duration / Pace Adjustment State
+  const [editDurationMonths, setEditDurationMonths] = useState<number>(3);
+  const [editSessionsPerWeek, setEditSessionsPerWeek] = useState<number>(2);
+  const [editHoursPerWeek, setEditHoursPerWeek] = useState<number>(3);
+  const [changingDuration, setChangingDuration] = useState(false);
+  const [rescheduling, setRescheduling] = useState(false);
+
   // Add Custom Topic Modal
   const [customTopicOpen, setCustomTopicOpen] = useState(false);
   const [customTopicForm, setCustomTopicForm] = useState({
     moduleTitle: 'Custom Extension Unit',
     termLabel: 'Extension',
     weekNumber: 1,
+    targetDateIso: todayIsoDate(),
+    isSupplementary: true,
     title: '',
     subtopicsText: '',
     learningObjectives: '',
@@ -243,6 +275,9 @@ export function StudentCurriculumPanel({
     if (selectedCurriculum) {
       setPaceStatusDraft(selectedCurriculum.paceStatus);
       setPaceNotesDraft(selectedCurriculum.paceAdjustmentNotes ?? '');
+      setEditDurationMonths(selectedCurriculum.durationMonths ?? 3);
+      setEditSessionsPerWeek(selectedCurriculum.sessionsPerWeek ?? 2);
+      setEditHoursPerWeek(selectedCurriculum.hoursPerWeek ?? 3);
     }
   }, [selectedCurriculum]);
 
@@ -333,6 +368,10 @@ export function StudentCurriculumPanel({
         frameworkId: enrollFramework,
         templates,
         existingEnrollments: studentEnrollments,
+        durationMonths: enrollDurationMonths,
+        startDateIso: enrollStartDateIso,
+        sessionsPerWeek: enrollSessionsPerWeek,
+        hoursPerWeek: enrollHoursPerWeek,
       });
       setActionBanner({
         type: res.hasMatchingTemplate ? 'success' : 'warning',
@@ -355,10 +394,14 @@ export function StudentCurriculumPanel({
   const getTopicDraft = (topic: StudentTopicProgress) => {
     return (
       topicDrafts[topic.topicId] ?? {
+        status: topic.status ?? (topic.completed ? 'completed' : 'pending'),
+        targetDateIso: topic.targetDateIso ?? '',
         taughtDateIso: topic.taughtDateIso ?? '',
         lessonNotes: topic.lessonNotes ?? '',
         understandingLevel: topic.understandingLevel ?? '',
         customActivities: topic.customActivities ?? '',
+        assessmentScore: topic.assessmentScore ?? '',
+        assessmentOutcome: topic.assessmentOutcome ?? '',
       }
     );
   };
@@ -371,6 +414,7 @@ export function StudentCurriculumPanel({
       const nextDone = !topic.completed;
       await updateTopicProgress(selectedCurriculum, topic.topicId, {
         completed: nextDone,
+        status: nextDone ? 'completed' : 'pending',
         taughtDateIso: nextDone && !topic.taughtDateIso ? todayIsoDate() : topic.taughtDateIso ?? '',
       });
     } catch (err) {
@@ -390,12 +434,20 @@ export function StudentCurriculumPanel({
     setActionBanner(null);
     try {
       await updateTopicProgress(selectedCurriculum, topic.topicId, {
-        taughtDateIso: draft.taughtDateIso,
+        status: draft.status,
+        completed: draft.status === 'completed',
+        targetDateIso: draft.targetDateIso,
+        taughtDateIso:
+          draft.status === 'completed' && !draft.taughtDateIso
+            ? todayIsoDate()
+            : draft.taughtDateIso,
         lessonNotes: draft.lessonNotes,
         understandingLevel: draft.understandingLevel,
         customActivities: draft.customActivities,
+        assessmentScore: draft.assessmentScore,
+        assessmentOutcome: draft.assessmentOutcome,
       });
-      setActionBanner({ type: 'success', text: `Saved notes for "${topic.title}".` });
+      setActionBanner({ type: 'success', text: `Saved progress & observations for "${topic.title}".` });
     } catch (err) {
       setActionBanner({
         type: 'error',
@@ -426,6 +478,54 @@ export function StudentCurriculumPanel({
     }
   };
 
+  const handleApplyDurationChange = async () => {
+    if (!selectedCurriculum) return;
+    setChangingDuration(true);
+    setActionBanner(null);
+    try {
+      const res = await changeCurriculumDuration({
+        curriculum: selectedCurriculum,
+        newDurationMonths: editDurationMonths,
+        newSessionsPerWeek: editSessionsPerWeek,
+        newHoursPerWeek: editHoursPerWeek,
+      });
+      setActionBanner({
+        type: 'success',
+        text: `Updated schedule to ${editDurationMonths} months (${editSessionsPerWeek}x/wk · ${editHoursPerWeek}h/wk). Remaining uncompleted topics recalculated; expected completion: ${res.expectedCompletionDateIso}. Completed history preserved.`,
+      });
+    } catch (err) {
+      setActionBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to recalculate curriculum duration.',
+      });
+    } finally {
+      setChangingDuration(false);
+    }
+  };
+
+  const handleRescheduleFutureTopics = async () => {
+    if (!selectedCurriculum) return;
+    setRescheduling(true);
+    setActionBanner(null);
+    try {
+      await rescheduleCurriculumFutureTopics({
+        curriculum: selectedCurriculum,
+        shiftDays: 7,
+      });
+      setActionBanner({
+        type: 'success',
+        text: 'Shifted upcoming uncompleted topics by +7 days while keeping completed and in-progress lessons untouched.',
+      });
+    } catch (err) {
+      setActionBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to shift future topics.',
+      });
+    } finally {
+      setRescheduling(false);
+    }
+  };
+
   const handleAddCustomTopic = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCurriculum) return;
@@ -436,7 +536,10 @@ export function StudentCurriculumPanel({
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      const newTopic: Omit<CurriculumTopic, 'topicId'> = {
+      const newTopic: Omit<CurriculumTopic, 'topicId'> & {
+        targetDateIso?: string;
+        isSupplementary?: boolean;
+      } = {
         moduleTitle: customTopicForm.moduleTitle.trim() || 'Custom Extension Unit',
         termLabel: customTopicForm.termLabel.trim() || 'Extension',
         weekNumber: Math.max(1, Number(customTopicForm.weekNumber) || 1),
@@ -449,6 +552,8 @@ export function StudentCurriculumPanel({
         homework: customTopicForm.homework.trim(),
         assessmentTasks: customTopicForm.assessmentTasks.trim(),
         expectedOutcomes: customTopicForm.expectedOutcomes.trim(),
+        targetDateIso: customTopicForm.targetDateIso,
+        isSupplementary: customTopicForm.isSupplementary,
       };
       await addCustomCurriculumTopic(selectedCurriculum, newTopic);
       setCustomTopicOpen(false);
@@ -456,6 +561,8 @@ export function StudentCurriculumPanel({
         moduleTitle: 'Custom Extension Unit',
         termLabel: 'Extension',
         weekNumber: (selectedCurriculum.topics.length || 0) + 1,
+        targetDateIso: todayIsoDate(),
+        isSupplementary: true,
         title: '',
         subtopicsText: '',
         learningObjectives: '',
@@ -466,7 +573,7 @@ export function StudentCurriculumPanel({
         assessmentTasks: '',
         expectedOutcomes: '',
       });
-      setActionBanner({ type: 'success', text: 'Added custom topic to student scheme of work.' });
+      setActionBanner({ type: 'success', text: 'Added supplementary topic to student scheme of work.' });
     } catch (err) {
       setActionBanner({
         type: 'error',
@@ -795,22 +902,22 @@ export function StudentCurriculumPanel({
   return (
     <div className="space-y-6">
       {/* Header & Quick Enroll Bar */}
-      <div className={`${CARD_CLASS} p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4`}>
+      <div className={`${CARD_CLASS} p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4`}>
         <div>
           <h2 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
+            <Layers className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0" />
             Courses, Schemes of Work &amp; Curriculum Progress
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Each enrolled course maintains its own independent scheme of work and topic completion history.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-col min-[380px]:flex-row flex-wrap items-stretch min-[380px]:items-center gap-2 shrink-0">
           {onOpenCatalogue && (
             <button
               type="button"
               onClick={onOpenCatalogue}
-              className="px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
+              className="inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
             >
               Browse Catalogue
             </button>
@@ -818,7 +925,7 @@ export function StudentCurriculumPanel({
           <button
             type="button"
             onClick={handleOpenEnrollForm}
-            className={PRIMARY_BTN_CLASS}
+            className={`${PRIMARY_BTN_CLASS} w-full min-[380px]:w-auto`}
           >
             <Plus className="w-3.5 h-3.5" />
             {enrollOpen ? 'Close Enrollment Form' : 'Enroll in Course'}
@@ -850,9 +957,9 @@ export function StudentCurriculumPanel({
       {enrollOpen && (
         <form
           onSubmit={handleEnrollSubmit}
-          className={`${CARD_CLASS} p-5 space-y-4 border-[#6D28D9]/25 dark:border-[#8B5CF6]/30`}
+          className={`${CARD_CLASS} p-4 sm:p-5 space-y-4 border-[#6D28D9]/25 dark:border-[#8B5CF6]/30`}
         >
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Enroll {student.fullName} in a Course
@@ -864,7 +971,7 @@ export function StudentCurriculumPanel({
             <button
               type="button"
               onClick={() => setEnrollOpen(false)}
-              className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0`}
               aria-label="Close enrollment form"
             >
               <X className="w-4 h-4" />
@@ -985,7 +1092,17 @@ export function StudentCurriculumPanel({
 
             <select
               value={enrollCourseId}
-              onChange={(e) => setEnrollCourseId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setEnrollCourseId(nextId);
+                const c = courses.find((x) => x.id === nextId);
+                if (c) {
+                  const cfg = getCourseDurationConfig(c);
+                  setEnrollDurationMonths(cfg.defaultDurationMonths);
+                  setEnrollSessionsPerWeek(cfg.recommendedSessionsPerWeek);
+                  setEnrollHoursPerWeek(cfg.expectedHoursPerWeek);
+                }
+              }}
               required
               className={INPUT_CLASS}
             >
@@ -1007,6 +1124,71 @@ export function StudentCurriculumPanel({
               })}
             </select>
 
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-1">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Learning Duration
+                </label>
+                <select
+                  value={enrollDurationMonths}
+                  onChange={(e) => setEnrollDurationMonths(Number(e.target.value) || 3)}
+                  className={INPUT_CLASS}
+                >
+                  {(selectedCourseEval
+                    ? getCourseDurationConfig(selectedCourseEval.course).availableDurationMonths
+                    : DEFAULT_DURATION_MONTH_OPTIONS
+                  ).map((m) => (
+                    <option key={m} value={m}>
+                      {m} Months
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Start Date
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={enrollStartDateIso}
+                  onChange={(e) => setEnrollStartDateIso(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Sessions / Week
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={14}
+                  value={enrollSessionsPerWeek}
+                  onChange={(e) =>
+                    setEnrollSessionsPerWeek(Math.max(1, Number(e.target.value) || 2))
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Hours / Week
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={40}
+                  step="0.5"
+                  value={enrollHoursPerWeek}
+                  onChange={(e) =>
+                    setEnrollHoursPerWeek(Math.max(1, Number(e.target.value) || 3))
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
             {selectedCourseEval && (
               <div
                 className={`p-3 rounded-xl border text-xs ${
@@ -1017,26 +1199,33 @@ export function StudentCurriculumPanel({
               >
                 <p className="font-semibold">
                   {selectedCourseEval.hasTemplate
-                    ? 'Automatic Scheme Match Ready'
+                    ? 'Automatic Dated Scheme Ready'
                     : 'No Matching Curriculum Template Found'}
                 </p>
                 <p className="mt-0.5">{selectedCourseEval.matchReason}</p>
+                {isValidIsoDate(enrollStartDateIso) && (
+                  <p className="mt-1 font-mono">
+                    Window: {enrollStartDateIso} -&gt;{' '}
+                    {addMonthsIso(enrollStartDateIso, enrollDurationMonths)} ({enrollDurationMonths}{' '}
+                    months · {enrollSessionsPerWeek}x/wk · {enrollHoursPerWeek}h/wk)
+                  </p>
+                )}
               </div>
             )}
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <button
               type="button"
               onClick={() => setEnrollOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+              className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={enrolling || !selectedCourseEval}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl disabled:opacity-60"
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
             >
               {enrolling ? 'Enrolling...' : 'Confirm Enrollment & Assign Curriculum'}
             </button>
@@ -1167,7 +1356,7 @@ export function StudentCurriculumPanel({
           ) : (
             <>
               {/* Enrollment Summary & Status Controls */}
-              <div className={`${CARD_CLASS} p-5 space-y-4`}>
+              <div className={`${CARD_CLASS} p-4 sm:p-5 space-y-4`}>
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1212,7 +1401,7 @@ export function StudentCurriculumPanel({
                             EnrollmentStatus.COMPLETED
                           )
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] rounded-lg"
+                        className="inline-flex items-center gap-1 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] rounded-lg"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Complete
@@ -1227,7 +1416,7 @@ export function StudentCurriculumPanel({
                             EnrollmentStatus.PAUSED
                           )
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 rounded-lg"
+                        className="inline-flex items-center gap-1 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 rounded-lg"
                       >
                         <PauseCircle className="w-3.5 h-3.5" />
                         Pause
@@ -1243,7 +1432,7 @@ export function StudentCurriculumPanel({
                             EnrollmentStatus.ACTIVE
                           )
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 rounded-lg"
+                        className="inline-flex items-center gap-1 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 rounded-lg"
                       >
                         <PlayCircle className="w-3.5 h-3.5" />
                         Reactivate
@@ -1258,7 +1447,7 @@ export function StudentCurriculumPanel({
                             EnrollmentStatus.ARCHIVED
                           )
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded-lg"
+                        className="inline-flex items-center gap-1 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded-lg"
                       >
                         <Archive className="w-3.5 h-3.5" />
                         Archive
@@ -1269,7 +1458,7 @@ export function StudentCurriculumPanel({
 
                 {/* Grade Change Review Banner */}
                 {selectedEnrollment.reviewPendingGradeChange && (
-                  <div className="p-4 rounded-xl bg-[#F3E8FF]/80 dark:bg-[#6D28D9]/15 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 space-y-2.5">
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-[#F3E8FF]/80 dark:bg-[#6D28D9]/15 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 space-y-2.5">
                     <div className="flex items-start gap-2.5">
                       <AlertTriangle className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0 mt-0.5" />
                       <div className="text-xs text-[#4C1D95] dark:text-[#DDD6FE] space-y-1">
@@ -1285,18 +1474,18 @@ export function StudentCurriculumPanel({
                         </p>
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-col sm:flex-row flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => void handleApplyNewGradeScheme(selectedEnrollment)}
-                        className="px-3 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg"
+                        className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg"
                       >
                         Apply New Grade Scheme (Preserve Matching Progress)
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleKeepCurrentScheme(selectedEnrollment)}
-                        className="px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-white dark:bg-slate-800 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 rounded-lg"
+                        className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-white dark:bg-slate-800 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 rounded-lg"
                       >
                         Keep Current Scheme
                       </button>
@@ -1306,7 +1495,7 @@ export function StudentCurriculumPanel({
 
                 {/* Missing Template Alert Banner */}
                 {(selectedEnrollment.needsTemplateAttention || !selectedCurriculum) && (
-                  <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2.5">
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2.5">
                     <div className="flex items-start gap-2.5">
                       <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                       <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
@@ -1319,11 +1508,11 @@ export function StudentCurriculumPanel({
                         </p>
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-col sm:flex-row flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => void handleAssignMatchingNow(selectedEnrollment)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-100 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 rounded-lg"
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-amber-900 dark:text-amber-100 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 rounded-lg"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         Re-check Matching Templates
@@ -1331,7 +1520,7 @@ export function StudentCurriculumPanel({
                       <button
                         type="button"
                         onClick={() => handleOpenQuickTemplateBuilder(selectedEnrollment)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg"
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         Build &amp; Assign Template Now
@@ -1343,7 +1532,7 @@ export function StudentCurriculumPanel({
                             setChosenExistingTplId(candidateExistingTemplates[0].id);
                             setAssignExistingOpen(true);
                           }}
-                          className="px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+                          className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
                         >
                           Assign Existing Template
                         </button>
@@ -1357,24 +1546,46 @@ export function StudentCurriculumPanel({
               {selectedCurriculum && (
                 <div className={`${CARD_CLASS} overflow-hidden`}>
                   {/* Progress & Pace Adjustment Bar */}
-                  <div className="p-5 border-b border-slate-100 dark:border-slate-800 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
+                  <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="min-w-0">
                         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                           Scheme Overview · {selectedCurriculum.termOrDuration} (Template v
                           {selectedCurriculum.templateVersion})
                         </p>
                         <p className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5 font-mono tabular-nums">
                           {selectedCurriculum.completedTopicsCount} /{' '}
-                          {selectedCurriculum.totalTopicsCount} Topics Completed (
-                          {selectedCurriculum.progressPercent}%)
+                          {selectedCurriculum.totalTopicsCount} Topics Completed (Actual{' '}
+                          {selectedCurriculum.progressPercent}%
+                          {selectedCurriculum.plannedProgressPercent !== undefined
+                            ? ` · Planned ${selectedCurriculum.plannedProgressPercent}%`
+                            : ''}
+                          )
                         </p>
+                        {selectedCurriculum.startDateIso &&
+                          selectedCurriculum.expectedCompletionDateIso && (
+                            <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 break-words">
+                              {selectedCurriculum.startDateIso} -&gt;{' '}
+                              {selectedCurriculum.expectedCompletionDateIso} ·{' '}
+                              {selectedCurriculum.sessionsPerWeek ?? 2} sessions/wk ·{' '}
+                              {selectedCurriculum.hoursPerWeek ?? 3} hrs/wk
+                            </p>
+                          )}
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
+                          disabled={rescheduling}
+                          onClick={() => void handleRescheduleFutureTopics()}
+                          className="inline-flex items-center gap-1 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 rounded-lg disabled:opacity-60"
+                        >
+                          <Clock className="w-3.5 h-3.5" />
+                          {rescheduling ? 'Shifting...' : 'Shift Future +1 Wk'}
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setResyncConfirmOpen(true)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 rounded-lg"
+                          className="inline-flex items-center gap-1 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 rounded-lg"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
                           Re-sync Template
@@ -1385,10 +1596,11 @@ export function StudentCurriculumPanel({
                             setCustomTopicForm((prev) => ({
                               ...prev,
                               weekNumber: selectedCurriculum.topics.length + 1,
+                              targetDateIso: todayIsoDate(),
                             }));
                             setCustomTopicOpen(true);
                           }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg"
+                          className="inline-flex items-center gap-1 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           Add Custom Topic
@@ -1396,11 +1608,26 @@ export function StudentCurriculumPanel({
                       </div>
                     </div>
 
-                    <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#6D28D9] to-[#F97316] transition-all"
-                        style={{ width: `${selectedCurriculum.progressPercent}%` }}
-                      />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        <span>Actual Mastery: {selectedCurriculum.progressPercent}%</span>
+                        <span>
+                          Planned Pace: {selectedCurriculum.plannedProgressPercent ?? 0}%
+                        </span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative">
+                        {selectedCurriculum.plannedProgressPercent !== undefined && (
+                          <div
+                            className="absolute inset-y-0 left-0 bg-slate-300/70 dark:bg-slate-600/60"
+                            style={{ width: `${selectedCurriculum.plannedProgressPercent}%` }}
+                            title={`Planned pace: ${selectedCurriculum.plannedProgressPercent}%`}
+                          />
+                        )}
+                        <div
+                          className="relative h-full rounded-full bg-gradient-to-r from-[#6D28D9] to-[#F97316] transition-all"
+                          style={{ width: `${selectedCurriculum.progressPercent}%` }}
+                        />
+                      </div>
                     </div>
 
                     {(selectedCurriculum.learningObjectives ||
@@ -1428,6 +1655,68 @@ export function StudentCurriculumPanel({
                         )}
                       </div>
                     )}
+
+                    {/* Duration & Weekly Pace Recalculation Controls (preserves completed topics) */}
+                    <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0E1629] border border-slate-200/70 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                      <div className="sm:col-span-3">
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Duration (Months)
+                        </label>
+                        <select
+                          value={editDurationMonths}
+                          onChange={(e) => setEditDurationMonths(Number(e.target.value) || 3)}
+                          className={FILTER_INPUT_CLASS}
+                        >
+                          {DEFAULT_DURATION_MONTH_OPTIONS.map((m) => (
+                            <option key={m} value={m}>
+                              {m} Months
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Sessions / Wk
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={14}
+                          value={editSessionsPerWeek}
+                          onChange={(e) =>
+                            setEditSessionsPerWeek(Math.max(1, Number(e.target.value) || 2))
+                          }
+                          className={FILTER_INPUT_CLASS}
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Hours / Wk
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={40}
+                          step="0.5"
+                          value={editHoursPerWeek}
+                          onChange={(e) =>
+                            setEditHoursPerWeek(Math.max(1, Number(e.target.value) || 3))
+                          }
+                          className={FILTER_INPUT_CLASS}
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <button
+                          type="button"
+                          disabled={changingDuration}
+                          onClick={() => void handleApplyDurationChange()}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg disabled:opacity-60"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${changingDuration ? 'animate-spin' : ''}`} />
+                          {changingDuration ? 'Updating...' : 'Recalculate Plan'}
+                        </button>
+                      </div>
+                    </div>
 
                     {/* Teacher Pace Adjustment Controls */}
                     <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0E1629] border border-slate-200/70 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
@@ -1464,7 +1753,7 @@ export function StudentCurriculumPanel({
                           type="button"
                           disabled={savingPace}
                           onClick={() => void handleSavePace()}
-                          className="w-full inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-semibold text-white bg-[#172033] dark:bg-[#6D28D9] hover:bg-[#0D1322] dark:hover:bg-[#5B21B6] rounded-lg disabled:opacity-60"
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold text-white bg-[#172033] dark:bg-[#6D28D9] hover:bg-[#0D1322] dark:hover:bg-[#5B21B6] rounded-lg disabled:opacity-60"
                         >
                           <Save className="w-3.5 h-3.5" />
                           {savingPace ? '...' : 'Save Pace'}
@@ -1482,7 +1771,7 @@ export function StudentCurriculumPanel({
 
                       return (
                         <div key={topic.topicId} className="p-4 sm:px-5 space-y-3">
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3">
                             <div className="flex items-start gap-3 min-w-0">
                               <input
                                 type="checkbox"
@@ -1500,8 +1789,23 @@ export function StudentCurriculumPanel({
                                   <span className="text-[11px] font-medium text-[#6D28D9] dark:text-[#C4B5FD]">
                                     {topic.moduleTitle}
                                   </span>
-                                  {topic.taughtDateIso && (
+                                  {topic.topicKind && (
+                                    <span className="px-2 py-0.5 text-[10px] font-semibold uppercase rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+                                      {topic.topicKind}
+                                    </span>
+                                  )}
+                                  {topic.isSupplementary && (
+                                    <span className="px-2 py-0.5 text-[10px] font-semibold rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                                      Supplementary
+                                    </span>
+                                  )}
+                                  {topic.targetDateIso && (
                                     <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                                      Target {topic.targetDateIso}
+                                    </span>
+                                  )}
+                                  {topic.taughtDateIso && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-700 dark:text-emerald-300">
                                       <Clock className="w-3 h-3" />
                                       Taught {topic.taughtDateIso}
                                     </span>
@@ -1538,7 +1842,7 @@ export function StudentCurriculumPanel({
                               onClick={() =>
                                 setExpandedTopicId(isExpanded ? null : topic.topicId)
                               }
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg shrink-0"
+                              className="self-start inline-flex items-center gap-1 px-3 py-1.5 min-h-[38px] sm:min-h-[30px] text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg shrink-0"
                             >
                               {isExpanded ? (
                                 <>
@@ -1553,7 +1857,7 @@ export function StudentCurriculumPanel({
                           </div>
 
                           {isExpanded && (
-                            <div className="ml-7 p-4 rounded-xl bg-slate-50/90 dark:bg-[#0E1629] border border-slate-200/80 dark:border-slate-800 space-y-4">
+                            <div className="ml-0 sm:ml-7 p-3.5 sm:p-4 rounded-xl bg-slate-50/90 dark:bg-[#0E1629] border border-slate-200/80 dark:border-slate-800 space-y-4">
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                                 {topic.learningObjectives && (
                                   <div>
@@ -1621,6 +1925,48 @@ export function StudentCurriculumPanel({
                               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                    Topic Progress Status
+                                  </label>
+                                  <select
+                                    value={draft.status}
+                                    onChange={(e) =>
+                                      setTopicDrafts((prev) => ({
+                                        ...prev,
+                                        [topic.topicId]: {
+                                          ...draft,
+                                          status: e.target.value as TopicProgressStatus,
+                                        },
+                                      }))
+                                    }
+                                    className={INPUT_CLASS}
+                                  >
+                                    <option value="pending">Pending</option>
+                                    <option value="in_progress">In Progress</option>
+                                    <option value="completed">Completed</option>
+                                    <option value="needs_revision">Needs Revision</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                    Scheduled Target Date
+                                  </label>
+                                  <input
+                                    type="date"
+                                    value={draft.targetDateIso}
+                                    onChange={(e) =>
+                                      setTopicDrafts((prev) => ({
+                                        ...prev,
+                                        [topic.topicId]: {
+                                          ...draft,
+                                          targetDateIso: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    className={INPUT_CLASS}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                                     Date Taught
                                   </label>
                                   <input
@@ -1663,6 +2009,46 @@ export function StudentCurriculumPanel({
                                     <option value={UnderstandingLevel.STRONG}>Strong</option>
                                     <option value={UnderstandingLevel.MASTERED}>Mastered</option>
                                   </select>
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                    Assessment Score / Grade
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={draft.assessmentScore}
+                                    onChange={(e) =>
+                                      setTopicDrafts((prev) => ({
+                                        ...prev,
+                                        [topic.topicId]: {
+                                          ...draft,
+                                          assessmentScore: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    placeholder="e.g., 18/20 or 90%"
+                                    className={INPUT_CLASS}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                    Assessment / Project Outcome
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={draft.assessmentOutcome}
+                                    onChange={(e) =>
+                                      setTopicDrafts((prev) => ({
+                                        ...prev,
+                                        [topic.topicId]: {
+                                          ...draft,
+                                          assessmentOutcome: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    placeholder="e.g., Built functioning calculator app"
+                                    className={INPUT_CLASS}
+                                  />
                                 </div>
                                 <div className="sm:col-span-2">
                                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
@@ -1711,7 +2097,7 @@ export function StudentCurriculumPanel({
                                   type="button"
                                   disabled={busy}
                                   onClick={() => void handleSaveTopicDetails(topic)}
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg disabled:opacity-60"
+                                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg disabled:opacity-60"
                                 >
                                   <Save className="w-3.5 h-3.5" />
                                   {busy ? 'Saving...' : 'Save Topic Record'}
@@ -1732,23 +2118,24 @@ export function StudentCurriculumPanel({
 
       {/* Add Custom Topic Modal */}
       {customTopicOpen && selectedCurriculum && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl my-8">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
-                Add Custom Topic — {selectedCurriculum.courseTitle}
+        <div className={MODAL_BACKDROP_CLASS}>
+          <div className={`${MODAL_PANEL_CLASS} max-w-lg p-4 sm:p-6`}>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 min-w-0">
+                <BookOpen className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0" />
+                <span className="truncate">Add Custom Topic — {selectedCurriculum.courseTitle}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setCustomTopicOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                aria-label="Close modal"
+                className={ICON_BTN_MOBILE_CLASS}
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleAddCustomTopic} className="space-y-3">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
                     Week #
@@ -1839,7 +2226,7 @@ export function StudentCurriculumPanel({
                   className={INPUT_CLASS}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
                     Practical Activity
@@ -1870,18 +2257,50 @@ export function StudentCurriculumPanel({
                   />
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Scheduled Target Date
+                  </label>
+                  <input
+                    type="date"
+                    value={customTopicForm.targetDateIso}
+                    onChange={(e) =>
+                      setCustomTopicForm({
+                        ...customTopicForm,
+                        targetDateIso: e.target.value,
+                      })
+                    }
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 sm:pt-4 cursor-pointer min-h-[44px] sm:min-h-0">
+                  <input
+                    type="checkbox"
+                    checked={customTopicForm.isSupplementary}
+                    onChange={(e) =>
+                      setCustomTopicForm({
+                        ...customTopicForm,
+                        isSupplementary: e.target.checked,
+                      })
+                    }
+                    className="rounded border-slate-300 accent-[#6D28D9]"
+                  />
+                  <span>Mark as supplementary / individualized extension topic</span>
+                </label>
+              </div>
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setCustomTopicOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto justify-center`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={addingCustomTopic}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl disabled:opacity-60"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl disabled:opacity-60"
                 >
                   {addingCustomTopic ? 'Adding...' : 'Add Topic'}
                 </button>
@@ -1893,10 +2312,10 @@ export function StudentCurriculumPanel({
 
       {/* Quick Build & Assign Missing Template Modal */}
       {quickTemplateTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl my-8">
-            <div className="flex items-center justify-between mb-4">
-              <div>
+        <div className={MODAL_BACKDROP_CLASS}>
+          <div className={`${MODAL_PANEL_CLASS} max-w-2xl p-4 sm:p-6`}>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="min-w-0">
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   Build &amp; Assign Curriculum Template
                 </h3>
@@ -1908,7 +2327,8 @@ export function StudentCurriculumPanel({
               <button
                 type="button"
                 onClick={() => setQuickTemplateTarget(null)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                aria-label="Close modal"
+                className={ICON_BTN_MOBILE_CLASS}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2042,18 +2462,18 @@ export function StudentCurriculumPanel({
                   ))}
                 </div>
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setQuickTemplateTarget(null)}
-                  className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto justify-center`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingQuickTemplate}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl disabled:opacity-60"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl disabled:opacity-60"
                 >
                   {savingQuickTemplate ? 'Saving...' : 'Save Template & Assign Scheme'}
                 </button>
@@ -2065,16 +2485,17 @@ export function StudentCurriculumPanel({
 
       {/* Assign Existing Template Modal */}
       {assignExistingOpen && selectedEnrollment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
+        <div className={MODAL_BACKDROP_CLASS}>
+          <div className={`${MODAL_PANEL_CLASS} max-w-md p-4 sm:p-6`}>
+            <div className="flex items-start justify-between gap-3 mb-4">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 Select Existing Curriculum Template
               </h3>
               <button
                 type="button"
                 onClick={() => setAssignExistingOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                aria-label="Close modal"
+                className={ICON_BTN_MOBILE_CLASS}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2098,18 +2519,18 @@ export function StudentCurriculumPanel({
                   ))}
                 </select>
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setAssignExistingOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto justify-center`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={assigningExisting}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl disabled:opacity-60"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl disabled:opacity-60"
                 >
                   {assigningExisting ? 'Assigning...' : 'Assign Template'}
                 </button>

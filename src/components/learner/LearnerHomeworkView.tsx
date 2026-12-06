@@ -23,7 +23,10 @@ import {
   FILTER_INPUT_CLASS,
   getHomeworkStatusClass,
   getSubjectBadgeClass,
+  ICON_BTN_MOBILE_CLASS,
   INPUT_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
   PRIMARY_BTN_CLASS,
   SECONDARY_BTN_CLASS,
 } from '../../lib/uiTokens';
@@ -87,7 +90,7 @@ export function LearnerHomeworkView({ homework }: LearnerHomeworkViewProps) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Homework &amp; Submissions
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
@@ -95,14 +98,14 @@ export function LearnerHomeworkView({ homework }: LearnerHomeworkViewProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
           <select
             value={statusFilter}
             onChange={(e) =>
               setStatusFilter(e.target.value as 'all' | CanonicalHomeworkStatus)
             }
             aria-label="Filter homework by status"
-            className={`${FILTER_INPUT_CLASS} w-auto`}
+            className={`${FILTER_INPUT_CLASS} w-full sm:w-auto`}
           >
             <option value="all">All Statuses</option>
             <option value="assigned">Assigned</option>
@@ -116,7 +119,7 @@ export function LearnerHomeworkView({ homework }: LearnerHomeworkViewProps) {
             value={subjectFilter}
             onChange={(e) => setSubjectFilter(e.target.value as 'all' | Subject)}
             aria-label="Filter homework by subject"
-            className={`${FILTER_INPUT_CLASS} w-auto`}
+            className={`${FILTER_INPUT_CLASS} w-full sm:w-auto`}
           >
             <option value="all">All Subjects</option>
             <option value={Subject.MATHEMATICS}>Mathematics</option>
@@ -140,9 +143,9 @@ export function LearnerHomeworkView({ homework }: LearnerHomeworkViewProps) {
               eff === 'assigned' || eff === 'overdue' || eff === 'submitted';
 
             return (
-              <div key={hw.id} className={`${CARD_CLASS} p-5 sm:p-6 space-y-4`}>
+              <div key={hw.id} className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-base font-bold text-slate-900 dark:text-white">
                         {hw.title}
@@ -175,7 +178,7 @@ export function LearnerHomeworkView({ homework }: LearnerHomeworkViewProps) {
                     <button
                       type="button"
                       onClick={() => openSubmitModal(hw)}
-                      className={`${ACCENT_BTN_CLASS} self-start`}
+                      className={`${ACCENT_BTN_CLASS} w-full sm:w-auto self-start`}
                     >
                       <Send className="w-3.5 h-3.5" />
                       {eff === 'submitted' ? 'Update Submission' : 'Submit Homework'}
@@ -265,9 +268,9 @@ export function LearnerHomeworkView({ homework }: LearnerHomeworkViewProps) {
 
       {/* Interactive Homework Submission Modal */}
       {submittingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-xl bg-white dark:bg-[#14192B] border border-[#6D28D9]/15 dark:border-white/10 rounded-2xl shadow-xl my-8 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div className={MODAL_BACKDROP_CLASS}>
+          <div className={`${MODAL_PANEL_CLASS} max-w-xl`}>
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
                   Submit: {submittingItem.title}
@@ -279,13 +282,14 @@ export function LearnerHomeworkView({ homework }: LearnerHomeworkViewProps) {
               <button
                 type="button"
                 onClick={() => setSubmittingItem(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                aria-label="Close submission modal"
+                className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0`}
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmitWork} className="p-6 space-y-4">
+            <form onSubmit={handleSubmitWork} className="p-4 sm:p-6 space-y-4">
               {formError && (
                 <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-sm text-red-700 dark:text-red-300">
                   {formError}
@@ -319,18 +323,18 @@ export function LearnerHomeworkView({ homework }: LearnerHomeworkViewProps) {
                 onDraftKindChange={setDraftLinkKind}
               />
 
-              <div className="flex justify-end gap-2.5 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setSubmittingItem(null)}
-                  className={SECONDARY_BTN_CLASS}
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className={PRIMARY_BTN_CLASS}
+                  className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   <Send className="w-4 h-4" />
                   {saving ? 'Submitting...' : 'Submit Assignment'}

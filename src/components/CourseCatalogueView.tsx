@@ -11,6 +11,7 @@ import {
   GraduationCap,
   Layers,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
   TrendingUp,
@@ -21,6 +22,8 @@ import {
   ACADEMIC_GRADES,
   ALL_ENROLLMENT_LEVELS,
   CURRICULUM_FRAMEWORKS,
+  DEFAULT_DURATION_MONTH_OPTIONS,
+  getCourseDurationConfig,
   getGradeDisplayLabel,
   inferNormalizedGrade,
   isCourseAvailableForEnrollment,
@@ -28,24 +31,38 @@ import {
   TECH_SKILL_LEVELS,
 } from '../lib/courseCatalogueData';
 import {
+  addMonthsIso,
+  analyzeStudentEnrollmentsForMigration,
+  isValidIsoDate,
+  type NeedsConfirmationMigrationItem,
+} from '../lib/curriculumGenerator';
+import {
   archiveCurriculumTemplate,
   assignTemplateToExistingEnrollment,
+  confirmAndMigrateIncompleteRecord,
   createCatalogCourse,
   createCurriculumTemplate,
   enrollStudentInCourse,
+  findMatchingCurriculumTemplate,
+  runAutoMigrationForReadyEnrollments,
   toggleCatalogCourseActive,
   updateCatalogCourse,
   updateCurriculumTemplate,
 } from '../lib/curriculumService';
+import { todayIsoDate } from '../lib/firestoreService';
 import {
   ACCENT_BTN_CLASS,
   CARD_CLASS,
   ELEVATED_CARD_CLASS,
   FILTER_INPUT_CLASS,
+  ICON_BTN_MOBILE_CLASS,
   INPUT_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
   NAVY_PANEL_CLASS,
   PRIMARY_BTN_CLASS,
   SECONDARY_BTN_CLASS,
+  TAB_STRIP_CLASS,
 } from '../lib/uiTokens';
 import { getCourseCategoryAsset, VISUAL_ASSETS } from '../lib/visualAssets';
 import {
@@ -53,26 +70,35 @@ import {
   EnrollmentStatus,
   Subject,
   type CatalogCourse,
+  type ClassReport,
   type CourseDivision,
   type CurriculumFrameworkScope,
   type CurriculumTemplate,
   type CurriculumTopic,
+  type CurriculumTopicKind,
+  type Homework,
+  type LessonPlan,
   type PlatformSettings,
   type Student,
   type StudentCurriculum,
   type StudentEnrollment,
+  type TopicComplexity,
 } from '../types/teaching';
 
-type CatalogueSubTab = 'catalogue' | 'templates' | 'enrollments' | 'progress';
+type CatalogueSubTab = 'catalogue' | 'templates' | 'enrollments' | 'progress' | 'migration';
 
 interface CourseCatalogueViewProps {
   staffUid: string;
   isOwner: boolean;
+  canRunMigration?: boolean;
   courses: CatalogCourse[];
   templates: CurriculumTemplate[];
   enrollments: StudentEnrollment[];
   curricula: StudentCurriculum[];
   students: Student[];
+  classReports?: ClassReport[];
+  lessonPlans?: LessonPlan[];
+  homework?: Homework[];
   platformSettings?: PlatformSettings;
   onOpenStudent: (studentId: string) => void;
 }
@@ -91,6 +117,9 @@ interface EditableTopicDraft {
   homework: string;
   assessmentTasks: string;
   expectedOutcomes: string;
+  topicKind: CurriculumTopicKind;
+  complexity: TopicComplexity;
+  estimatedHours: number;
 }
 
 const ACADEMIC_CATEGORIES = [
@@ -104,11 +133,15 @@ const ACADEMIC_CATEGORIES = [
 export function CourseCatalogueView({
   staffUid,
   isOwner,
+  canRunMigration = isOwner,
   courses,
   templates,
   enrollments,
   curricula,
   students,
+  classReports = [],
+  lessonPlans = [],
+  homework = [],
   platformSettings,
   onOpenStudent,
 }: CourseCatalogueViewProps) {
@@ -141,6 +174,10 @@ export function CourseCatalogueView({
     applicableLevels: ['Beginner', 'Intermediate', 'Advanced'] as string[],
     applicableFrameworks: ['universal'] as string[],
     defaultDurationWeeks: 12,
+    availableDurationMonths: [3, 6, 9, 12] as number[],
+    defaultDurationMonths: 3,
+    recommendedSessionsPerWeek: 2,
+    expectedHoursPerWeek: 3,
     legacySubject: Subject.TECHNOLOGY,
   });
   const [savingCourse, setSavingCourse] = useState(false);
@@ -150,6 +187,10 @@ export function CourseCatalogueView({
   const [enrollStudentId, setEnrollStudentId] = useState<string>('');
   const [enrollLevel, setEnrollLevel] = useState<string>('Beginner');
   const [enrollFramework, setEnrollFramework] = useState<CurriculumFrameworkId>(defaultFramework);
+  const [enrollDurationMonths, setEnrollDurationMonths] = useState<number>(3);
+  const [enrollStartDateIso, setEnrollStartDateIso] = useState<string>(todayIsoDate());
+  const [enrollSessionsPerWeek, setEnrollSessionsPerWeek] = useState<number>(2);
+  const [enrollHoursPerWeek, setEnrollHoursPerWeek] = useState<number>(3);
   const [enrolling, setEnrolling] = useState(false);
 
   // --- Templates Tab State ---
@@ -168,16 +209,52 @@ export function CourseCatalogueView({
     gradeOrLevel: 'Primary 5',
     frameworkId: defaultFramework as CurriculumFrameworkScope,
     termOrDuration: 'Term 1–3 (12 Weeks)',
+    defaultDurationMonths: 3,
+    recommendedSessionsPerWeek: 2,
+    expectedHoursPerWeek: 3,
     learningObjectives: '',
     expectedOutcomes: '',
   });
   const [tplTopics, setTplTopics] = useState<EditableTopicDraft[]>([]);
   const [savingTpl, setSavingTpl] = useState(false);
 
+  // --- Migration & Audit Tab State ---
+  const [runningMigration, setRunningMigration] = useState(false);
+  const [confirmingMigrationId, setConfirmingMigrationId] = useState<string | null>(null);
+  const [confirmDrafts, setConfirmDrafts] = useState<
+    Record<
+      string,
+      {
+        courseId: string;
+        templateId: string;
+        durationMonths: number;
+        startDateIso: string;
+        sessionsPerWeek: number;
+        hoursPerWeek: number;
+      }
+    >
+  >({});
+
   // --- Enrollments & Schemes Tab State ---
   const [enrSearch, setEnrSearch] = useState('');
   const [enrStatusFilter, setEnrStatusFilter] = useState<'all' | EnrollmentStatus>('all');
   const [enrAttentionOnly, setEnrAttentionOnly] = useState(false);
+
+  const migrationAnalysis = useMemo(
+    () =>
+      analyzeStudentEnrollmentsForMigration({
+        students,
+        enrollments,
+        curricula,
+        courses,
+        templates,
+        classReports,
+        lessonPlans,
+        homework,
+        findTemplate: findMatchingCurriculumTemplate,
+      }),
+    [students, enrollments, curricula, courses, templates, classReports, lessonPlans, homework]
+  );
 
   const missingTemplateEnrollments = useMemo(
     () => enrollments.filter((e) => e.needsTemplateAttention),
@@ -266,12 +343,17 @@ export function CourseCatalogueView({
       applicableLevels: ['Beginner', 'Intermediate', 'Advanced'],
       applicableFrameworks: ['universal'],
       defaultDurationWeeks: 12,
+      availableDurationMonths: [...DEFAULT_DURATION_MONTH_OPTIONS],
+      defaultDurationMonths: 3,
+      recommendedSessionsPerWeek: 2,
+      expectedHoursPerWeek: 3,
       legacySubject: Subject.TECHNOLOGY,
     });
     setCourseModalOpen(true);
   };
 
   const openEditCourseModal = (course: CatalogCourse) => {
+    const cfg = getCourseDurationConfig(course);
     setEditingCourse(course);
     setCourseForm({
       code: course.code,
@@ -282,6 +364,10 @@ export function CourseCatalogueView({
       applicableLevels: [...course.applicableLevels],
       applicableFrameworks: [...course.applicableFrameworks],
       defaultDurationWeeks: course.defaultDurationWeeks,
+      availableDurationMonths: [...cfg.availableDurationMonths],
+      defaultDurationMonths: cfg.defaultDurationMonths,
+      recommendedSessionsPerWeek: cfg.recommendedSessionsPerWeek,
+      expectedHoursPerWeek: cfg.expectedHoursPerWeek,
       legacySubject: course.legacySubject,
     });
     setCourseModalOpen(true);
@@ -332,6 +418,7 @@ export function CourseCatalogueView({
   // --- Handlers: Quick Enroll Student ---
 
   const openQuickEnrollModal = (course: CatalogCourse) => {
+    const cfg = getCourseDurationConfig(course);
     setEnrollTargetCourse(course);
     const firstStu = activeStudents[0] ?? students[0] ?? null;
     setEnrollStudentId(firstStu?.id ?? '');
@@ -345,6 +432,10 @@ export function CourseCatalogueView({
           'Primary 5';
     setEnrollLevel(defaultLvl);
     setEnrollFramework(firstStu?.curriculumFrameworkId ?? defaultFramework);
+    setEnrollDurationMonths(cfg.defaultDurationMonths);
+    setEnrollStartDateIso(todayIsoDate());
+    setEnrollSessionsPerWeek(cfg.recommendedSessionsPerWeek);
+    setEnrollHoursPerWeek(cfg.expectedHoursPerWeek);
   };
 
   const handleQuickEnrollSubmit = async (e: React.FormEvent) => {
@@ -366,6 +457,10 @@ export function CourseCatalogueView({
         frameworkId: enrollFramework,
         templates,
         existingEnrollments: enrollments,
+        durationMonths: enrollDurationMonths,
+        startDateIso: enrollStartDateIso,
+        sessionsPerWeek: enrollSessionsPerWeek,
+        hoursPerWeek: enrollHoursPerWeek,
       });
       setEnrollTargetCourse(null);
       setBanner({
@@ -398,6 +493,9 @@ export function CourseCatalogueView({
         gradeOrLevel: src.gradeOrLevel,
         frameworkId: src.frameworkId,
         termOrDuration: src.termOrDuration,
+        defaultDurationMonths: src.defaultDurationMonths ?? 3,
+        recommendedSessionsPerWeek: src.recommendedSessionsPerWeek ?? 2,
+        expectedHoursPerWeek: src.expectedHoursPerWeek ?? 3,
         learningObjectives: src.learningObjectives,
         expectedOutcomes: src.expectedOutcomes,
       });
@@ -416,6 +514,9 @@ export function CourseCatalogueView({
           homework: t.homework,
           assessmentTasks: t.assessmentTasks,
           expectedOutcomes: t.expectedOutcomes,
+          topicKind: t.topicKind ?? (t.projects ? 'project' : 'lesson'),
+          complexity: t.complexity ?? 'standard',
+          estimatedHours: t.estimatedHours ?? 2,
         }))
       );
     } else if (opts?.enrollment) {
@@ -425,7 +526,10 @@ export function CourseCatalogueView({
         gradeOrLevel: enr.gradeOrLevel,
         frameworkId: enr.division === 'technology' ? 'universal' : enr.frameworkId,
         termOrDuration:
-          enr.division === 'technology' ? 'Phase 1–3 (10 Weeks)' : 'Term 1–3 (12 Weeks)',
+          enr.division === 'technology' ? 'Phase 1–3 (3 Months)' : 'Term 1–3 (3 Months)',
+        defaultDurationMonths: enr.durationMonths ?? 3,
+        recommendedSessionsPerWeek: enr.sessionsPerWeek ?? 2,
+        expectedHoursPerWeek: enr.hoursPerWeek ?? 3,
         learningObjectives: `Structured scheme of work for ${enr.courseTitle} (${enr.gradeOrLevel}).`,
         expectedOutcomes: `Students demonstrate applied competency across ${enr.courseTitle} assessments and projects.`,
       });
@@ -444,10 +548,14 @@ export function CourseCatalogueView({
           homework: 'Concept reinforcement worksheet',
           assessmentTasks: 'Diagnostic quick check',
           expectedOutcomes: 'Learner accurately explains foundational principles.',
+          topicKind: 'lesson',
+          complexity: 'foundational',
+          estimatedHours: 2,
         },
       ]);
     } else {
       const firstCourse = courses[0];
+      const cfg = getCourseDurationConfig(firstCourse);
       setTplForm({
         courseId: firstCourse?.id ?? '',
         gradeOrLevel:
@@ -456,7 +564,10 @@ export function CourseCatalogueView({
             : firstCourse?.applicableLevels[0] ?? 'Primary 5',
         frameworkId:
           firstCourse?.division === 'technology' ? 'universal' : defaultFramework,
-        termOrDuration: 'Term 1–3 (12 Weeks)',
+        termOrDuration: `Term 1–3 (${cfg.defaultDurationMonths} Months)`,
+        defaultDurationMonths: cfg.defaultDurationMonths,
+        recommendedSessionsPerWeek: cfg.recommendedSessionsPerWeek,
+        expectedHoursPerWeek: cfg.expectedHoursPerWeek,
         learningObjectives: '',
         expectedOutcomes: '',
       });
@@ -475,6 +586,9 @@ export function CourseCatalogueView({
           homework: '',
           assessmentTasks: '',
           expectedOutcomes: '',
+          topicKind: 'lesson',
+          complexity: 'standard',
+          estimatedHours: 2,
         },
       ]);
     }
@@ -489,6 +603,9 @@ export function CourseCatalogueView({
       gradeOrLevel: tpl.gradeOrLevel,
       frameworkId: tpl.frameworkId,
       termOrDuration: tpl.termOrDuration,
+      defaultDurationMonths: tpl.defaultDurationMonths ?? 3,
+      recommendedSessionsPerWeek: tpl.recommendedSessionsPerWeek ?? 2,
+      expectedHoursPerWeek: tpl.expectedHoursPerWeek ?? 3,
       learningObjectives: tpl.learningObjectives,
       expectedOutcomes: tpl.expectedOutcomes,
     });
@@ -507,6 +624,9 @@ export function CourseCatalogueView({
         homework: t.homework,
         assessmentTasks: t.assessmentTasks,
         expectedOutcomes: t.expectedOutcomes,
+        topicKind: t.topicKind ?? (t.projects ? 'project' : 'lesson'),
+        complexity: t.complexity ?? 'standard',
+        estimatedHours: t.estimatedHours ?? 2,
       }))
     );
     setTplModalOpen(true);
@@ -539,6 +659,9 @@ export function CourseCatalogueView({
         homework: t.homework.trim(),
         assessmentTasks: t.assessmentTasks.trim(),
         expectedOutcomes: t.expectedOutcomes.trim(),
+        topicKind: t.topicKind,
+        complexity: t.complexity,
+        estimatedHours: Math.max(0.5, Number(t.estimatedHours) || 2),
       }));
 
       if (editingTpl) {
@@ -549,6 +672,9 @@ export function CourseCatalogueView({
           gradeOrLevel: tplForm.gradeOrLevel,
           frameworkId: tplForm.frameworkId,
           termOrDuration: tplForm.termOrDuration,
+          defaultDurationMonths: tplForm.defaultDurationMonths,
+          recommendedSessionsPerWeek: tplForm.recommendedSessionsPerWeek,
+          expectedHoursPerWeek: tplForm.expectedHoursPerWeek,
           learningObjectives: tplForm.learningObjectives,
           expectedOutcomes: tplForm.expectedOutcomes,
           modules: [],
@@ -567,6 +693,9 @@ export function CourseCatalogueView({
           gradeOrLevel: tplForm.gradeOrLevel,
           frameworkId: tplForm.frameworkId,
           termOrDuration: tplForm.termOrDuration,
+          defaultDurationMonths: tplForm.defaultDurationMonths,
+          recommendedSessionsPerWeek: tplForm.recommendedSessionsPerWeek,
+          expectedHoursPerWeek: tplForm.expectedHoursPerWeek,
           learningObjectives: tplForm.learningObjectives,
           expectedOutcomes: tplForm.expectedOutcomes,
           modules: [],
@@ -583,6 +712,9 @@ export function CourseCatalogueView({
             gradeOrLevel: tplForm.gradeOrLevel,
             frameworkId: tplForm.frameworkId,
             termOrDuration: tplForm.termOrDuration,
+            defaultDurationMonths: tplForm.defaultDurationMonths,
+            recommendedSessionsPerWeek: tplForm.recommendedSessionsPerWeek,
+            expectedHoursPerWeek: tplForm.expectedHoursPerWeek,
             learningObjectives: tplForm.learningObjectives,
             expectedOutcomes: tplForm.expectedOutcomes,
             modules: [],
@@ -595,11 +727,12 @@ export function CourseCatalogueView({
           await assignTemplateToExistingEnrollment({
             enrollment: missingEnrollmentToAssign,
             template: newTpl,
+            course,
             preserveCompletedTopics: true,
           });
           setBanner({
             type: 'success',
-            text: `Created template and automatically assigned scheme of work to ${missingEnrollmentToAssign.studentName}.`,
+            text: `Created template and automatically assigned individualized schedule to ${missingEnrollmentToAssign.studentName}.`,
           });
         } else {
           setBanner({
@@ -617,6 +750,119 @@ export function CourseCatalogueView({
       });
     } finally {
       setSavingTpl(false);
+    }
+  };
+
+  // --- Handlers: Migration & Confirmation Queue ---
+
+  const getConfirmDraft = (item: NeedsConfirmationMigrationItem) => {
+    const existing = confirmDrafts[item.id];
+    if (existing) return existing;
+    const course =
+      item.suggestedCourse ??
+      courses.find((c) => c.id === item.enrollment?.courseId) ??
+      courses.find((c) => c.isActive) ??
+      courses[0];
+    const cfg = getCourseDurationConfig(course);
+    const matchedTpl =
+      item.suggestedTemplate ??
+      (course
+        ? findMatchingCurriculumTemplate(
+            templates,
+            course.id,
+            item.enrollment?.gradeOrLevel ||
+              item.student.educationLevel ||
+              (course.division === 'technology' ? 'Beginner' : 'Primary 5'),
+            item.enrollment?.frameworkId ??
+              item.student.curriculumFrameworkId ??
+              defaultFramework
+          ).template
+        : null) ??
+      templates.find((t) => t.courseId === course?.id && t.status === 'active') ??
+      templates.find((t) => t.status === 'active');
+
+    return {
+      courseId: course?.id ?? '',
+      templateId: matchedTpl?.id ?? '',
+      durationMonths: item.detectedDurationMonths ?? cfg.defaultDurationMonths,
+      startDateIso: isValidIsoDate(item.detectedStartDateIso) ? item.detectedStartDateIso : '',
+      sessionsPerWeek: item.enrollment?.sessionsPerWeek ?? cfg.recommendedSessionsPerWeek,
+      hoursPerWeek: item.enrollment?.hoursPerWeek ?? cfg.expectedHoursPerWeek,
+    };
+  };
+
+  const handleRunAutoMigration = async () => {
+    if (migrationAnalysis.autoReady.length === 0) return;
+    setRunningMigration(true);
+    setBanner(null);
+    try {
+      const res = await runAutoMigrationForReadyEnrollments({
+        items: migrationAnalysis.autoReady,
+      });
+      setBanner({
+        type: 'success',
+        text: `Auto-migration complete: ${res.migratedCount} individualized curriculum schedule(s) generated/updated (${res.skippedCount} already migrated skipped).`,
+      });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to run curriculum migration.',
+      });
+    } finally {
+      setRunningMigration(false);
+    }
+  };
+
+  const handleConfirmMigrationItem = async (item: NeedsConfirmationMigrationItem) => {
+    const draft = getConfirmDraft(item);
+    const course = courses.find((c) => c.id === draft.courseId);
+    const template = templates.find((t) => t.id === draft.templateId);
+    if (!course) {
+      setBanner({ type: 'error', text: 'Select a valid course before confirming migration.' });
+      return;
+    }
+    if (!template) {
+      setBanner({
+        type: 'error',
+        text: 'Select a curriculum template (or build one first) before confirming migration.',
+      });
+      return;
+    }
+    if (!isValidIsoDate(draft.startDateIso)) {
+      setBanner({
+        type: 'error',
+        text: 'Please enter the exact confirmed start date (YYYY-MM-DD). Missing dates are never invented automatically.',
+      });
+      return;
+    }
+    setConfirmingMigrationId(item.id);
+    setBanner(null);
+    try {
+      await confirmAndMigrateIncompleteRecord({
+        staffUid,
+        item,
+        course,
+        template,
+        durationMonths: draft.durationMonths,
+        startDateIso: draft.startDateIso,
+        sessionsPerWeek: draft.sessionsPerWeek,
+        hoursPerWeek: draft.hoursPerWeek,
+        existingEnrollments: enrollments,
+        classReports,
+        lessonPlans,
+        homework,
+      });
+      setBanner({
+        type: 'success',
+        text: `Confirmed and generated individualized ${draft.durationMonths}-month schedule for ${item.student.fullName} (${course.title}).`,
+      });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to confirm and migrate record.',
+      });
+    } finally {
+      setConfirmingMigrationId(null);
     }
   };
 
@@ -651,21 +897,21 @@ export function CourseCatalogueView({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className={`${NAVY_PANEL_CLASS} p-5 sm:p-6 relative overflow-hidden`}>
+      <div className={`${NAVY_PANEL_CLASS} p-4 sm:p-6 relative overflow-hidden`}>
         <div
           className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(109,40,217,0.36),transparent_58%)] pointer-events-none"
           aria-hidden="true"
         />
         <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-[#6D28D9] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6D28D9]/30">
+          <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#6D28D9] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6D28D9]/30">
               <Layers className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="text-2xl font-bold text-white tracking-tight">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
                 Course Catalogue &amp; Curriculum Engine
               </h1>
-              <p className="text-sm text-slate-300 mt-0.5">
+              <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
                 Manage <span className="tabular-nums font-semibold text-white">{techCoursesCount}</span>{' '}
                 technology courses,{' '}
                 <span className="tabular-nums font-semibold text-white">{academicCoursesCount}</span>{' '}
@@ -674,11 +920,11 @@ export function CourseCatalogueView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-col min-[380px]:flex-row flex-wrap items-stretch min-[380px]:items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => openCreateTemplateModal()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[40px] text-xs font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/15 rounded-xl transition-colors whitespace-nowrap shrink-0"
+              className="w-full min-[380px]:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] sm:min-h-[40px] text-xs font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/15 rounded-xl transition-colors whitespace-nowrap shrink-0"
             >
               <FileText className="w-3.5 h-3.5" />
               New Template
@@ -687,7 +933,7 @@ export function CourseCatalogueView({
               <button
                 type="button"
                 onClick={openCreateCourseModal}
-                className={ACCENT_BTN_CLASS}
+                className={`${ACCENT_BTN_CLASS} w-full min-[380px]:w-auto justify-center`}
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add Course
@@ -732,14 +978,14 @@ export function CourseCatalogueView({
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-2 shrink-0">
             {missingTemplateEnrollments[0] && (
               <button
                 type="button"
                 onClick={() =>
                   openCreateTemplateModal({ enrollment: missingTemplateEnrollments[0] })
                 }
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg"
+                className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg"
               >
                 Build Missing Template
               </button>
@@ -750,7 +996,7 @@ export function CourseCatalogueView({
                 setSubTab('enrollments');
                 setEnrAttentionOnly(true);
               }}
-              className="px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-100 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 rounded-lg"
+              className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-amber-900 dark:text-amber-100 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 rounded-lg"
             >
               Review Enrollments
             </button>
@@ -759,7 +1005,7 @@ export function CourseCatalogueView({
       )}
 
       {/* Sub-Navigation */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-[#6D28D9]/12 dark:border-white/10 rounded-2xl overflow-x-auto shadow-xs">
+      <div className={TAB_STRIP_CLASS}>
         {(
           [
             { id: 'catalogue', label: `Course Catalogue (${courses.length})`, icon: BookOpen },
@@ -770,6 +1016,17 @@ export function CourseCatalogueView({
               icon: GraduationCap,
             },
             { id: 'progress', label: `Curriculum Progress (${curricula.length})`, icon: TrendingUp },
+            ...(canRunMigration
+              ? [
+                  {
+                    id: 'migration' as const,
+                    label: `Migration & Audit (${
+                      migrationAnalysis.autoReady.length + migrationAnalysis.needsConfirmation.length
+                    })`,
+                    icon: RefreshCw,
+                  },
+                ]
+              : []),
           ] as Array<{ id: CatalogueSubTab; label: string; icon: typeof BookOpen }>
         ).map((t) => {
           const Icon = t.icon;
@@ -779,7 +1036,7 @@ export function CourseCatalogueView({
               key={t.id}
               type="button"
               onClick={() => setSubTab(t.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] sm:min-h-[42px] text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
                 active
                   ? 'bg-[#6D28D9] text-white shadow-sm shadow-[#6D28D9]/25'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-[#F3E8FF]/60 dark:hover:bg-white/[0.06] hover:text-[#172033] dark:hover:text-white'
@@ -803,7 +1060,7 @@ export function CourseCatalogueView({
                 setCatDivision((prev) => (prev === 'technology' ? 'all' : 'technology'));
                 setCatCategory('all');
               }}
-              className={`group relative h-32 rounded-2xl overflow-hidden text-left border transition-all bg-gradient-to-br ${
+              className={`group relative min-h-[8rem] sm:h-32 rounded-2xl overflow-hidden text-left border transition-all bg-gradient-to-br ${
                 VISUAL_ASSETS.programmingLab.fallbackGradient
               } ${
                 catDivision === 'technology'
@@ -818,7 +1075,7 @@ export function CourseCatalogueView({
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-[#172033]/92 via-[#172033]/75 to-transparent" />
-              <div className="absolute inset-0 p-5 flex flex-col justify-between">
+              <div className="absolute inset-0 p-4 sm:p-5 flex flex-col justify-between">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#FDBA74]">
                   Technology &amp; Digital Skills
                 </span>
@@ -839,7 +1096,7 @@ export function CourseCatalogueView({
                 setCatDivision((prev) => (prev === 'academic' ? 'all' : 'academic'));
                 setCatCategory('all');
               }}
-              className={`group relative h-32 rounded-2xl overflow-hidden text-left border transition-all bg-gradient-to-br ${
+              className={`group relative min-h-[8rem] sm:h-32 rounded-2xl overflow-hidden text-left border transition-all bg-gradient-to-br ${
                 VISUAL_ASSETS.mathematicsStudy.fallbackGradient
               } ${
                 catDivision === 'academic'
@@ -854,7 +1111,7 @@ export function CourseCatalogueView({
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-[#172033]/92 via-[#4C1D95]/75 to-transparent" />
-              <div className="absolute inset-0 p-5 flex flex-col justify-between">
+              <div className="absolute inset-0 p-4 sm:p-5 flex flex-col justify-between">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#DDD6FE]">
                   Academic Subjects &amp; Core STEM
                 </span>
@@ -912,8 +1169,8 @@ export function CourseCatalogueView({
                   ))}
                 </select>
               </div>
-              <div className="lg:col-span-3 flex items-center justify-end gap-2">
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <div className="lg:col-span-3 flex items-center lg:justify-end gap-2">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer min-h-[40px] sm:min-h-0">
                   <input
                     type="checkbox"
                     checked={showInactiveCourses}
@@ -925,15 +1182,15 @@ export function CourseCatalogueView({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 text-xs w-full sm:w-auto">
                 <span className="font-semibold text-slate-700 dark:text-slate-200">
                   Check Eligibility For:
                 </span>
                 <select
                   value={simLevel}
                   onChange={(e) => setSimLevel(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-700 rounded-lg"
+                  className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] text-base sm:text-xs bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-700 rounded-lg"
                 >
                   {ALL_ENROLLMENT_LEVELS.map((lvl) => (
                     <option key={lvl} value={lvl}>
@@ -944,7 +1201,7 @@ export function CourseCatalogueView({
                 <select
                   value={simFramework}
                   onChange={(e) => setSimFramework(e.target.value as CurriculumFrameworkId)}
-                  className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-700 rounded-lg"
+                  className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] text-base sm:text-xs bg-slate-50 dark:bg-[#0E1629] border border-slate-200 dark:border-slate-700 rounded-lg"
                 >
                   {Object.values(CURRICULUM_FRAMEWORKS).map((fw) => (
                     <option key={fw.id} value={fw.id}>
@@ -1015,7 +1272,7 @@ export function CourseCatalogueView({
                       </div>
                     </div>
 
-                    <div className="p-5 space-y-2.5">
+                    <div className="p-4 sm:p-5 space-y-2.5">
                       <div>
                         <h3 className="text-base font-bold text-[#172033] dark:text-white leading-snug">
                           {course.title}
@@ -1037,11 +1294,16 @@ export function CourseCatalogueView({
                     </div>
                   </div>
 
-                  <div className="px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                       <span>{tplCount} templates</span>
                       <span>{enrCount} active</span>
-                      <span>{course.defaultDurationWeeks} wks</span>
+                      <span>
+                        {(
+                          course.availableDurationMonths ?? DEFAULT_DURATION_MONTH_OPTIONS
+                        ).join('/')}
+                        m · {course.recommendedSessionsPerWeek ?? 2}x/wk
+                      </span>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1049,7 +1311,7 @@ export function CourseCatalogueView({
                         <button
                           type="button"
                           onClick={() => openQuickEnrollModal(course)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl transition-colors whitespace-nowrap shrink-0"
                         >
                           <UserPlus className="w-3.5 h-3.5" />
                           Enroll Student
@@ -1063,7 +1325,7 @@ export function CourseCatalogueView({
                           <button
                             type="button"
                             onClick={() => openEditCourseModal(course)}
-                            className="p-2 min-w-[36px] min-h-[36px] text-slate-600 dark:text-slate-300 hover:bg-[#F3E8FF]/60 dark:hover:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center"
+                            className={`${ICON_BTN_MOBILE_CLASS} text-slate-600 dark:text-slate-300 hover:bg-[#F3E8FF]/60 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700`}
                             title="Edit course"
                             aria-label={`Edit ${course.title}`}
                           >
@@ -1072,7 +1334,7 @@ export function CourseCatalogueView({
                           <button
                             type="button"
                             onClick={() => void handleToggleCourseActive(course)}
-                            className="px-2.5 py-1.5 min-h-[36px] text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-[#F8F7FC] dark:bg-slate-800 hover:bg-[#F3E8FF]/70 rounded-lg border border-slate-200/80 dark:border-slate-700"
+                            className="px-2.5 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-[#F8F7FC] dark:bg-slate-800 hover:bg-[#F3E8FF]/70 rounded-lg border border-slate-200/80 dark:border-slate-700"
                           >
                             {course.isActive ? 'Deactivate' : 'Activate'}
                           </button>
@@ -1091,8 +1353,8 @@ export function CourseCatalogueView({
       {subTab === 'templates' && (
         <div className="space-y-4">
           <div className={`${CARD_CLASS} p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
-            <div className="flex flex-wrap items-center gap-3 flex-1">
-              <div className="relative flex-1 min-w-[200px]">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 flex-1 min-w-0">
+              <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
@@ -1105,7 +1367,7 @@ export function CourseCatalogueView({
               <select
                 value={tplDivision}
                 onChange={(e) => setTplDivision(e.target.value as 'all' | CourseDivision)}
-                className={FILTER_INPUT_CLASS}
+                className={`${FILTER_INPUT_CLASS} w-full sm:w-auto`}
               >
                 <option value="all">All Divisions</option>
                 <option value="technology">Technology</option>
@@ -1116,7 +1378,7 @@ export function CourseCatalogueView({
                 onChange={(e) =>
                   setTplStatusFilter(e.target.value as 'active' | 'archived' | 'all')
                 }
-                className={FILTER_INPUT_CLASS}
+                className={`${FILTER_INPUT_CLASS} w-full sm:w-auto`}
               >
                 <option value="active">Active Templates</option>
                 <option value="archived">Archived</option>
@@ -1126,7 +1388,7 @@ export function CourseCatalogueView({
             <button
               type="button"
               onClick={() => openCreateTemplateModal()}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
             >
               <Plus className="w-3.5 h-3.5" />
               Create Template
@@ -1174,7 +1436,7 @@ export function CourseCatalogueView({
                         <button
                           type="button"
                           onClick={() => setExpandedTplId(expanded ? null : tpl.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-lg"
+                          className="inline-flex items-center gap-1 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-lg"
                         >
                           {expanded ? (
                             <>
@@ -1189,7 +1451,7 @@ export function CourseCatalogueView({
                         <button
                           type="button"
                           onClick={() => openCreateTemplateModal({ duplicateFrom: tpl })}
-                          className="px-3 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 rounded-lg"
+                          className="px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 rounded-lg"
                         >
                           Duplicate
                         </button>
@@ -1198,14 +1460,14 @@ export function CourseCatalogueView({
                             <button
                               type="button"
                               onClick={() => openEditTemplateModal(tpl)}
-                              className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+                              className="px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
                             >
                               Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => void handleToggleTemplateArchive(tpl)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg"
+                              className="inline-flex items-center gap-1 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg"
                             >
                               <Archive className="w-3.5 h-3.5" />
                               {tpl.status === 'active' ? 'Archive' : 'Restore'}
@@ -1216,7 +1478,7 @@ export function CourseCatalogueView({
                     </div>
 
                     {expanded && (
-                      <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-[#0E1629] border border-slate-200/80 dark:border-slate-800 space-y-3">
+                      <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50/90 dark:bg-[#0E1629] border border-slate-200/80 dark:border-slate-800 space-y-3">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                           <div>
                             <p className="font-semibold text-slate-700 dark:text-slate-200">
@@ -1274,26 +1536,26 @@ export function CourseCatalogueView({
       {/* SUB-TAB 3: ENROLLMENTS & SCHEMES */}
       {subTab === 'enrollments' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className={`${CARD_CLASS} p-4`}>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className={`${CARD_CLASS} p-3.5 sm:p-4`}>
               <p className="text-xs text-slate-500 dark:text-slate-400">Total Enrollments</p>
               <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
                 {enrollments.length}
               </p>
             </div>
-            <div className={`${CARD_CLASS} p-4`}>
+            <div className={`${CARD_CLASS} p-3.5 sm:p-4`}>
               <p className="text-xs text-slate-500 dark:text-slate-400">Active Courses</p>
               <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
                 {enrollments.filter((e) => e.status === EnrollmentStatus.ACTIVE).length}
               </p>
             </div>
-            <div className={`${CARD_CLASS} p-4`}>
+            <div className={`${CARD_CLASS} p-3.5 sm:p-4`}>
               <p className="text-xs text-slate-500 dark:text-slate-400">Needs Template</p>
               <p className="text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-300 mt-1">
                 {missingTemplateEnrollments.length}
               </p>
             </div>
-            <div className={`${CARD_CLASS} p-4`}>
+            <div className={`${CARD_CLASS} p-3.5 sm:p-4`}>
               <p className="text-xs text-slate-500 dark:text-slate-400">Grade Change Reviews</p>
               <p className="text-2xl font-bold font-mono tabular-nums text-blue-600 dark:text-blue-300 mt-1">
                 {pendingGradeReviewEnrollments.length}
@@ -1301,9 +1563,9 @@ export function CourseCatalogueView({
             </div>
           </div>
 
-          <div className={`${CARD_CLASS} p-4 flex flex-wrap items-center justify-between gap-3`}>
-            <div className="flex flex-wrap items-center gap-3 flex-1">
-              <div className="relative flex-1 min-w-[200px]">
+          <div className={`${CARD_CLASS} p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3`}>
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 flex-1 min-w-0">
+              <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
@@ -1316,7 +1578,7 @@ export function CourseCatalogueView({
               <select
                 value={enrStatusFilter}
                 onChange={(e) => setEnrStatusFilter(e.target.value as 'all' | EnrollmentStatus)}
-                className={FILTER_INPUT_CLASS}
+                className={`${FILTER_INPUT_CLASS} w-full sm:w-auto`}
               >
                 <option value="all">All Statuses</option>
                 <option value={EnrollmentStatus.ACTIVE}>Active</option>
@@ -1324,7 +1586,7 @@ export function CourseCatalogueView({
                 <option value={EnrollmentStatus.COMPLETED}>Completed</option>
                 <option value={EnrollmentStatus.ARCHIVED}>Archived</option>
               </select>
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer min-h-[40px] sm:min-h-0">
                 <input
                   type="checkbox"
                   checked={enrAttentionOnly}
@@ -1345,14 +1607,14 @@ export function CourseCatalogueView({
               filteredEnrollments.map((enr) => (
                 <div
                   key={enr.id}
-                  className="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => onOpenStudent(enr.studentId)}
-                        className="text-sm font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400"
+                        className="text-sm font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 text-left"
                       >
                         {enr.studentName}
                       </button>
@@ -1381,8 +1643,8 @@ export function CourseCatalogueView({
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 shrink-0">
-                    <div className="w-28 text-right">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 shrink-0 w-full sm:w-auto">
+                    <div className="w-full sm:w-28 text-left sm:text-right">
                       <p className="text-xs font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-100">
                         {enr.completedTopicsCount}/{enr.totalTopicsCount} ({enr.progressPercent}%)
                       </p>
@@ -1393,23 +1655,25 @@ export function CourseCatalogueView({
                         />
                       </div>
                     </div>
-                    {enr.needsTemplateAttention && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {enr.needsTemplateAttention && (
+                        <button
+                          type="button"
+                          onClick={() => openCreateTemplateModal({ enrollment: enr })}
+                          className="inline-flex items-center gap-1 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] rounded-lg whitespace-nowrap shrink-0"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          Create Template
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => openCreateTemplateModal({ enrollment: enr })}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] text-xs font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] rounded-lg whitespace-nowrap shrink-0"
+                        onClick={() => onOpenStudent(enr.studentId)}
+                        className="px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg whitespace-nowrap shrink-0"
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        Create Template
+                        Manage Scheme
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onOpenStudent(enr.studentId)}
-                      className="px-3 py-1.5 min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg whitespace-nowrap shrink-0"
-                    >
-                      Manage Scheme
-                    </button>
+                    </div>
                   </div>
                 </div>
               ))
@@ -1457,14 +1721,14 @@ export function CourseCatalogueView({
               curricula.map((cur) => (
                 <div
                   key={cur.id}
-                  className="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => onOpenStudent(cur.studentId)}
-                        className="text-sm font-bold text-slate-900 dark:text-white hover:text-blue-600"
+                        className="text-sm font-bold text-slate-900 dark:text-white hover:text-blue-600 text-left"
                       >
                         {cur.studentName}
                       </button>
@@ -1478,12 +1742,18 @@ export function CourseCatalogueView({
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {getGradeDisplayLabel(cur.gradeOrLevel, cur.frameworkId)} · {cur.termOrDuration}
+                      {cur.startDateIso && cur.expectedCompletionDateIso
+                        ? ` · ${cur.startDateIso} -> ${cur.expectedCompletionDateIso}`
+                        : ''}
+                      {cur.plannedProgressPercent !== undefined
+                        ? ` · Planned: ${cur.plannedProgressPercent}% vs Actual: ${cur.progressPercent}%`
+                        : ''}
                       {cur.paceAdjustmentNotes ? ` · Note: ${cur.paceAdjustmentNotes}` : ''}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-4 shrink-0">
-                    <div className="w-36">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 shrink-0 w-full sm:w-auto">
+                    <div className="w-full sm:w-36">
                       <div className="flex justify-between text-xs font-mono tabular-nums mb-1">
                         <span>
                           {cur.completedTopicsCount}/{cur.totalTopicsCount}
@@ -1500,7 +1770,7 @@ export function CourseCatalogueView({
                     <button
                       type="button"
                       onClick={() => onOpenStudent(cur.studentId)}
-                      className="px-3 py-1.5 min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg whitespace-nowrap shrink-0"
+                      className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg whitespace-nowrap shrink-0"
                     >
                       Open Topics
                     </button>
@@ -1512,18 +1782,291 @@ export function CourseCatalogueView({
         </div>
       )}
 
+      {/* SUB-TAB 5: MIGRATION & AUDIT (ADMIN/OWNER ONLY) */}
+      {subTab === 'migration' && canRunMigration && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className={`${CARD_CLASS} p-3.5 sm:p-4`}>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Active Students Audited</p>
+              <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
+                {migrationAnalysis.totalActiveStudentsChecked}
+              </p>
+            </div>
+            <div className={`${CARD_CLASS} p-3.5 sm:p-4`}>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Already Migrated</p>
+              <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">
+                {migrationAnalysis.alreadyMigratedCount}
+              </p>
+            </div>
+            <div className={`${CARD_CLASS} p-3.5 sm:p-4`}>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Safe Auto-Ready</p>
+              <p className="text-2xl font-bold font-mono tabular-nums text-[#6D28D9] dark:text-[#C4B5FD] mt-1">
+                {migrationAnalysis.autoReady.length}
+              </p>
+            </div>
+            <div className={`${CARD_CLASS} p-3.5 sm:p-4`}>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Needs Admin Confirmation</p>
+              <p className="text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-300 mt-1">
+                {migrationAnalysis.needsConfirmation.length}
+              </p>
+            </div>
+          </div>
+
+          <div className={`${CARD_CLASS} p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4`}>
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Idempotent Individual Curriculum Migration
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Records with verified course, template, duration, and start date can be migrated automatically while preserving completed topics and historical class documentation. Incomplete or legacy records never invent missing dates and require confirmation below.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={runningMigration || migrationAnalysis.autoReady.length === 0}
+              onClick={() => void handleRunAutoMigration()}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center shrink-0`}
+            >
+              <RefreshCw className={`w-4 h-4 ${runningMigration ? 'animate-spin' : ''}`} />
+              {runningMigration
+                ? 'Migrating...'
+                : `Run Safe Auto-Migration (${migrationAnalysis.autoReady.length})`}
+            </button>
+          </div>
+
+          {migrationAnalysis.autoReady.length > 0 && (
+            <div className={`${CARD_CLASS} divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden`}>
+              <div className="px-4 sm:px-5 py-3 bg-slate-50/70 dark:bg-[#0E1629]">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                  Ready for Automatic Dated Curriculum Generation ({migrationAnalysis.autoReady.length})
+                </h3>
+              </div>
+              {migrationAnalysis.autoReady.map((item) => (
+                <div key={item.enrollment.id} className="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div>
+                    <p className="font-bold text-slate-900 dark:text-white">
+                      {item.student.fullName} · {item.enrollment.courseTitle}
+                    </p>
+                    <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                      Start: <span className="font-mono">{item.startDateIso}</span> · Duration:{' '}
+                      {item.durationMonths} months · Historical matches:{' '}
+                      {item.matchedTopicIds.length} topic(s) / {item.matchedHistoricalRecords.length} record(s)
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+                    Verified Ready
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Explicit Admin Confirmation Queue */}
+          <div className={`${CARD_CLASS} overflow-hidden`}>
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-amber-50/70 dark:bg-amber-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                Admin Confirmation Queue ({migrationAnalysis.needsConfirmation.length})
+              </div>
+              <span className="text-[11px] text-amber-700 dark:text-amber-300">
+                Missing durations or start dates are never guessed automatically
+              </span>
+            </div>
+
+            {migrationAnalysis.needsConfirmation.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                All active students and course enrollments are fully configured or migrated.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {migrationAnalysis.needsConfirmation.map((item) => {
+                  const draft = getConfirmDraft(item);
+                  const courseTemplates = templates.filter(
+                    (t) => t.status === 'active' && t.courseId === draft.courseId
+                  );
+                  const selectableTemplates =
+                    courseTemplates.length > 0
+                      ? courseTemplates
+                      : templates.filter((t) => t.status === 'active');
+                  const previewEndIso =
+                    isValidIsoDate(draft.startDateIso) && draft.durationMonths >= 1
+                      ? addMonthsIso(draft.startDateIso, draft.durationMonths)
+                      : '';
+                  const busy = confirmingMigrationId === item.id;
+
+                  return (
+                    <div key={item.id} className="p-4 sm:p-5 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onOpenStudent(item.student.id)}
+                              className="text-sm font-bold text-slate-900 dark:text-white hover:text-[#6D28D9]"
+                            >
+                              {item.student.fullName}
+                            </button>
+                            <span className="px-2 py-0.5 text-[11px] font-semibold rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                              {item.kind === 'legacy_subject' ? 'Legacy Subject' : 'Incomplete Enrolment'}
+                            </span>
+                            {item.matchedHistoricalRecords.length > 0 && (
+                              <span className="px-2 py-0.5 text-[11px] font-mono rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                {item.matchedHistoricalRecords.length} historical record(s)
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                            {item.explanation}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+                        <div className="lg:col-span-2">
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Confirmed Course
+                          </label>
+                          <select
+                            value={draft.courseId}
+                            onChange={(e) => {
+                              const nextCourseId = e.target.value;
+                              const nextCourse = courses.find((c) => c.id === nextCourseId);
+                              const cfg = getCourseDurationConfig(nextCourse);
+                              const nextTpl =
+                                templates.find(
+                                  (t) => t.status === 'active' && t.courseId === nextCourseId
+                                ) ?? templates.find((t) => t.status === 'active');
+                              setConfirmDrafts((prev) => ({
+                                ...prev,
+                                [item.id]: {
+                                  ...draft,
+                                  courseId: nextCourseId,
+                                  templateId: nextTpl?.id ?? '',
+                                  durationMonths:
+                                    item.detectedDurationMonths ?? cfg.defaultDurationMonths,
+                                  sessionsPerWeek: cfg.recommendedSessionsPerWeek,
+                                  hoursPerWeek: cfg.expectedHoursPerWeek,
+                                },
+                              }));
+                            }}
+                            className={FILTER_INPUT_CLASS}
+                          >
+                            {courses.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.title} ({c.code})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="lg:col-span-2">
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Curriculum Template
+                          </label>
+                          <select
+                            value={draft.templateId}
+                            onChange={(e) =>
+                              setConfirmDrafts((prev) => ({
+                                ...prev,
+                                [item.id]: { ...draft, templateId: e.target.value },
+                              }))
+                            }
+                            className={FILTER_INPUT_CLASS}
+                          >
+                            <option value="">-- Select template --</option>
+                            {selectableTemplates.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.courseTitle} — {t.gradeOrLevel} ({t.topics.length}w)
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Confirmed Start Date *
+                          </label>
+                          <input
+                            type="date"
+                            value={draft.startDateIso}
+                            onChange={(e) =>
+                              setConfirmDrafts((prev) => ({
+                                ...prev,
+                                [item.id]: { ...draft, startDateIso: e.target.value },
+                              }))
+                            }
+                            className={FILTER_INPUT_CLASS}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Duration (Months)
+                          </label>
+                          <select
+                            value={draft.durationMonths}
+                            onChange={(e) =>
+                              setConfirmDrafts((prev) => ({
+                                ...prev,
+                                [item.id]: {
+                                  ...draft,
+                                  durationMonths: Number(e.target.value) || 3,
+                                },
+                              }))
+                            }
+                            className={FILTER_INPUT_CLASS}
+                          >
+                            {DEFAULT_DURATION_MONTH_OPTIONS.map((m) => (
+                              <option key={m} value={m}>
+                                {m} Months
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 pt-1">
+                        <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                          {previewEndIso
+                            ? `Expected Completion: ${previewEndIso} · ${draft.sessionsPerWeek}x/wk · ${draft.hoursPerWeek}h/wk`
+                            : 'Enter confirmed Start Date above to preview Expected Completion Date'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={
+                            busy ||
+                            !draft.courseId ||
+                            !draft.templateId ||
+                            !isValidIsoDate(draft.startDateIso)
+                          }
+                          onClick={() => void handleConfirmMigrationItem(item)}
+                          className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
+                        >
+                          {busy ? 'Migrating...' : 'Confirm & Generate Individual Schedule'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Modal: Owner Add/Edit Course */}
       {courseModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl my-8">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+        <div className={MODAL_BACKDROP_CLASS}>
+          <div className={`${MODAL_PANEL_CLASS} max-w-xl p-4 sm:p-6`}>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white min-w-0">
                 {editingCourse ? `Edit Course: ${editingCourse.title}` : 'Add Catalogue Course'}
               </h3>
               <button
                 type="button"
                 onClick={() => setCourseModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                aria-label="Close modal"
+                className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 shrink-0`}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1627,6 +2170,109 @@ export function CourseCatalogueView({
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Default Duration
+                  </label>
+                  <select
+                    value={courseForm.defaultDurationMonths}
+                    onChange={(e) => {
+                      const val = Number(e.target.value) || 3;
+                      const nextAvail = courseForm.availableDurationMonths.includes(val)
+                        ? courseForm.availableDurationMonths
+                        : [...courseForm.availableDurationMonths, val].sort((a, b) => a - b);
+                      setCourseForm({
+                        ...courseForm,
+                        defaultDurationMonths: val,
+                        availableDurationMonths: nextAvail,
+                      });
+                    }}
+                    className={INPUT_CLASS}
+                  >
+                    {DEFAULT_DURATION_MONTH_OPTIONS.map((m) => (
+                      <option key={m} value={m}>
+                        {m} Months
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Recommended Sessions / Wk
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={14}
+                    value={courseForm.recommendedSessionsPerWeek}
+                    onChange={(e) =>
+                      setCourseForm({
+                        ...courseForm,
+                        recommendedSessionsPerWeek: Math.max(1, Number(e.target.value) || 2),
+                      })
+                    }
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Expected Hours / Wk
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={40}
+                    step="0.5"
+                    value={courseForm.expectedHoursPerWeek}
+                    onChange={(e) =>
+                      setCourseForm({
+                        ...courseForm,
+                        expectedHoursPerWeek: Math.max(1, Number(e.target.value) || 3),
+                      })
+                    }
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Available Learning Durations (Months)
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {DEFAULT_DURATION_MONTH_OPTIONS.map((m) => {
+                    const checked = courseForm.availableDurationMonths.includes(m);
+                    return (
+                      <label
+                        key={m}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? [...courseForm.availableDurationMonths, m].sort((a, b) => a - b)
+                              : courseForm.availableDurationMonths.filter((x) => x !== m);
+                            setCourseForm({
+                              ...courseForm,
+                              availableDurationMonths: next.length > 0 ? next : [m],
+                              defaultDurationMonths:
+                                next.length > 0 && !next.includes(courseForm.defaultDurationMonths)
+                                  ? next[0]
+                                  : courseForm.defaultDurationMonths,
+                            });
+                          }}
+                          className="rounded border-slate-300 accent-[#6D28D9]"
+                        />
+                        <span>{m} Months</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
                   Description
@@ -1671,18 +2317,18 @@ export function CourseCatalogueView({
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setCourseModalOpen(false)}
-                  className={SECONDARY_BTN_CLASS}
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto justify-center`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingCourse}
-                  className={PRIMARY_BTN_CLASS}
+                  className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
                 >
                   {savingCourse ? 'Saving...' : editingCourse ? 'Save Course' : 'Add Course'}
                 </button>
@@ -1694,10 +2340,10 @@ export function CourseCatalogueView({
 
       {/* Modal: Quick Enroll Student */}
       {enrollTargetCourse && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <div>
+        <div className={MODAL_BACKDROP_CLASS}>
+          <div className={`${MODAL_PANEL_CLASS} max-w-md p-4 sm:p-6`}>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="min-w-0">
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   Enroll Student in {enrollTargetCourse.title}
                 </h3>
@@ -1708,7 +2354,8 @@ export function CourseCatalogueView({
               <button
                 type="button"
                 onClick={() => setEnrollTargetCourse(null)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                aria-label="Close modal"
+                className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 shrink-0`}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1742,7 +2389,7 @@ export function CourseCatalogueView({
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
                     Grade / Skill Level
@@ -1779,18 +2426,71 @@ export function CourseCatalogueView({
                   </select>
                 </div>
               </div>
-              <div className="flex justify-end gap-2">
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Duration (Months)
+                  </label>
+                  <select
+                    value={enrollDurationMonths}
+                    onChange={(e) => setEnrollDurationMonths(Number(e.target.value) || 3)}
+                    className={INPUT_CLASS}
+                  >
+                    {getCourseDurationConfig(enrollTargetCourse).availableDurationMonths.map(
+                      (m) => (
+                        <option key={m} value={m}>
+                          {m}m
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Start Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={enrollStartDateIso}
+                    onChange={(e) => setEnrollStartDateIso(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Sess / Wk
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={14}
+                    value={enrollSessionsPerWeek}
+                    onChange={(e) => setEnrollSessionsPerWeek(Math.max(1, Number(e.target.value) || 2))}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+              {isValidIsoDate(enrollStartDateIso) && (
+                <p className="text-[11px] font-mono text-[#6D28D9] dark:text-[#C4B5FD]">
+                  Auto-schedule preview: {enrollStartDateIso} -&gt;{' '}
+                  {addMonthsIso(enrollStartDateIso, enrollDurationMonths)} ({enrollDurationMonths}{' '}
+                  months · {enrollHoursPerWeek} hrs/wk)
+                </p>
+              )}
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setEnrollTargetCourse(null)}
-                  className={SECONDARY_BTN_CLASS}
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto justify-center`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={enrolling}
-                  className={PRIMARY_BTN_CLASS}
+                  className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
                 >
                   {enrolling ? 'Enrolling...' : 'Enroll & Assign Scheme'}
                 </button>
@@ -1802,10 +2502,10 @@ export function CourseCatalogueView({
 
       {/* Modal: Create / Edit Curriculum Template */}
       {tplModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-3xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl my-8">
-            <div className="flex items-center justify-between mb-4">
-              <div>
+        <div className={MODAL_BACKDROP_CLASS}>
+          <div className={`${MODAL_PANEL_CLASS} max-w-3xl p-4 sm:p-6`}>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="min-w-0">
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   {editingTpl ? 'Edit Curriculum Template' : 'Create Curriculum Template'}
                 </h3>
@@ -1818,7 +2518,8 @@ export function CourseCatalogueView({
               <button
                 type="button"
                 onClick={() => setTplModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                aria-label="Close modal"
+                className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 shrink-0`}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1948,6 +2649,9 @@ export function CourseCatalogueView({
                           homework: '',
                           assessmentTasks: '',
                           expectedOutcomes: '',
+                          topicKind: 'lesson',
+                          complexity: 'standard',
+                          estimatedHours: 2,
                         },
                       ])
                     }
@@ -2021,6 +2725,61 @@ export function CourseCatalogueView({
                           }
                           placeholder="Module Title"
                           className={`sm:col-span-2 ${INPUT_CLASS}`}
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <select
+                          value={topic.topicKind}
+                          onChange={(e) =>
+                            setTplTopics((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? { ...row, topicKind: e.target.value as CurriculumTopicKind }
+                                  : row
+                              )
+                            )
+                          }
+                          className={INPUT_CLASS}
+                        >
+                          <option value="lesson">Lesson</option>
+                          <option value="project">Practical Project</option>
+                          <option value="revision">Revision</option>
+                          <option value="assessment">Assessment</option>
+                        </select>
+                        <select
+                          value={topic.complexity}
+                          onChange={(e) =>
+                            setTplTopics((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? { ...row, complexity: e.target.value as TopicComplexity }
+                                  : row
+                              )
+                            )
+                          }
+                          className={INPUT_CLASS}
+                        >
+                          <option value="foundational">Foundational</option>
+                          <option value="standard">Standard</option>
+                          <option value="intensive">Intensive</option>
+                        </select>
+                        <input
+                          type="number"
+                          min={0.5}
+                          max={40}
+                          step="0.5"
+                          value={topic.estimatedHours}
+                          onChange={(e) =>
+                            setTplTopics((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? { ...row, estimatedHours: Number(e.target.value) || 2 }
+                                  : row
+                              )
+                            )
+                          }
+                          placeholder="Est. Hours"
+                          className={INPUT_CLASS}
                         />
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2100,18 +2859,18 @@ export function CourseCatalogueView({
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setTplModalOpen(false)}
-                  className={SECONDARY_BTN_CLASS}
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto justify-center`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingTpl}
-                  className={PRIMARY_BTN_CLASS}
+                  className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
                 >
                   {savingTpl ? 'Saving...' : editingTpl ? 'Update Template' : 'Save Template'}
                 </button>

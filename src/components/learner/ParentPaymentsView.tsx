@@ -188,13 +188,13 @@ export function ParentPaymentsView({
 
   return (
     <div className="space-y-6">
-      <div className={`${NAVY_PANEL_CLASS} p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4`}>
+      <div className={`${NAVY_PANEL_CLASS} p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4`}>
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#FDBA74] inline-flex items-center gap-1.5">
             <Wallet className="w-4 h-4 text-[#F97316]" />
             Family Billing &amp; Enrolment Ledger
           </p>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             Payments, Monthly Plans &amp; Receipts
           </h1>
           <p className="text-sm text-slate-300">
@@ -202,7 +202,7 @@ export function ParentPaymentsView({
           </p>
         </div>
 
-        <button type="button" onClick={onGoToEnrol} className={ACCENT_BTN_CLASS}>
+        <button type="button" onClick={onGoToEnrol} className={`${ACCENT_BTN_CLASS} w-full sm:w-auto`}>
           <Layers className="w-4 h-4" />
           Enrol Another Programme
         </button>
@@ -211,7 +211,7 @@ export function ParentPaymentsView({
       {activeBanner && (
         <div
           role={activeBanner.type === 'error' ? 'alert' : 'status'}
-          className={`p-4 rounded-xl border text-sm flex items-start justify-between gap-3 ${
+          className={`p-3.5 sm:p-4 rounded-xl border text-sm flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3 ${
             activeBanner.type === 'success'
               ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-200'
               : activeBanner.type === 'warning'
@@ -234,7 +234,7 @@ export function ParentPaymentsView({
                 setLocalBanner(null);
                 onDismissBanner();
               }}
-              className="text-xs font-semibold underline shrink-0"
+              className="text-xs font-semibold underline shrink-0 self-end sm:self-center min-h-[36px] px-1"
             >
               Dismiss
             </button>
@@ -251,12 +251,12 @@ export function ParentPaymentsView({
               activeFollowUpSession.currency
             )}
           </p>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
             <a
               href={activeFollowUpSession.authorizationUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={ACCENT_BTN_CLASS}
+              className={`${ACCENT_BTN_CLASS} w-full sm:w-auto`}
             >
               <ExternalLink className="w-4 h-4" />
               Open Gateway Checkout
@@ -265,7 +265,7 @@ export function ParentPaymentsView({
               type="button"
               disabled={verifyingRef === activeFollowUpSession.reference}
               onClick={() => void handleVerifyReference(activeFollowUpSession.reference)}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
             >
               <RefreshCw
                 className={`w-4 h-4 ${
@@ -281,7 +281,7 @@ export function ParentPaymentsView({
       {/* Payment & Enrolment Notifications */}
       {notifications.length > 0 && (
         <div className={`${CARD_CLASS} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Bell className="w-4 h-4 text-[#F97316]" />
               <h2 className="text-base font-bold text-[#172033] dark:text-white">
@@ -312,7 +312,7 @@ export function ParentPaymentsView({
                   <button
                     type="button"
                     onClick={() => void markPaymentNotificationRead(n.id)}
-                    className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline shrink-0"
+                    className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline shrink-0 self-start sm:self-center min-h-[36px] inline-flex items-center"
                   >
                     Mark as read
                   </button>
@@ -346,9 +346,9 @@ export function ParentPaymentsView({
                 agr.selectedPlanType !== 'one_time' &&
                 (agr.outstandingBalance === null || agr.outstandingBalance > 0);
               return (
-                <div key={agr.id} className={`${ELEVATED_CARD_CLASS} p-5 space-y-3`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
+                <div key={agr.id} className={`${ELEVATED_CARD_CLASS} p-4 sm:p-5 space-y-3`}>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
                       <p className="text-base font-bold text-[#172033] dark:text-white">
                         {agr.courseTitle}
                       </p>
@@ -358,7 +358,7 @@ export function ParentPaymentsView({
                       </p>
                     </div>
                     <span
-                      className={`px-2 py-0.5 text-[11px] font-semibold capitalize rounded-md border ${
+                      className={`px-2 py-0.5 text-[11px] font-semibold capitalize rounded-md border shrink-0 ${
                         agr.status === 'completed'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300'
                           : agr.status === 'past_due'
@@ -370,7 +370,7 @@ export function ParentPaymentsView({
                     </span>
                   </div>
 
-                  <div className={`${SUBTLE_SURFACE_CLASS} p-3 grid grid-cols-2 gap-2 text-xs`}>
+                  <div className={`${SUBTLE_SURFACE_CLASS} p-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 sm:gap-2 text-xs`}>
                     <div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         Locked Rate
@@ -406,7 +406,7 @@ export function ParentPaymentsView({
                         Next Payment Date
                       </p>
                       <p className="font-mono font-semibold text-[#6D28D9] dark:text-[#C4B5FD] flex items-center gap-1">
-                        <CalendarClock className="w-3.5 h-3.5" />
+                        <CalendarClock className="w-3.5 h-3.5 shrink-0" />
                         {agr.nextPaymentDateIso || 'None due'}
                       </p>
                     </div>
@@ -424,7 +424,7 @@ export function ParentPaymentsView({
                         type="button"
                         disabled={initiatingAgreementId === agr.id}
                         onClick={() => void handlePayInstalmentOrRetry(agr)}
-                        className={agr.status === 'past_due' ? ACCENT_BTN_CLASS : PRIMARY_BTN_CLASS}
+                        className={`${agr.status === 'past_due' ? ACCENT_BTN_CLASS : PRIMARY_BTN_CLASS} w-full sm:w-auto`}
                       >
                         <CreditCard className="w-4 h-4" />
                         {initiatingAgreementId === agr.id
@@ -444,7 +444,7 @@ export function ParentPaymentsView({
 
       {/* Transaction History & Printable Receipts */}
       <div className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2">
             <Receipt className="w-4 h-4 text-[#6D28D9]" />
             <h2 className="text-base font-bold text-[#172033] dark:text-white">
@@ -454,7 +454,8 @@ export function ParentPaymentsView({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className={FILTER_INPUT_CLASS}
+            aria-label="Filter transactions by status"
+            className={`${FILTER_INPUT_CLASS} w-full sm:w-auto`}
           >
             <option value="all">All Statuses</option>
             <option value="succeeded">Succeeded</option>
@@ -504,7 +505,7 @@ export function ParentPaymentsView({
                         {tx.status.replace(/_/g, ' ')}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
                       {tx.studentName} · Ref:{' '}
                       <span className="font-mono">{tx.reference}</span> ·{' '}
                       <span className="uppercase">{tx.provider}</span>
@@ -512,7 +513,7 @@ export function ParentPaymentsView({
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0">
                     <span className="text-sm font-bold font-mono text-[#172033] dark:text-white">
                       {formatProgrammeFee(tx.amount, tx.currency)}
                     </span>

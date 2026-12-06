@@ -80,9 +80,13 @@ import {
   getStudentInitials,
   getSubjectBadgeClass,
   getUnderstandingBadgeClass,
+  ICON_BTN_MOBILE_CLASS,
   INPUT_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
   PRIMARY_BTN_CLASS,
   SECONDARY_BTN_CLASS,
+  TAB_STRIP_CLASS,
 } from '../lib/uiTokens';
 import { ConfirmDialog } from './ConfirmDialog';
 import { HomeworkDetailModal } from './HomeworkDetailModal';
@@ -460,18 +464,18 @@ export function StudentProfileView({
 
         <div className={`${ELEVATED_CARD_CLASS} overflow-hidden`}>
           <div className="h-3 bg-gradient-to-r from-[#172033] via-[#6D28D9] to-[#F97316]" />
-          <div className="p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-            <div className="flex items-start sm:items-center gap-4">
+          <div className="p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+            <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
               <div
-                className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${getStudentAvatarGradient(
+                className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br ${getStudentAvatarGradient(
                   student.fullName
-                )} text-white text-lg font-bold flex items-center justify-center shrink-0 shadow-md`}
+                )} text-white text-base sm:text-lg font-bold flex items-center justify-center shrink-0 shadow-md`}
               >
                 {getStudentInitials(student.fullName)}
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight break-words">
                     {student.fullName}
                   </h1>
                   <span
@@ -505,35 +509,35 @@ export function StudentProfileView({
                   {student.school && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span>{student.school}</span>
+                      <span className="break-words">{student.school}</span>
                     </>
                   )}
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => setEditModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[38px] text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
               >
-                <Edit3 className="w-4 h-4" />
+                <Edit3 className="w-4 h-4 shrink-0" />
                 Edit Profile
               </button>
               <button
                 type="button"
                 onClick={() => void handleToggleArchive()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[38px] text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
               >
                 {student.status === StudentStatus.ACTIVE ? (
                   <>
-                    <Archive className="w-4 h-4" />
+                    <Archive className="w-4 h-4 shrink-0" />
                     Archive
                   </>
                 ) : (
                   <>
-                    <ArchiveRestore className="w-4 h-4" />
+                    <ArchiveRestore className="w-4 h-4 shrink-0" />
                     Restore
                   </>
                 )}
@@ -541,17 +545,17 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => onPlanLesson(student)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 border border-violet-200 dark:border-violet-500/30 hover:bg-violet-100 dark:hover:bg-violet-500/25 rounded-xl transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[38px] text-xs sm:text-sm font-medium text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 border border-violet-200 dark:border-violet-500/30 hover:bg-violet-100 dark:hover:bg-violet-500/25 rounded-xl transition-colors whitespace-nowrap"
               >
-                <CalendarClock className="w-4 h-4" />
+                <CalendarClock className="w-4 h-4 shrink-0" />
                 Plan Lesson
               </button>
               <button
                 type="button"
                 onClick={() => onStartClass(student)}
-                className={ACCENT_BTN_CLASS}
+                className={`${ACCENT_BTN_CLASS} w-full sm:w-auto`}
               >
-                <ClipboardCheck className="w-4 h-4" />
+                <ClipboardCheck className="w-4 h-4 shrink-0" />
                 Start Class
               </button>
             </div>
@@ -569,7 +573,7 @@ export function StudentProfileView({
       )}
 
       {/* Profile Tabs */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-x-auto shadow-xs">
+      <div className={TAB_STRIP_CLASS}>
         {(
           [
             { id: 'overview', label: 'Overview' },
@@ -603,7 +607,7 @@ export function StudentProfileView({
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`px-4 py-2 text-sm font-medium rounded-xl transition-all whitespace-nowrap shrink-0 ${
+            className={`px-3.5 sm:px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs sm:text-sm font-medium rounded-xl transition-all whitespace-nowrap shrink-0 ${
               tab === t.id
                 ? 'bg-[#6D28D9] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
@@ -617,7 +621,7 @@ export function StudentProfileView({
       {/* Tab Content */}
       {tab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className={`lg:col-span-8 ${CARD_CLASS} p-6 space-y-5`}>
+          <div className={`lg:col-span-8 ${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Student Information
@@ -720,7 +724,7 @@ export function StudentProfileView({
             )}
           </div>
 
-          <div className={`lg:col-span-4 ${CARD_CLASS} p-6 space-y-5`}>
+          <div className={`lg:col-span-4 ${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               Activity &amp; Progress
             </h2>
@@ -1104,7 +1108,7 @@ export function StudentProfileView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={handleSaveProgress}
-            className={`lg:col-span-7 ${CARD_CLASS} p-6 space-y-4`}
+            className={`lg:col-span-7 ${CARD_CLASS} p-4 sm:p-6 space-y-4`}
           >
             <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
@@ -1187,14 +1191,14 @@ export function StudentProfileView({
               <button
                 type="submit"
                 disabled={savingProgress}
-                className={PRIMARY_BTN_CLASS}
+                className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
               >
                 {savingProgress ? 'Saving...' : 'Save Progress'}
               </button>
             </div>
           </form>
 
-          <div className={`lg:col-span-5 ${CARD_CLASS} p-6 space-y-5`}>
+          <div className={`lg:col-span-5 ${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               Session Understanding Log
             </h2>
@@ -1303,9 +1307,9 @@ export function StudentProfileView({
 
           {/* Homework Assignments List */}
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
+            <div className="p-4 sm:px-5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#F97316]/12 dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#F97316]/12 dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center shrink-0">
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1318,7 +1322,7 @@ export function StudentProfileView({
                   setEditingHomework(null);
                   setHwModalOpen(true);
                 }}
-                className={PRIMARY_BTN_CLASS}
+                className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
               >
                 <Plus className="w-4 h-4" />
                 Assign Homework
@@ -1336,7 +1340,7 @@ export function StudentProfileView({
                   return (
                     <div
                       key={item.id}
-                      className="px-5 py-4 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      className="p-4 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -1412,7 +1416,7 @@ export function StudentProfileView({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+                      <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
                         <select
                           value={effectiveStatus}
                           onChange={(e) =>
@@ -1422,7 +1426,7 @@ export function StudentProfileView({
                             )
                           }
                           aria-label={`Update status for ${item.title}`}
-                          className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#6D28D9]"
+                          className="flex-1 min-[400px]:flex-initial px-3 py-2 min-h-[44px] sm:min-h-[34px] text-base sm:text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#6D28D9]"
                         >
                           <option value={HomeworkStatus.ASSIGNED}>Assigned</option>
                           <option value={HomeworkStatus.SUBMITTED}>Submitted</option>
@@ -1433,7 +1437,7 @@ export function StudentProfileView({
                         <button
                           type="button"
                           onClick={() => setDetailHomeworkId(item.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[34px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
                         >
                           <FileCheck className="w-3.5 h-3.5" />
                           Assess
@@ -1444,7 +1448,7 @@ export function StudentProfileView({
                             setEditingHomework(item);
                             setHwModalOpen(true);
                           }}
-                          className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg transition-colors"
+                          className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800`}
                           aria-label={`Edit ${item.title}`}
                         >
                           <Edit3 className="w-4 h-4" />
@@ -1452,7 +1456,7 @@ export function StudentProfileView({
                         <button
                           type="button"
                           onClick={() => setDeleteHwTarget(item)}
-                          className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors"
+                          className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30`}
                           aria-label={`Delete ${item.title}`}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1531,9 +1535,9 @@ export function StudentProfileView({
 
       {tab === 'monthly-reports' && (
         <div className={`${CARD_CLASS} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+          <div className="p-4 sm:px-5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                 <FileBarChart2 className="w-4 h-4" />
               </div>
               <div>
@@ -1549,7 +1553,7 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => onGenerateMonthlyReport(student)}
-                className={`${PRIMARY_BTN_CLASS} self-start sm:self-auto`}
+                className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
               >
                 <Sparkles className="w-4 h-4" />
                 Generate Monthly Report
@@ -1558,7 +1562,7 @@ export function StudentProfileView({
           </div>
 
           {studentMonthlyReports.length === 0 ? (
-            <div className="p-8 text-center">
+            <div className="p-6 sm:p-8 text-center">
               <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">
                 No monthly academic progress reports saved for {student.fullName} yet.
               </p>
@@ -1566,7 +1570,7 @@ export function StudentProfileView({
                 <button
                   type="button"
                   onClick={() => onGenerateMonthlyReport(student)}
-                  className={PRIMARY_BTN_CLASS}
+                  className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   <Sparkles className="w-4 h-4" />
                   Create First Monthly Report
@@ -1578,7 +1582,7 @@ export function StudentProfileView({
               {studentMonthlyReports.map((rep) => (
                 <div
                   key={rep.id}
-                  className="px-5 py-4 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                  className="p-4 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                 >
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1628,12 +1632,12 @@ export function StudentProfileView({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+                  <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
                     {onOpenMonthlyReport && (
                       <button
                         type="button"
                         onClick={() => onOpenMonthlyReport(rep)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[34px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
                       >
                         {rep.status === MonthlyReportStatus.DRAFT ? (
                           <>
@@ -1651,7 +1655,7 @@ export function StudentProfileView({
                     <button
                       type="button"
                       onClick={() => downloadMonthlyReportPdf(rep)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[34px] text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
                     >
                       <Download className="w-3.5 h-3.5" />
                       PDF
@@ -1659,7 +1663,7 @@ export function StudentProfileView({
                     <button
                       type="button"
                       onClick={() => setDeleteMrTarget(rep)}
-                      className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors"
+                      className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30`}
                       aria-label={`Delete ${rep.reportingMonthLabel} report`}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1675,9 +1679,9 @@ export function StudentProfileView({
       {tab === 'resources' && (
         <div className="space-y-6">
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+            <div className="p-4 sm:px-5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
@@ -1693,7 +1697,7 @@ export function StudentProfileView({
                 <button
                   type="button"
                   onClick={onOpenMiroSetup}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200/80 dark:border-indigo-500/30 rounded-xl transition-colors whitespace-nowrap"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200/80 dark:border-indigo-500/30 rounded-xl transition-colors whitespace-nowrap"
                 >
                   Manage Miro Boards
                 </button>
@@ -1731,7 +1735,7 @@ export function StudentProfileView({
                   return (
                     <div
                       key={board.id}
-                      className="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      className="p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -1778,7 +1782,7 @@ export function StudentProfileView({
                           href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[34px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap shrink-0"
                         >
                           Open Board
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -1792,9 +1796,9 @@ export function StudentProfileView({
           </div>
 
           <div className={`${CARD_CLASS} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
+          <div className="p-4 sm:px-5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
                 <FolderOpen className="w-4 h-4" />
               </div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1807,7 +1811,7 @@ export function StudentProfileView({
                 setResError(null);
                 setResModalOpen(true);
               }}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
             >
               <Plus className="w-4 h-4" />
               Add Resource
@@ -1823,7 +1827,7 @@ export function StudentProfileView({
               {studentResources.map((res) => (
                 <div
                   key={res.id}
-                  className="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                  className="p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1852,7 +1856,7 @@ export function StudentProfileView({
                         href={res.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-[34px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 rounded-lg transition-colors whitespace-nowrap"
                       >
                         Open Link
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -1861,7 +1865,7 @@ export function StudentProfileView({
                     <button
                       type="button"
                       onClick={() => setDeleteResTarget(res)}
-                      className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors"
+                      className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30`}
                       aria-label={`Delete ${res.title}`}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1928,16 +1932,17 @@ export function StudentProfileView({
 
       {/* Add Resource Modal */}
       {resModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
+        <div className={MODAL_BACKDROP_CLASS} role="dialog" aria-modal="true">
+          <div className={`${MODAL_PANEL_CLASS} max-w-md p-4 sm:p-6`}>
+            <div className="flex items-center justify-between gap-3 mb-4">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 Add Learning Resource
               </h3>
               <button
                 type="button"
                 onClick={() => setResModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 shrink-0`}
+                aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1962,7 +1967,7 @@ export function StudentProfileView({
                   className={INPUT_CLASS}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Subject
@@ -2020,18 +2025,18 @@ export function StudentProfileView({
                   className={INPUT_CLASS}
                 />
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setResModalOpen(false)}
-                  className={SECONDARY_BTN_CLASS}
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingRes}
-                  className={PRIMARY_BTN_CLASS}
+                  className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   {savingRes ? 'Saving...' : 'Save Resource'}
                 </button>
@@ -2073,11 +2078,11 @@ export function StudentProfileView({
 
       {/* Full Class Record Review Modal */}
       {viewingReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-4">
+        <div className={MODAL_BACKDROP_CLASS} role="dialog" aria-modal="true">
+          <div className={`${MODAL_PANEL_CLASS} max-w-2xl flex flex-col overflow-hidden`}>
+            <div className="p-4 sm:px-6 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
-                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white break-words">
                   {viewingReport.topic}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2">
@@ -2099,14 +2104,14 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => setViewingReport(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0"
+                className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 shrink-0`}
                 aria-label="Close class record"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 max-h-[70vh] overflow-y-auto space-y-5">
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
               {(
                 [
                   { label: 'Learning Objectives Covered', value: viewingReport.objectivesCovered },
@@ -2158,7 +2163,7 @@ export function StudentProfileView({
               ))}
             </div>
 
-            <div className="px-6 py-4 bg-slate-50 dark:bg-[#0E1629] border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+            <div className="p-4 sm:px-6 sm:py-4 bg-slate-50 dark:bg-[#0E1629] border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 shrink-0">
               {onOpenClassReport && (
                 <button
                   type="button"
@@ -2167,7 +2172,7 @@ export function StudentProfileView({
                     setViewingReport(null);
                     onOpenClassReport(target);
                   }}
-                  className={SECONDARY_BTN_CLASS}
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   <Edit3 className="w-4 h-4" />
                   Open in Class Documentation
@@ -2176,7 +2181,7 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => setViewingReport(null)}
-                className={PRIMARY_BTN_CLASS}
+                className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
               >
                 Close
               </button>
@@ -2187,13 +2192,13 @@ export function StudentProfileView({
 
       {/* Full Approved AI Report Viewer Modal */}
       {viewingAiReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white dark:bg-[#14192B] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl my-8 overflow-hidden">
-            <div className="px-6 py-4 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white border-b border-white/10 flex items-start justify-between gap-4">
+        <div className={MODAL_BACKDROP_CLASS} role="dialog" aria-modal="true">
+          <div className={`${MODAL_PANEL_CLASS} max-w-2xl flex flex-col overflow-hidden`}>
+            <div className="p-4 sm:px-6 sm:py-4 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white border-b border-white/10 flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#FB923C] shrink-0" />
-                  <h3 className="text-lg font-semibold text-white">
+                  <h3 className="text-base sm:text-lg font-semibold text-white break-words">
                     {viewingAiReport.lessonTopic}
                   </h3>
                 </div>
@@ -2216,14 +2221,14 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => setViewingAiReport(null)}
-                className="p-1 text-white/75 hover:text-white shrink-0"
+                className={`${ICON_BTN_MOBILE_CLASS} text-white/75 hover:text-white hover:bg-white/10 shrink-0`}
                 aria-label="Close approved AI report"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 max-h-[70vh] overflow-y-auto space-y-5">
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
               {(
                 [
                   {
@@ -2276,7 +2281,7 @@ export function StudentProfileView({
               ))}
             </div>
 
-            <div className="px-6 py-4 bg-slate-50 dark:bg-[#0E1629] border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+            <div className="p-4 sm:px-6 sm:py-4 bg-slate-50 dark:bg-[#0E1629] border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 shrink-0">
               {onOpenAiReport && (
                 <button
                   type="button"
@@ -2285,7 +2290,7 @@ export function StudentProfileView({
                     setViewingAiReport(null);
                     onOpenAiReport(target);
                   }}
-                  className={SECONDARY_BTN_CLASS}
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   <Edit3 className="w-4 h-4" />
                   Edit in Class Documentation
@@ -2294,7 +2299,7 @@ export function StudentProfileView({
               <button
                 type="button"
                 onClick={() => setViewingAiReport(null)}
-                className={PRIMARY_BTN_CLASS}
+                className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
               >
                 Close
               </button>

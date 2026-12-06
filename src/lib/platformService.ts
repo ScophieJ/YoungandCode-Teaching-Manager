@@ -15,7 +15,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import {
   fetchActiveAdminUidsBestEffort,
   sanitizeHttpUrl,
@@ -1645,19 +1645,78 @@ export interface LearnerWorkspaceCallbacks {
 
 export function subscribeLearnerWorkspace(
   learnerUid: string,
-  callbacks: LearnerWorkspaceCallbacks
+  callbacks: LearnerWorkspaceCallbacks,
+  linkedStudentIds?: string[]
 ): () => void {
+  let disposed = false;
+  let hasLoadedStudents = false;
+
+  const sortStudents = (list: Student[]): Student[] =>
+    list.sort((a, b) => a.fullName.localeCompare(b.fullName));
+
+  const recoverStudentsOnce = async (): Promise<Student[] | null> => {
+    try {
+      if (auth.currentUser) {
+        await auth.currentUser.getIdToken(true).catch(() => undefined);
+      }
+      if (disposed) return null;
+      const snap = await getDocs(
+        query(collection(db, 'students'), where('learnerAccessUids', 'array-contains', learnerUid))
+      );
+      return sortStudents(
+        snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Student, 'id'>) }))
+      );
+    } catch {
+      if (disposed || !linkedStudentIds || linkedStudentIds.length === 0) {
+        return null;
+      }
+      try {
+        const docs = await Promise.allSettled(
+          linkedStudentIds.map((sid) => getDoc(doc(db, 'students', sid)))
+        );
+        const recovered: Student[] = [];
+        let anySucceeded = false;
+        for (const res of docs) {
+          if (res.status === 'fulfilled') {
+            anySucceeded = true;
+            if (res.value.exists()) {
+              recovered.push({
+                id: res.value.id,
+                ...(res.value.data() as Omit<Student, 'id'>),
+              });
+            }
+          }
+        }
+        return anySucceeded ? sortStudents(recovered) : null;
+      } catch {
+        return null;
+      }
+    }
+  };
+
   const unsubStudents = onSnapshot(
     query(collection(db, 'students'), where('learnerAccessUids', 'array-contains', learnerUid)),
     (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<Student, 'id'>) }))
-        .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      hasLoadedStudents = true;
+      const list = sortStudents(
+        snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Student, 'id'>) }))
+      );
       callbacks.onStudents(list);
     },
     (error) => {
-      callbacks.onError('Unable to load your student profile(s).');
-      handleFirestoreError(error, OperationType.LIST, 'students');
+      void (async () => {
+        const recovered = await recoverStudentsOnce();
+        if (disposed) return;
+        if (recovered !== null) {
+          hasLoadedStudents = true;
+          callbacks.onStudents(recovered);
+          return;
+        }
+        if (!hasLoadedStudents) {
+          console.error('Learner students snapshot error:', error);
+          callbacks.onError('Unable to load your student profile(s).');
+        }
+      })();
     }
   );
 
@@ -1816,6 +1875,7 @@ export function subscribeLearnerWorkspace(
     : undefined;
 
   return () => {
+    disposed = true;
     unsubStudents();
     unsubPlans();
     unsubHomework();

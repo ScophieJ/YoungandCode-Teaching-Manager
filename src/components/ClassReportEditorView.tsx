@@ -44,6 +44,7 @@ import {
   getUnderstandingBadgeClass,
   INPUT_CLASS,
   PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
 } from '../lib/uiTokens';
 import { AiReportPanel } from './AiReportPanel';
 import { LessonActivityCapturePanel } from './LessonActivityCapturePanel';
@@ -447,10 +448,10 @@ export function ClassReportEditorView({
             Back to Class Documentation
           </button>
 
-          <div className={`${CARD_CLASS} p-6 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4`}>
+          <div className={`${CARD_CLASS} p-4 sm:p-6 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4`}>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
                   {report.topic}
                 </h1>
                 <span
@@ -502,7 +503,7 @@ export function ClassReportEditorView({
                     .getElementById('ai-report-section')
                     ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 border border-violet-200/80 dark:border-violet-500/30 rounded-xl transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-sm font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 border border-violet-200/80 dark:border-violet-500/30 rounded-xl transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Sparkles className="w-4 h-4" />
                 Generate AI Report
@@ -522,7 +523,7 @@ export function ClassReportEditorView({
               <button
                 type="button"
                 onClick={() => onDeleteRequest(report)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-xl transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-sm font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-xl transition-colors whitespace-nowrap"
               >
                 <Trash2 className="w-4 h-4" />
                 Delete
@@ -544,14 +545,14 @@ export function ClassReportEditorView({
               key={section.group}
               className={`${CARD_CLASS} overflow-hidden`}
             >
-              <div className="px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0E1629]">
+              <div className="px-4 sm:px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0E1629]">
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                   {section.group}
                 </h2>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {section.fields.map((f) => (
-                  <div key={f.label} className="p-6">
+                  <div key={f.label} className="p-4 sm:p-6">
                     <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
                       {f.label}
                     </h3>
@@ -636,10 +637,10 @@ export function ClassReportEditorView({
             : 'Back to Class Documentation'}
         </button>
 
-        <div className={`${CARD_CLASS} p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4`}>
-          <div>
+        <div className={`${CARD_CLASS} p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4`}>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
                 {report.studentName} · {form.subject}
               </h1>
               <span
@@ -650,14 +651,14 @@ export function ClassReportEditorView({
                 {formatClassStatusLabel(report.status)}
               </span>
             </div>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
               Document what was taught, student responses, struggles, homework, and next steps. You can save a draft at any time.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
             {report.status === ClassReportStatus.IN_PROGRESS && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-[#F3E8FF] dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 rounded-xl text-[#4C1D95] dark:text-[#DDD6FE]">
+              <div className="flex items-center gap-2 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 rounded-xl text-[#4C1D95] dark:text-[#DDD6FE]">
                 <Clock className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
                 <span className="font-mono tabular-nums text-sm font-semibold">
                   {formatTimer(elapsedSeconds)}
@@ -667,7 +668,7 @@ export function ClassReportEditorView({
             <button
               type="button"
               onClick={() => onDeleteRequest(report)}
-              className="px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-xl transition-colors"
+              className="px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-xl transition-colors"
             >
               {report.status === ClassReportStatus.COMPLETED ? 'Delete Record' : 'Discard'}
             </button>
@@ -699,7 +700,7 @@ export function ClassReportEditorView({
         className="space-y-6"
       >
         {/* 1. Session Details */}
-        <section className={`${CARD_CLASS} p-6 space-y-4`}>
+        <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
           <div className="border-b border-slate-100 dark:border-slate-800 pb-3.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
@@ -862,7 +863,7 @@ export function ClassReportEditorView({
         />
 
         {/* 2. Instruction & Lesson Coverage */}
-        <section className={`${CARD_CLASS} p-6 space-y-5`}>
+        <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
           <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3.5">
             <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
               <BookOpen className="w-4 h-4" />
@@ -974,7 +975,7 @@ export function ClassReportEditorView({
         </section>
 
         {/* 3. Student Engagement & Understanding */}
-        <section className={`${CARD_CLASS} p-6 space-y-5`}>
+        <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
           <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3.5">
             <div className="w-8 h-8 rounded-lg bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center">
               <MessageSquare className="w-4 h-4" />
@@ -1064,7 +1065,7 @@ export function ClassReportEditorView({
         </section>
 
         {/* 4. Follow-Up & Teacher Reflection */}
-        <section className={`${CARD_CLASS} p-6 space-y-5`}>
+        <section className={`${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
           <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3.5">
             <div className="w-8 h-8 rounded-lg bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center">
               <Compass className="w-4 h-4" />
@@ -1149,7 +1150,7 @@ export function ClassReportEditorView({
         </section>
 
         {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 pt-1">
           <button
             type="button"
             disabled={savingDraft || savingComplete}
@@ -1161,17 +1162,17 @@ export function ClassReportEditorView({
                 onBack();
               }
             }}
-            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
+            className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto justify-center`}
           >
             Back
           </button>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               disabled={savingDraft || savingComplete}
               onClick={() => void handlePersist(ClassReportStatus.DRAFT)}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25 rounded-xl transition-colors disabled:opacity-60"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] text-sm font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25 rounded-xl transition-colors disabled:opacity-60"
             >
               {report.status === ClassReportStatus.COMPLETED ? (
                 <FileText className="w-4 h-4" />
@@ -1184,7 +1185,7 @@ export function ClassReportEditorView({
             <button
               type="submit"
               disabled={savingDraft || savingComplete}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
             >
               <CheckCircle2 className="w-4 h-4" />
               {savingComplete

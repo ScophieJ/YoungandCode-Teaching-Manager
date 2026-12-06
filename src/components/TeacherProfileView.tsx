@@ -98,7 +98,7 @@ export function TeacherProfileView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             {isAdmin ? 'Administrator Profile & Settings' : 'Teacher Profile & Settings'}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
@@ -106,12 +106,12 @@ export function TeacherProfileView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-col min-[380px]:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
           {(isAdmin || isOwner) && onOpenAdminConsole && (
             <button
               type="button"
               onClick={onOpenAdminConsole}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 hover:bg-[#EDE9FE] dark:hover:bg-[#6D28D9]/30 rounded-xl transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] sm:min-h-[38px] text-sm font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 border border-[#6D28D9]/25 hover:bg-[#EDE9FE] dark:hover:bg-[#6D28D9]/30 rounded-xl transition-colors"
             >
               <ShieldCheck className="w-4 h-4" />
               Open Admin Console
@@ -121,7 +121,7 @@ export function TeacherProfileView({
             <button
               type="button"
               onClick={onOpenOwnerConsole}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25 rounded-xl transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] sm:min-h-[38px] text-sm font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25 rounded-xl transition-colors"
             >
               <Crown className="w-4 h-4" />
               Open Owner Console
@@ -133,7 +133,7 @@ export function TeacherProfileView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form
           onSubmit={handleSave}
-          className={`lg:col-span-7 ${CARD_CLASS} p-6 space-y-4`}
+          className={`lg:col-span-7 ${CARD_CLASS} p-4 sm:p-6 space-y-4`}
         >
           <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
@@ -247,7 +247,7 @@ export function TeacherProfileView({
             <button
               type="submit"
               disabled={saving}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
             >
               <Save className="w-4 h-4" />
               {saving ? 'Saving...' : 'Save Profile'}
@@ -255,7 +255,7 @@ export function TeacherProfileView({
           </div>
         </form>
 
-        <div className={`lg:col-span-5 ${CARD_CLASS} p-6 space-y-5`}>
+        <div className={`lg:col-span-5 ${CARD_CLASS} p-4 sm:p-6 space-y-5`}>
           <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/18 text-[#EA580C] dark:text-[#FDBA74] flex items-center justify-center">
               <ShieldCheck className="w-4 h-4" />

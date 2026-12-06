@@ -68,7 +68,7 @@ export function AuthGate() {
   )}/authentication/settings`;
 
   return (
-    <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] relative overflow-hidden flex flex-col items-center justify-center p-6 transition-colors">
+    <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] relative overflow-hidden flex flex-col items-center justify-center p-3.5 sm:p-6 transition-colors">
       {/* Subtle decorative ambient gradients */}
       <div
         aria-hidden="true"
@@ -79,17 +79,17 @@ export function AuthGate() {
         className="pointer-events-none absolute -bottom-28 -right-28 w-96 h-96 rounded-full bg-[#F97316]/12 dark:bg-[#F97316]/10 blur-3xl"
       />
 
-      <div className="absolute top-5 right-5 z-10">
+      <div className="w-full max-w-md flex justify-end mb-3 sm:mb-0 sm:absolute sm:top-5 sm:right-5 sm:w-auto z-10">
         <ThemeToggle variant="compact" />
       </div>
 
       <div className="relative z-10 w-full max-w-md bg-white dark:bg-[#14192B] border border-[#6D28D9]/12 dark:border-white/10 rounded-2xl shadow-xl shadow-[#6D28D9]/10 dark:shadow-black/40 overflow-hidden">
-        <div className="px-8 py-6 bg-gradient-to-br from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white">
+        <div className="px-5 py-4 sm:px-8 sm:py-6 bg-gradient-to-br from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-white/15 backdrop-blur-xs border border-white/20 text-white flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-xl font-bold tracking-tight text-white">
                 ZetaHub <sup className="text-[11px] font-semibold text-[#FDBA74]">acad</sup>
               </h1>
@@ -100,16 +100,16 @@ export function AuthGate() {
           </div>
         </div>
 
-        <div className="p-8">
-          <h2 className="text-2xl font-bold text-[#172033] dark:text-white tracking-tight mb-2">
+        <div className="p-5 sm:p-8">
+          <h2 className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight mb-2">
             Private Teacher Workspace
           </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-5 sm:mb-6">
             Sign in to manage students, structured lesson plans, class documentation,
             AI-assisted reports, and homework.
           </p>
 
-          <div className="grid grid-cols-2 gap-2.5 mb-6 text-xs">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 mb-5 sm:mb-6 text-xs">
             <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/15 text-[#4C1D95] dark:text-[#DDD6FE] border border-[#6D28D9]/15 dark:border-[#A78BFA]/20">
               <Users className="w-4 h-4 shrink-0" />
               <span className="font-medium">Student Profiles</span>

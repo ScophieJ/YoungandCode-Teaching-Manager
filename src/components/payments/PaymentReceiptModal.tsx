@@ -5,7 +5,9 @@ import {
   type PaymentTransaction,
 } from '../../types/teaching';
 import {
-  CARD_CLASS,
+  ICON_BTN_MOBILE_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
   PRIMARY_BTN_CLASS,
   SECONDARY_BTN_CLASS,
 } from '../../lib/uiTokens';
@@ -105,35 +107,35 @@ export function PaymentReceiptModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#172033]/65 backdrop-blur-sm flex items-center justify-center p-4"
+      className={MODAL_BACKDROP_CLASS}
       role="dialog"
       aria-modal="true"
       aria-label="Payment Receipt"
     >
-      <div className={`${CARD_CLASS} w-full max-w-2xl overflow-hidden shadow-2xl`}>
-        <div className="bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white px-6 py-5 flex items-start justify-between gap-4">
-          <div>
+      <div className={`${MODAL_PANEL_CLASS} max-w-2xl`}>
+        <div className="bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white px-4 py-4 sm:px-6 sm:py-5 flex items-start justify-between gap-3">
+          <div className="min-w-0">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-purple-200">
-              <ShieldCheck className="w-4 h-4 text-[#F97316]" />
+              <ShieldCheck className="w-4 h-4 text-[#F97316] shrink-0" />
               Official Payment Receipt
             </div>
-            <h3 className="text-xl font-bold mt-1">{platformName}</h3>
-            <p className="text-xs text-purple-100 mt-0.5 font-mono">
+            <h3 className="text-lg sm:text-xl font-bold mt-1">{platformName}</h3>
+            <p className="text-xs text-purple-100 mt-0.5 font-mono break-all">
               Receipt {displayReceiptNo} · Ref {transaction.reference}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="no-print p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+            className={`no-print ${ICON_BTN_MOBILE_CLASS} bg-white/10 hover:bg-white/20 text-white shrink-0`}
             aria-label="Close receipt"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-white/10">
+        <div className="p-4 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200 dark:border-white/10">
             <div>
               <p className="text-xs uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">
                 Amount
@@ -152,7 +154,7 @@ export function PaymentReceiptModal({
                 </p>
               )}
             </div>
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <span
                 className={`inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold uppercase ${
                   transaction.status === 'succeeded'
@@ -179,7 +181,7 @@ export function PaymentReceiptModal({
               <dd className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
                 {transaction.parentName}
               </dd>
-              <dd className="text-xs text-slate-500 dark:text-slate-400">
+              <dd className="text-xs text-slate-500 dark:text-slate-400 break-all">
                 {transaction.parentEmail}
               </dd>
             </div>
@@ -239,11 +241,11 @@ export function PaymentReceiptModal({
             </div>
           )}
 
-          <div className="no-print flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-white/10">
+          <div className="no-print flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-white/10">
             <button
               type="button"
               onClick={() => window.print()}
-              className={SECONDARY_BTN_CLASS}
+              className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
             >
               <Printer className="w-4 h-4" />
               Print Receipt
@@ -251,7 +253,7 @@ export function PaymentReceiptModal({
             <button
               type="button"
               onClick={handleDownloadPdf}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
             >
               <Download className="w-4 h-4" />
               Download PDF

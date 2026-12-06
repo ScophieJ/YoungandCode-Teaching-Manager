@@ -106,6 +106,16 @@ html.dark {
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .zeta-card-elevated {
   background-color: #FFFFFF;
   border-radius: 1rem;

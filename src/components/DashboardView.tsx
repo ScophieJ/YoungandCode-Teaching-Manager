@@ -416,7 +416,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={() => onNavigate('class-sessions')}
-            className={`${PRIMARY_BTN_CLASS} self-start sm:self-center`}
+            className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto sm:self-center`}
           >
             Open Class Session
             <ArrowRight className="w-4 h-4" />
@@ -427,9 +427,9 @@ export function DashboardView({
       {/* Navigation Shortcuts to Main Features (Privacy-First: No numerical KPIs) */}
       {featureShortcuts.length > 0 && (
         <section aria-label="Workspace navigation" className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
+              <Sparkles className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0" />
               <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300">
                 Workspace Modules
               </h2>
@@ -478,12 +478,12 @@ export function DashboardView({
           {/* Upcoming Lessons */}
           {canLessonPlans && (
             <section className={`${CARD_CLASS} overflow-hidden`}>
-              <div className="px-5 py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
+              <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
                     <CalendarClock className="w-4 h-4" />
                   </div>
-                  <h2 className="text-base font-bold text-[#172033] dark:text-white">
+                  <h2 className="text-base font-bold text-[#172033] dark:text-white truncate">
                     Upcoming Lessons
                   </h2>
                 </div>
@@ -520,7 +520,7 @@ export function DashboardView({
                   {upcomingLessons.map((plan) => (
                     <div
                       key={plan.id}
-                      className="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-[#F8F7FC] dark:hover:bg-white/[0.03] transition-colors"
+                      className="px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-[#F8F7FC] dark:hover:bg-white/[0.03] transition-colors"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -569,7 +569,7 @@ export function DashboardView({
                         <button
                           type="button"
                           onClick={() => onStartClassFromPlan(plan)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[36px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[42px] sm:min-h-[36px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl transition-colors whitespace-nowrap shrink-0 w-full sm:w-auto sm:self-center"
                         >
                           Start Class
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -789,12 +789,12 @@ export function DashboardView({
           {/* Homework Tasks (Clean bucket switcher without numeric counts) */}
           {canHomework && (
             <section className={`${CARD_CLASS} overflow-hidden`}>
-              <div className="px-5 py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center">
+              <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center shrink-0">
                     <CheckSquare className="w-4 h-4" />
                   </div>
-                  <h2 className="text-base font-bold text-[#172033] dark:text-white">
+                  <h2 className="text-base font-bold text-[#172033] dark:text-white truncate">
                     Homework Tasks
                   </h2>
                 </div>
@@ -848,7 +848,7 @@ export function DashboardView({
                       key={bucket.id}
                       type="button"
                       onClick={() => setHwBucket(bucket.id)}
-                      className={`flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[38px] rounded-xl border transition-all ${
+                      className={`flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[44px] sm:min-h-[38px] rounded-xl border transition-all ${
                         active
                           ? 'bg-white dark:bg-[#171E35] border-[#6D28D9]/35 dark:border-[#A78BFA]/45 shadow-xs text-[#172033] dark:text-white'
                           : 'bg-transparent border-transparent text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/5'
@@ -894,7 +894,7 @@ export function DashboardView({
                       return (
                         <div
                           key={item.id}
-                          className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F8F7FC] dark:hover:bg-white/[0.03] transition-colors"
+                          className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 hover:bg-[#F8F7FC] dark:hover:bg-white/[0.03] transition-colors"
                         >
                           <button
                             type="button"
@@ -929,14 +929,14 @@ export function DashboardView({
                               </span>
                             </p>
                           </button>
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
                             {effectiveStatus === 'assigned' || effectiveStatus === 'overdue' ? (
                               <button
                                 type="button"
                                 onClick={() =>
                                   void onQuickHomeworkStatus(item, HomeworkStatus.SUBMITTED)
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200 bg-[#F3E8FF]/80 dark:bg-white/8 hover:bg-[#F3E8FF] rounded-lg transition-colors whitespace-nowrap"
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 min-h-[40px] sm:min-h-0 text-xs font-semibold text-[#172033] dark:text-slate-200 bg-[#F3E8FF]/80 dark:bg-white/8 hover:bg-[#F3E8FF] rounded-lg transition-colors whitespace-nowrap"
                               >
                                 <FileCheck className="w-3.5 h-3.5 text-[#6D28D9] dark:text-[#C4B5FD]" />
                                 Submitted
@@ -947,7 +947,7 @@ export function DashboardView({
                                 onClick={() =>
                                   void onQuickHomeworkStatus(item, HomeworkStatus.COMPLETED)
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-500/20 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap"
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 min-h-[40px] sm:min-h-0 text-xs font-semibold text-emerald-700 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-500/20 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 Complete
@@ -958,7 +958,7 @@ export function DashboardView({
                       );
                     })}
                   </div>
-                  <div className="px-5 py-2.5 bg-[#F8F7FC] dark:bg-[#0F1526] border-t border-[#6D28D9]/10 dark:border-white/8 flex items-center justify-between text-xs">
+                  <div className="px-4 sm:px-5 py-2.5 bg-[#F8F7FC] dark:bg-[#0F1526] border-t border-[#6D28D9]/10 dark:border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="text-slate-500 dark:text-slate-400">
                       Click any assignment to review or grade
                     </span>
@@ -975,7 +975,7 @@ export function DashboardView({
                           onOpenHomeworkFilter({ status: 'all' });
                         }
                       }}
-                      className="font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1"
+                      className="font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1 min-h-[36px] sm:min-h-0"
                     >
                       Open filtered view
                       <ArrowRight className="w-3 h-3" />
@@ -991,12 +991,12 @@ export function DashboardView({
       {/* Quick Student Access Strip (No per-student numerical class/homework totals) */}
       {canStudents && (
         <section className={`${NAVY_PANEL_CLASS} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#6D28D9] text-white flex items-center justify-center">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-[#6D28D9] text-white flex items-center justify-center shrink-0">
                 <GraduationCap className="w-4 h-4" />
               </div>
-              <h2 className="text-base font-bold text-white">
+              <h2 className="text-base font-bold text-white truncate">
                 Student Profiles Quick Access
               </h2>
             </div>

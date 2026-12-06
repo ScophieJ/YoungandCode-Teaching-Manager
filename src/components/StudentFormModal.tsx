@@ -1,17 +1,39 @@
-import { useEffect, useState } from 'react';
-import { UserPlus, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarClock, Sparkles, UserPlus, X } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
   CurriculumFrameworkId,
+  StudentStatus,
   Subject,
+  type CatalogCourse,
+  type CurriculumTemplate,
   type PlatformSettings,
   type Student,
   type StudentEnrollment,
 } from '../types/teaching';
-import { ACADEMIC_GRADES, CURRICULUM_FRAMEWORKS, inferNormalizedGrade } from '../lib/courseCatalogueData';
-import { flagStudentEnrollmentsForGradeChange } from '../lib/curriculumService';
-import { createStudent, updateStudent } from '../lib/firestoreService';
-import { INPUT_CLASS, PRIMARY_BTN_CLASS, SECONDARY_BTN_CLASS } from '../lib/uiTokens';
+import {
+  ACADEMIC_GRADES,
+  CURRICULUM_FRAMEWORKS,
+  TECH_SKILL_LEVELS,
+  getCourseDurationConfig,
+  inferNormalizedGrade,
+} from '../lib/courseCatalogueData';
+import { addMonthsIso, weeksForDurationMonths } from '../lib/curriculumGenerator';
+import {
+  enrollStudentInCourse,
+  findMatchingCurriculumTemplate,
+  flagStudentEnrollmentsForGradeChange,
+} from '../lib/curriculumService';
+import { createStudent, todayIsoDate, updateStudent } from '../lib/firestoreService';
+import {
+  ICON_BTN_MOBILE_CLASS,
+  INPUT_CLASS,
+  LAVENDER_PANEL_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
+  PRIMARY_BTN_CLASS,
+  SECONDARY_BTN_CLASS,
+} from '../lib/uiTokens';
 
 interface StudentFormModalProps {
   open: boolean;
@@ -19,6 +41,8 @@ interface StudentFormModalProps {
   student: Student | null;
   platformSettings?: PlatformSettings;
   studentEnrollments?: StudentEnrollment[];
+  courses?: CatalogCourse[];
+  templates?: CurriculumTemplate[];
   onClose: () => void;
 }
 
@@ -32,6 +56,11 @@ interface StudentFormState {
   subjects: Subject[];
   guardianName: string;
   teachingNotes: string;
+  initialCourseId: string;
+  initialGradeOrLevel: string;
+  initialDurationMonths: number;
+  initialStartDateIso: string;
+  initialSessionsPerWeek: number;
 }
 
 const EMPTY_FORM: StudentFormState = {
@@ -44,6 +73,11 @@ const EMPTY_FORM: StudentFormState = {
   subjects: [Subject.TECHNOLOGY],
   guardianName: '',
   teachingNotes: '',
+  initialCourseId: '',
+  initialGradeOrLevel: 'Beginner',
+  initialDurationMonths: 3,
+  initialStartDateIso: todayIsoDate(),
+  initialSessionsPerWeek: 2,
 };
 
 export function StudentFormModal({
@@ -52,16 +86,24 @@ export function StudentFormModal({
   student,
   platformSettings,
   studentEnrollments = [],
+  courses = [],
+  templates = [],
   onClose,
 }: StudentFormModalProps) {
   const [form, setForm] = useState<StudentFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const activeCourses = useMemo(
+    () => courses.filter((c) => c.isActive),
+    [courses]
+  );
+
   useEffect(() => {
     if (!open) return;
     if (student) {
       setForm({
+        ...EMPTY_FORM,
         fullName: student.fullName,
         age: student.age ?? '',
         grade: student.grade ?? '',
@@ -73,10 +115,37 @@ export function StudentFormModal({
         teachingNotes: student.teachingNotes ?? '',
       });
     } else {
-      setForm(EMPTY_FORM);
+      setForm({
+        ...EMPTY_FORM,
+        initialStartDateIso: todayIsoDate(),
+      });
     }
     setFormError(null);
   }, [open, student]);
+
+  const selectedInitialCourse = useMemo(
+    () => activeCourses.find((c) => c.id === form.initialCourseId) ?? null,
+    [activeCourses, form.initialCourseId]
+  );
+
+  const initialCourseConfig = useMemo(
+    () => getCourseDurationConfig(selectedInitialCourse ?? undefined),
+    [selectedInitialCourse]
+  );
+
+  const initialTemplatePreview = useMemo(() => {
+    if (!selectedInitialCourse) return null;
+    const fw =
+      form.curriculumFrameworkId ||
+      platformSettings?.defaultCurriculumFrameworkId ||
+      CurriculumFrameworkId.NG_NERDC;
+    return findMatchingCurriculumTemplate(
+      templates,
+      selectedInitialCourse.id,
+      form.initialGradeOrLevel || (selectedInitialCourse.division === 'technology' ? 'Beginner' : 'Primary 5'),
+      fw as CurriculumFrameworkId
+    );
+  }, [selectedInitialCourse, templates, form.curriculumFrameworkId, form.initialGradeOrLevel, platformSettings]);
 
   if (!open) return null;
 
@@ -144,7 +213,7 @@ export function StudentFormModal({
           });
         }
       } else {
-        await createStudent(teacherId, {
+        const createdStudentId = await createStudent(teacherId, {
           fullName: form.fullName,
           age: form.age,
           grade: form.grade,
@@ -155,6 +224,45 @@ export function StudentFormModal({
           guardianName: form.guardianName,
           teachingNotes: form.teachingNotes,
         });
+
+        if (selectedInitialCourse) {
+          const fw =
+            resolvedFramework ??
+            platformSettings?.defaultCurriculumFrameworkId ??
+            CurriculumFrameworkId.NG_NERDC;
+          const level =
+            form.initialGradeOrLevel ||
+            (selectedInitialCourse.division === 'technology'
+              ? selectedInitialCourse.applicableLevels[0] || 'Beginner'
+              : resolvedEducationLevel || selectedInitialCourse.applicableLevels[0] || 'Primary 5');
+          const syntheticStudent: Student = {
+            id: createdStudentId,
+            teacherId,
+            fullName: form.fullName.trim(),
+            subjects: form.subjects,
+            age: form.age.trim(),
+            grade: form.grade.trim(),
+            educationLevel: resolvedEducationLevel,
+            curriculumFrameworkId: fw,
+            school: form.school.trim(),
+            guardianName: form.guardianName.trim(),
+            teachingNotes: form.teachingNotes.trim(),
+            status: StudentStatus.ACTIVE,
+          };
+          await enrollStudentInCourse({
+            staffUid: teacherId,
+            student: syntheticStudent,
+            course: selectedInitialCourse,
+            gradeOrLevel: level,
+            frameworkId: fw,
+            templates,
+            existingEnrollments: [],
+            durationMonths: form.initialDurationMonths,
+            startDateIso: form.initialStartDateIso,
+            sessionsPerWeek: form.initialSessionsPerWeek,
+            hoursPerWeek: initialCourseConfig.expectedHoursPerWeek,
+          });
+        }
       }
       onClose();
     } catch (err) {
@@ -166,20 +274,20 @@ export function StudentFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto"
+      className={MODAL_BACKDROP_CLASS}
       role="dialog"
       aria-modal="true"
       aria-labelledby="student-modal-title"
     >
-      <div className="w-full max-w-lg bg-white dark:bg-[#14192B] border border-[#6D28D9]/15 dark:border-white/10 rounded-2xl p-6 shadow-xl my-8">
-        <div className="flex items-center justify-between gap-4 mb-5">
-          <div className="flex items-center gap-3">
+      <div className={`${MODAL_PANEL_CLASS} max-w-lg p-4 sm:p-6`}>
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
               <UserPlus className="w-4 h-4" />
             </div>
             <h2
               id="student-modal-title"
-              className="text-lg font-semibold text-[#172033] dark:text-white"
+              className="text-lg font-semibold text-[#172033] dark:text-white truncate"
             >
               {student ? `Edit ${student.fullName}` : 'Add New Student'}
             </h2>
@@ -188,7 +296,7 @@ export function StudentFormModal({
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg"
+            className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 shrink-0`}
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -397,6 +505,141 @@ export function StudentFormModal({
             </div>
           </div>
 
+          {!student && activeCourses.length > 0 && (
+            <div className={`${LAVENDER_PANEL_CLASS} p-3.5 sm:p-4 space-y-3`}>
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#4C1D95] dark:text-[#DDD6FE]">
+                <Sparkles className="w-3.5 h-3.5 text-[#6D28D9]" />
+                Initial Course &amp; Auto-Generated Curriculum (Optional)
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Enrol Immediately in Course
+                </label>
+                <select
+                  value={form.initialCourseId}
+                  onChange={(e) => {
+                    const cid = e.target.value;
+                    const courseObj = activeCourses.find((c) => c.id === cid);
+                    const cfg = getCourseDurationConfig(courseObj);
+                    setForm((prev) => ({
+                      ...prev,
+                      initialCourseId: cid,
+                      initialDurationMonths: cfg.defaultDurationMonths,
+                      initialSessionsPerWeek: cfg.recommendedSessionsPerWeek,
+                      initialGradeOrLevel:
+                        courseObj?.division === 'technology'
+                          ? courseObj.applicableLevels[0] || 'Beginner'
+                          : prev.educationLevel || inferNormalizedGrade(prev.grade) || courseObj?.applicableLevels[0] || 'Primary 5',
+                      subjects: courseObj
+                        ? Array.from(new Set([...prev.subjects, courseObj.legacySubject]))
+                        : prev.subjects,
+                    }));
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">Assign later in Student Profile</option>
+                  {activeCourses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title} ({c.division === 'technology' ? 'Technology' : 'Academic'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {selectedInitialCourse && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Level / Grade
+                    </label>
+                    <select
+                      value={form.initialGradeOrLevel}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, initialGradeOrLevel: e.target.value }))
+                      }
+                      className={INPUT_CLASS}
+                    >
+                      {(selectedInitialCourse.division === 'technology'
+                        ? TECH_SKILL_LEVELS
+                        : ACADEMIC_GRADES
+                      )
+                        .filter((lvl) => selectedInitialCourse.applicableLevels.includes(lvl))
+                        .map((lvl) => (
+                          <option key={lvl} value={lvl}>
+                            {lvl}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Learning Duration
+                    </label>
+                    <select
+                      value={form.initialDurationMonths}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          initialDurationMonths: Number(e.target.value),
+                        }))
+                      }
+                      className={INPUT_CLASS}
+                    >
+                      {initialCourseConfig.availableDurationMonths.map((m) => (
+                        <option key={m} value={m}>
+                          {m} Months ({weeksForDurationMonths(m)} weeks)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Start Date
+                    </label>
+                    <input
+                      type="date"
+                      value={form.initialStartDateIso}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, initialStartDateIso: e.target.value }))
+                      }
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Sessions / Week
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={7}
+                      value={form.initialSessionsPerWeek}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          initialSessionsPerWeek: Math.max(1, Math.min(7, Number(e.target.value) || 2)),
+                        }))
+                      }
+                      className={`${INPUT_CLASS} font-mono tabular-nums`}
+                    />
+                  </div>
+                  <div className="sm:col-span-2 text-[11px] text-[#4C1D95] dark:text-[#DDD6FE] flex items-center gap-1.5">
+                    <CalendarClock className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      Expected completion:{' '}
+                      <strong className="font-mono">
+                        {addMonthsIso(form.initialStartDateIso || todayIsoDate(), form.initialDurationMonths)}
+                      </strong>
+                      {initialTemplatePreview?.template
+                        ? ` · Will auto-generate from "${initialTemplatePreview.template.courseTitle}" template.`
+                        : ' · No matching template yet; staff can attach template later.'}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <label
               htmlFor="student-notes"
@@ -415,19 +658,19 @@ export function StudentFormModal({
             />
           </div>
 
-          <div className="pt-2 flex items-center justify-end gap-3">
+          <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className={SECONDARY_BTN_CLASS}
+              className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
             >
               {saving ? 'Saving...' : student ? 'Save Changes' : 'Create Student'}
             </button>

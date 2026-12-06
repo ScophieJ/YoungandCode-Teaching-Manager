@@ -192,7 +192,7 @@ export function LearnerProfileView({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
           Profile &amp; Account Settings
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
@@ -202,7 +202,7 @@ export function LearnerProfileView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Account Settings Form */}
-        <form onSubmit={handleSaveProfile} className={`lg:col-span-7 ${CARD_CLASS} p-6 space-y-4`}>
+        <form onSubmit={handleSaveProfile} className={`lg:col-span-7 ${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
           <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
             <UserIcon className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
             <h2 className="text-base font-bold text-[#172033] dark:text-white">
@@ -301,36 +301,36 @@ export function LearnerProfileView({
             />
           </div>
 
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
               Notification Preferences
             </p>
-            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 min-h-[38px] sm:min-h-0 py-1 cursor-pointer">
               <input
                 type="checkbox"
                 checked={homeworkAlerts}
                 onChange={(e) => setHomeworkAlerts(e.target.checked)}
-                className="rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
+                className="w-4 h-4 shrink-0 rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
               />
-              Homework reminders and feedback alerts
+              <span>Homework reminders and feedback alerts</span>
             </label>
-            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 min-h-[38px] sm:min-h-0 py-1 cursor-pointer">
               <input
                 type="checkbox"
                 checked={reportAlerts}
                 onChange={(e) => setReportAlerts(e.target.checked)}
-                className="rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
+                className="w-4 h-4 shrink-0 rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
               />
-              Approved class &amp; monthly report notifications
+              <span>Approved class &amp; monthly report notifications</span>
             </label>
-            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+            <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 min-h-[38px] sm:min-h-0 py-1 cursor-pointer">
               <input
                 type="checkbox"
                 checked={announcementAlerts}
                 onChange={(e) => setAnnouncementAlerts(e.target.checked)}
-                className="rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
+                className="w-4 h-4 shrink-0 rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
               />
-              Instructor announcements &amp; schedule changes
+              <span>Instructor announcements &amp; schedule changes</span>
             </label>
           </div>
 
@@ -338,7 +338,7 @@ export function LearnerProfileView({
             <button
               type="submit"
               disabled={savingProfile}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
             >
               <Save className="w-4 h-4" />
               {savingProfile ? 'Saving...' : 'Save Settings'}
@@ -348,7 +348,7 @@ export function LearnerProfileView({
 
         {/* Linked Students & Link Management */}
         <div className="lg:col-span-5 space-y-6">
-          <div className={`${CARD_CLASS} p-6 space-y-4`}>
+          <div className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -432,7 +432,7 @@ export function LearnerProfileView({
                     type="button"
                     disabled={issuingChildCode}
                     onClick={() => void handleIssueChildCode()}
-                    className={`${PRIMARY_BTN_CLASS} shrink-0`}
+                    className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto shrink-0`}
                   >
                     <KeyRound className="w-4 h-4" />
                     {issuingChildCode ? 'Generating...' : 'Generate Code'}
@@ -444,14 +444,14 @@ export function LearnerProfileView({
                     <p className="text-[11px] font-semibold text-[#4C1D95] dark:text-[#DDD6FE]">
                       One-time Student Access Code for {issuedChildCode.studentName}
                     </p>
-                    <div className="flex items-center gap-2 bg-white dark:bg-[#0F1526] border border-[#6D28D9]/20 dark:border-white/10 rounded-lg px-3 py-2">
-                      <code className="flex-1 font-mono text-sm font-bold text-[#172033] dark:text-white select-all">
+                    <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-[#0F1526] border border-[#6D28D9]/20 dark:border-white/10 rounded-lg px-3 py-2">
+                      <code className="flex-1 font-mono text-xs sm:text-sm font-bold text-[#172033] dark:text-white select-all break-all">
                         {issuedChildCode.code}
                       </code>
                       <button
                         type="button"
                         onClick={() => void handleCopyChildCode()}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-[#F3E8FF] dark:bg-[#6D28D9]/30 text-[#4C1D95] dark:text-[#DDD6FE]"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] sm:min-h-[30px] text-xs font-semibold rounded-md bg-[#F3E8FF] dark:bg-[#6D28D9]/30 text-[#4C1D95] dark:text-[#DDD6FE] shrink-0"
                       >
                         {copiedChildCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         {copiedChildCode ? 'Copied' : 'Copy'}
@@ -467,7 +467,7 @@ export function LearnerProfileView({
             )}
           </div>
 
-          <div className={`${CARD_CLASS} p-6 space-y-4`}>
+          <div className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
             <div className="flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-[#F97316]" />
               <h2 className="text-base font-bold text-[#172033] dark:text-white">
@@ -490,7 +490,7 @@ export function LearnerProfileView({
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Claim Learner Access Code
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   required
@@ -502,7 +502,7 @@ export function LearnerProfileView({
                 <button
                   type="submit"
                   disabled={linking}
-                  className={PRIMARY_BTN_CLASS}
+                  className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   {linking ? 'Claiming...' : 'Claim'}
                 </button>
@@ -516,7 +516,7 @@ export function LearnerProfileView({
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Or Request Teacher Approval
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   required
@@ -528,7 +528,7 @@ export function LearnerProfileView({
                 <button
                   type="submit"
                   disabled={linking}
-                  className={SECONDARY_BTN_CLASS}
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   Request
                 </button>

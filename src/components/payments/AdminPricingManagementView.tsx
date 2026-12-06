@@ -40,8 +40,11 @@ import {
   CARD_CLASS,
   ELEVATED_CARD_CLASS,
   FILTER_INPUT_CLASS,
+  ICON_BTN_MOBILE_CLASS,
   INPUT_CLASS,
   LAVENDER_PANEL_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
   PRIMARY_BTN_CLASS,
   SECONDARY_BTN_CLASS,
   SUBTLE_SURFACE_CLASS,
@@ -167,7 +170,7 @@ export function AdminPricingManagementView({
       existing?.billingScheduleNotes ||
         'Monthly payments are due on the scheduled billing cycle date.'
     );
-    setEditOpenForEnrolment(existing?.isOpenForEnrolment ?? false);
+    setEditOpenForEnrolment(existing?.isOpenForEnrolment ?? true);
     setEditOneTimeEnabled(existing?.oneTimeEnabled ?? true);
     setEditMonthlyEnabled(existing?.monthlyEnabled ?? true);
     setEditReason('');
@@ -294,26 +297,26 @@ export function AdminPricingManagementView({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className={`${LAVENDER_PANEL_CLASS} p-5 flex flex-wrap items-center justify-between gap-4`}>
-        <div>
+      <div className={`${LAVENDER_PANEL_CLASS} p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4`}>
+        <div className="min-w-0">
           <span className="text-xs font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
             Admin Financial Controls
           </span>
-          <h2 className="text-xl font-bold text-[#172033] dark:text-white mt-0.5">
+          <h2 className="text-lg sm:text-xl font-bold text-[#172033] dark:text-white mt-0.5">
             Payment &amp; Pricing Management
           </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-2xl">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-2xl">
             Configure editable fees, currencies, billing schedules, and gateway readiness without code changes. Unpriced programmes safely display <strong>&ldquo;Price to be announced&rdquo;</strong> and block checkout.
           </p>
         </div>
-        <div className="flex flex-wrap gap-3 text-xs">
-          <div className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#171E35] border border-[#6D28D9]/15">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 sm:gap-3 w-full sm:w-auto text-xs">
+          <div className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#171E35] border border-[#6D28D9]/15">
             <span className="text-slate-500 dark:text-slate-400">Configured Fees</span>
             <p className="text-base font-bold text-[#172033] dark:text-white">
               {configuredCount} / {courses.length}
             </p>
           </div>
-          <div className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#171E35] border border-[#6D28D9]/15">
+          <div className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#171E35] border border-[#6D28D9]/15">
             <span className="text-slate-500 dark:text-slate-400">Open for Enrolment</span>
             <p className="text-base font-bold text-[#6D28D9] dark:text-[#C4B5FD]">
               {openCount}
@@ -323,9 +326,9 @@ export function AdminPricingManagementView({
       </div>
 
       {/* Grandfathering Rule Reminder */}
-      <div className={`${SUBTLE_SURFACE_CLASS} p-4 flex items-start gap-3`}>
+      <div className={`${SUBTLE_SURFACE_CLASS} p-3.5 sm:p-4 flex items-start gap-3`}>
         <Lock className="w-5 h-5 text-[#6D28D9] shrink-0 mt-0.5" />
-        <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+        <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 min-w-0">
           <strong className="text-[#172033] dark:text-white">
             Price Grandfathering Protection Active:
           </strong>{' '}
@@ -335,7 +338,7 @@ export function AdminPricingManagementView({
 
       {/* Payment Gateway Configuration Card (Owner-only) */}
       {!hideGatewayConfig && (
-      <div className={`${ELEVATED_CARD_CLASS} p-5 space-y-4`}>
+      <div className={`${ELEVATED_CARD_CLASS} p-4 sm:p-5 space-y-4`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -433,8 +436,8 @@ export function AdminPricingManagementView({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-white/10 space-y-3">
-            <div className="flex items-center justify-between">
+          <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-white/10 space-y-3 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#172033] dark:text-white">
                 Paystack Credentials (Server-Side Only)
               </h4>
@@ -460,8 +463,8 @@ export function AdminPricingManagementView({
                 className={INPUT_CLASS}
               />
             </div>
-            <div className="flex items-center justify-between gap-2 text-[11px] bg-slate-50 dark:bg-[#0B0F1C] px-3 py-2 rounded-lg">
-              <span className="truncate font-mono text-slate-600 dark:text-slate-300">
+            <div className="flex items-center justify-between gap-2 text-[11px] bg-slate-50 dark:bg-[#0B0F1C] px-3 py-2 rounded-lg min-w-0 overflow-hidden">
+              <span className="min-w-0 truncate font-mono text-slate-600 dark:text-slate-300">
                 Webhook: {gatewayStatus?.webhookEndpoints.paystack || '/api/payments/webhook/paystack'}
               </span>
               <button
@@ -474,7 +477,7 @@ export function AdminPricingManagementView({
                   setCopiedWebhook('paystack');
                   setTimeout(() => setCopiedWebhook(null), 2000);
                 }}
-                className="text-[#6D28D9] font-semibold inline-flex items-center gap-1 shrink-0"
+                className="text-[#6D28D9] font-semibold inline-flex items-center gap-1 shrink-0 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-md hover:bg-[#6D28D9]/10"
               >
                 <Copy className="w-3 h-3" />
                 {copiedWebhook === 'paystack' ? 'Copied' : 'Copy'}
@@ -482,8 +485,8 @@ export function AdminPricingManagementView({
             </div>
           </div>
 
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-white/10 space-y-3">
-            <div className="flex items-center justify-between">
+          <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-white/10 space-y-3 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#172033] dark:text-white">
                 Flutterwave Credentials (Server-Side Only)
               </h4>
@@ -509,8 +512,8 @@ export function AdminPricingManagementView({
                 className={INPUT_CLASS}
               />
             </div>
-            <div className="flex items-center justify-between gap-2 text-[11px] bg-slate-50 dark:bg-[#0B0F1C] px-3 py-2 rounded-lg">
-              <span className="truncate font-mono text-slate-600 dark:text-slate-300">
+            <div className="flex items-center justify-between gap-2 text-[11px] bg-slate-50 dark:bg-[#0B0F1C] px-3 py-2 rounded-lg min-w-0 overflow-hidden">
+              <span className="min-w-0 truncate font-mono text-slate-600 dark:text-slate-300">
                 Webhook: {gatewayStatus?.webhookEndpoints.flutterwave || '/api/payments/webhook/flutterwave'}
               </span>
               <button
@@ -523,7 +526,7 @@ export function AdminPricingManagementView({
                   setCopiedWebhook('flutterwave');
                   setTimeout(() => setCopiedWebhook(null), 2000);
                 }}
-                className="text-[#6D28D9] font-semibold inline-flex items-center gap-1 shrink-0"
+                className="text-[#6D28D9] font-semibold inline-flex items-center gap-1 shrink-0 min-h-[36px] sm:min-h-0 px-2 py-1 rounded-md hover:bg-[#6D28D9]/10"
               >
                 <Copy className="w-3 h-3" />
                 {copiedWebhook === 'flutterwave' ? 'Copied' : 'Copy'}
@@ -532,16 +535,16 @@ export function AdminPricingManagementView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            For permanent deployment persistence across restarts, also set <code className="font-mono">PAYSTACK_SECRET_KEY</code> / <code className="font-mono">FLUTTERWAVE_SECRET_KEY</code> in your server environment variables.
+            For permanent deployment persistence across restarts, also set <code className="font-mono break-all">PAYSTACK_SECRET_KEY</code> / <code className="font-mono break-all">FLUTTERWAVE_SECRET_KEY</code> in your server environment variables.
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
             <button
               type="button"
               disabled={gatewayLoading}
               onClick={() => void handleSaveGateway(false)}
-              className={SECONDARY_BTN_CLASS}
+              className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
             >
               <Save className="w-4 h-4" />
               Save Gateway Settings
@@ -550,7 +553,7 @@ export function AdminPricingManagementView({
               type="button"
               disabled={gatewayLoading}
               onClick={() => void handleSaveGateway(true)}
-              className={PRIMARY_BTN_CLASS}
+              className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
             >
               <ShieldCheck className="w-4 h-4" />
               {gatewayLoading ? 'Testing...' : 'Save & Verify Credentials'}
@@ -568,23 +571,23 @@ export function AdminPricingManagementView({
       )}
 
       {/* Programme Pricing Catalogue Table */}
-      <div className={`${CARD_CLASS} p-5 space-y-4`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className={`${CARD_CLASS} p-4 sm:p-5 space-y-4`}>
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-[#6D28D9]" />
+            <Sliders className="w-4 h-4 text-[#6D28D9] shrink-0" />
             <h3 className="text-base font-bold text-[#172033] dark:text-white">
               Programme Fees &amp; Billing Rules ({filteredCourses.length})
             </h3>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2 w-full lg:w-auto">
+            <div className="relative sm:col-span-3 lg:w-56">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search programme or code..."
-                className={`${FILTER_INPUT_CLASS} pl-9 w-56`}
+                className={`${FILTER_INPUT_CLASS} pl-9 w-full`}
               />
             </div>
             <select
@@ -621,7 +624,107 @@ export function AdminPricingManagementView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile card list (< md) */}
+        <div className="md:hidden space-y-3">
+          {filteredCourses.map((course) => {
+            const p = pricingByCourseId.get(course.id);
+            const cur = p?.currency || defaultCurrency || 'NGN';
+            const hasOneTime = Boolean(p?.oneTimeEnabled && isFeeConfigured(p?.oneTimeAmount));
+            const hasMonthly = Boolean(p?.monthlyEnabled && isFeeConfigured(p?.monthlyAmount));
+
+            return (
+              <div
+                key={course.id}
+                className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-[#F8F7FC]/70 dark:bg-[#101628] space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#172033] dark:text-white leading-snug">
+                      {p?.courseTitle || course.title}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {course.code} · {course.category} ·{' '}
+                      {p?.durationLabel || `${course.defaultDurationWeeks} Weeks`}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
+                      p && !p.isOpenForEnrolment
+                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                        : p?.pricingStatus === 'configured'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200'
+                    }`}
+                  >
+                    {p && !p.isOpenForEnrolment
+                      ? 'Closed'
+                      : p?.pricingStatus === 'configured'
+                        ? 'Open'
+                        : p
+                          ? 'Open (TBA)'
+                          : 'Open (Direct)'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 p-2.5 rounded-xl bg-white dark:bg-[#171E35] border border-slate-200/70 dark:border-white/10 text-xs">
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      One-Time Fee
+                    </p>
+                    {hasOneTime ? (
+                      <p className="font-bold text-[#172033] dark:text-white mt-0.5">
+                        {formatProgrammeFee(p?.oneTimeAmount, cur)}
+                      </p>
+                    ) : (
+                      <p className="text-amber-700 dark:text-amber-300 font-medium mt-0.5">
+                        {p && !p.oneTimeEnabled ? 'Disabled' : 'Price TBA'}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Monthly Fee
+                    </p>
+                    {hasMonthly ? (
+                      <div className="mt-0.5">
+                        <p className="font-bold text-[#172033] dark:text-white">
+                          {formatProgrammeFee(p?.monthlyAmount, cur)}/mo
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {p?.monthlyMode === 'fixed_instalments' && p.instalmentCount
+                            ? `${p.instalmentCount} instalments`
+                            : 'Recurring'}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-amber-700 dark:text-amber-300 font-medium mt-0.5">
+                        {p && !p.monthlyEnabled ? 'Disabled' : 'Price TBA'}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="capitalize">
+                    Plan: {p ? p.paymentArrangement.replace('_', ' ') : 'Not configured'}
+                    {p?.registrationFee ? ` · Reg: ${formatProgrammeFee(p.registrationFee, cur)}` : ''}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openEditor(course)}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#4C1D95] dark:text-[#DDD6FE] hover:bg-[#6D28D9] hover:text-white transition-colors"
+                >
+                  <Edit3 className="w-4 h-4" />
+                  Configure Pricing
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="border-b border-slate-200 dark:border-white/10 text-xs uppercase text-slate-500 dark:text-slate-400">
@@ -693,16 +796,20 @@ export function AdminPricingManagementView({
                     <td className="py-3 px-3">
                       <span
                         className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold ${
-                          p?.isOpenForEnrolment && p.pricingStatus === 'configured'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+                          p && !p.isOpenForEnrolment
+                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                            : p?.pricingStatus === 'configured'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200'
                         }`}
                       >
-                        {p?.isOpenForEnrolment
-                          ? p.pricingStatus === 'configured'
+                        {p && !p.isOpenForEnrolment
+                          ? 'Closed'
+                          : p?.pricingStatus === 'configured'
                             ? 'Open'
-                            : 'Open (TBA)'
-                          : 'Closed'}
+                            : p
+                              ? 'Open (TBA)'
+                              : 'Open (Direct)'}
                       </span>
                     </td>
                     <td className="py-3 pl-3 text-right">
@@ -724,9 +831,9 @@ export function AdminPricingManagementView({
       </div>
 
       {/* Pricing History Log */}
-      <div className={`${CARD_CLASS} p-5 space-y-3`}>
+      <div className={`${CARD_CLASS} p-4 sm:p-5 space-y-3`}>
         <div className="flex items-center gap-2">
-          <History className="w-4 h-4 text-[#6D28D9]" />
+          <History className="w-4 h-4 text-[#6D28D9] shrink-0" />
           <h3 className="text-base font-bold text-[#172033] dark:text-white">
             Immutable Pricing History ({pricingHistory.length})
           </h3>
@@ -740,9 +847,9 @@ export function AdminPricingManagementView({
             {pricingHistory.slice(0, 30).map((item) => (
               <div
                 key={item.id}
-                className="p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-[#F8F7FC] dark:bg-[#171E35] text-xs flex flex-wrap items-center justify-between gap-2"
+                className="p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-[#F8F7FC] dark:bg-[#171E35] text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="font-bold text-[#172033] dark:text-white">
                     {item.courseTitle} ({item.currency})
                   </p>
@@ -753,8 +860,8 @@ export function AdminPricingManagementView({
                     Reason: {item.reason}
                   </p>
                 </div>
-                <div className="text-right text-[11px] text-slate-500">
-                  <p>{item.changedByEmail}</p>
+                <div className="text-left sm:text-right text-[11px] text-slate-500 shrink-0">
+                  <p className="break-all">{item.changedByEmail}</p>
                   <p>
                     {item.createdAt?.toDate
                       ? item.createdAt.toDate().toLocaleString()
@@ -770,33 +877,34 @@ export function AdminPricingManagementView({
       {/* Pricing Editor Modal */}
       {editingCourse && (
         <div
-          className="fixed inset-0 z-50 bg-[#172033]/65 backdrop-blur-sm flex items-center justify-center p-4"
+          className={MODAL_BACKDROP_CLASS}
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleSavePricing}
-            className={`${CARD_CLASS} w-full max-w-2xl overflow-hidden shadow-2xl`}
+            className={`${MODAL_PANEL_CLASS} max-w-2xl`}
           >
-            <div className="bg-[#172033] text-white px-6 py-4 flex items-center justify-between">
-              <div>
+            <div className="bg-[#172033] text-white px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
                 <h3 className="text-base font-bold">
                   Configure Pricing &amp; Payment Rules
                 </h3>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs text-slate-300 mt-0.5">
                   {editingCourse.code} · Leave amounts blank if fee is still &ldquo;Price to be announced&rdquo;
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingCourse(null)}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20"
+                className={`${ICON_BTN_MOBILE_CLASS} bg-white/10 hover:bg-white/20 text-white shrink-0`}
+                aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-sm">
+            <div className="p-4 sm:p-6 space-y-4 text-sm">
               {pricingError && (
                 <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1032,18 +1140,18 @@ export function AdminPricingManagementView({
                 />
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => setEditingCourse(null)}
-                  className={SECONDARY_BTN_CLASS}
+                  className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingPricing}
-                  className={ACCENT_BTN_CLASS}
+                  className={`${ACCENT_BTN_CLASS} w-full sm:w-auto`}
                 >
                   <Save className="w-4 h-4" />
                   {savingPricing ? 'Saving...' : 'Save Programme Pricing'}

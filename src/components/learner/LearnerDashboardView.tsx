@@ -262,7 +262,7 @@ export function LearnerDashboardView({
       {claimBanner && (
         <div
           role="status"
-          className={`p-4 rounded-xl border text-sm flex items-center justify-between gap-3 ${
+          className={`p-3.5 sm:p-4 rounded-xl border text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 ${
             claimBanner.type === 'success'
               ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-200'
               : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200'
@@ -273,7 +273,7 @@ export function LearnerDashboardView({
             <button
               type="button"
               onClick={onDismissClaimBanner}
-              className="text-xs font-semibold underline shrink-0"
+              className="text-xs font-semibold underline shrink-0 self-end sm:self-center min-h-[36px] px-1"
             >
               Dismiss
             </button>
@@ -313,17 +313,17 @@ export function LearnerDashboardView({
                   <button
                     type="button"
                     onClick={() => onNavigate('enrol')}
-                    className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-3.5 sm:px-4 py-2 text-sm font-semibold bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl shadow-sm transition-colors sm:whitespace-nowrap sm:shrink-0 max-w-full"
                   >
-                    <GraduationCap className="w-4 h-4" />
+                    <GraduationCap className="w-4 h-4 shrink-0" />
                     Enrol a Child
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigate('payments')}
-                    className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-3.5 sm:px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors sm:whitespace-nowrap sm:shrink-0 max-w-full backdrop-blur-xs"
                   >
-                    <Wallet className="w-4 h-4" />
+                    <Wallet className="w-4 h-4 shrink-0" />
                     Payments &amp; Receipts
                   </button>
                 </>
@@ -335,27 +335,27 @@ export function LearnerDashboardView({
                     onClick={() => onNavigate('homework')}
                     className={
                       isParent
-                        ? 'inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs'
-                        : 'inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0'
+                        ? 'inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-3.5 sm:px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors sm:whitespace-nowrap sm:shrink-0 max-w-full backdrop-blur-xs'
+                        : 'inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-3.5 sm:px-4 py-2 text-sm font-semibold bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl shadow-sm transition-colors sm:whitespace-nowrap sm:shrink-0 max-w-full'
                     }
                   >
-                    <CheckSquare className="w-4 h-4" />
+                    <CheckSquare className="w-4 h-4 shrink-0" />
                     Open Homework
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigate('curriculum')}
-                    className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-3.5 sm:px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors sm:whitespace-nowrap sm:shrink-0 max-w-full backdrop-blur-xs"
                   >
-                    <Layers className="w-4 h-4" />
+                    <Layers className="w-4 h-4 shrink-0" />
                     Courses &amp; Schemes
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigate('reports')}
-                    className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors whitespace-nowrap shrink-0 backdrop-blur-xs"
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-3.5 sm:px-4 py-2 text-sm font-semibold bg-white/12 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-colors sm:whitespace-nowrap sm:shrink-0 max-w-full backdrop-blur-xs"
                   >
-                    <FileBarChart2 className="w-4 h-4" />
+                    <FileBarChart2 className="w-4 h-4 shrink-0" />
                     Progress Reports
                   </button>
                 </>
@@ -376,7 +376,7 @@ export function LearnerDashboardView({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {linkedStudents.map((child) => (
-              <div key={child.id} className={`${ELEVATED_CARD_CLASS} p-5 space-y-4`}>
+              <div key={child.id} className={`${ELEVATED_CARD_CLASS} p-4 sm:p-5 space-y-4`}>
                 <div className="flex items-center gap-3">
                   <div
                     className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getStudentAvatarGradient(
@@ -396,25 +396,25 @@ export function LearnerDashboardView({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#6D28D9]/10 dark:border-white/10">
+                <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 pt-2 border-t border-[#6D28D9]/10 dark:border-white/10">
                   <button
                     type="button"
                     onClick={() => openChildSection(child.id, 'schedule')}
-                    className="px-2.5 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg transition-colors"
+                    className="px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/20 hover:bg-[#F3E8FF] rounded-lg transition-colors text-center"
                   >
                     Schedule
                   </button>
                   <button
                     type="button"
                     onClick={() => openChildSection(child.id, 'homework')}
-                    className="px-2.5 py-1.5 text-xs font-semibold text-[#C2410C] dark:text-[#FDBA74] bg-[#FFF7ED] dark:bg-[#F97316]/20 hover:bg-orange-100 rounded-lg transition-colors"
+                    className="px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-[#C2410C] dark:text-[#FDBA74] bg-[#FFF7ED] dark:bg-[#F97316]/20 hover:bg-orange-100 rounded-lg transition-colors text-center"
                   >
                     Homework
                   </button>
                   <button
                     type="button"
                     onClick={() => openChildSection(child.id, 'reports')}
-                    className="px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/20 hover:bg-emerald-100 rounded-lg transition-colors"
+                    className="px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[32px] text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/20 hover:bg-emerald-100 rounded-lg transition-colors text-center"
                   >
                     Reports
                   </button>
@@ -446,10 +446,10 @@ export function LearnerDashboardView({
               </div>
             </div>
 
-            <div className="lg:col-span-8 p-6 sm:p-7 space-y-5">
+            <div className="lg:col-span-8 p-4 sm:p-6 lg:p-7 space-y-5">
               <div className="space-y-1">
                 <h2 className="text-lg font-bold text-[#172033] dark:text-white flex items-center gap-2">
-                  <KeyRound className="w-5 h-5 text-[#6D28D9] dark:text-[#C4B5FD]" />
+                  <KeyRound className="w-5 h-5 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0" />
                   {isParent ? 'Add a Child or Connect Existing Profile' : 'Activate Student Access'}
                 </h2>
                 <p className="text-sm text-slate-600 dark:text-slate-300">
@@ -472,7 +472,7 @@ export function LearnerDashboardView({
                   <button
                     type="button"
                     onClick={() => onNavigate('enrol')}
-                    className={`${ACCENT_BTN_CLASS} shrink-0`}
+                    className={`${ACCENT_BTN_CLASS} w-full sm:w-auto shrink-0`}
                   >
                     <GraduationCap className="w-4 h-4" />
                     Add Child &amp; Enrol
@@ -492,8 +492,8 @@ export function LearnerDashboardView({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <form onSubmit={handleClaimCode} className={`${LAVENDER_PANEL_CLASS} p-5 space-y-3`}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                <form onSubmit={handleClaimCode} className={`${LAVENDER_PANEL_CLASS} p-4 sm:p-5 space-y-3`}>
                   <h3 className="text-sm font-bold text-[#172033] dark:text-white">
                     Option 1: Enter Learner Access Code
                   </h3>
@@ -515,7 +515,7 @@ export function LearnerDashboardView({
 
                 <form
                   onSubmit={handleSubmitLinkRequest}
-                  className={`${SUBTLE_SURFACE_CLASS} p-5 space-y-3`}
+                  className={`${SUBTLE_SURFACE_CLASS} p-4 sm:p-5 space-y-3`}
                 >
                   <h3 className="text-sm font-bold text-[#172033] dark:text-white">
                     Option 2: Request Instructor Approval
@@ -549,7 +549,7 @@ export function LearnerDashboardView({
                   {linkRequests.map((req) => (
                     <div
                       key={req.id}
-                      className={`${SUBTLE_SURFACE_CLASS} flex items-center justify-between text-xs p-3`}
+                      className={`${SUBTLE_SURFACE_CLASS} flex flex-wrap items-center justify-between gap-2 text-xs p-3`}
                     >
                       <span className="font-medium text-[#172033] dark:text-slate-200">
                         Student: {req.requestedStudentName}
@@ -568,7 +568,7 @@ export function LearnerDashboardView({
 
       {/* Feature Navigation Cards (No sensitive statistics or percentages on welcome screen) */}
       <section aria-label="Portal sections" className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
           <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300">
             Explore Your Learning Portal
           </h2>
@@ -613,7 +613,7 @@ export function LearnerDashboardView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 space-y-6">
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="px-5 py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CalendarClock className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
                 <h2 className="text-base font-bold text-[#172033] dark:text-white">
@@ -623,7 +623,7 @@ export function LearnerDashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('schedule')}
-                className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1"
+                className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1 min-h-[36px]"
               >
                 Full schedule
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -636,7 +636,7 @@ export function LearnerDashboardView({
             ) : (
               <div className="divide-y divide-[#6D28D9]/8 dark:divide-white/8">
                 {upcomingLessons.slice(0, 4).map((plan) => (
-                  <div key={plan.id} className="p-4 sm:px-5 flex items-start justify-between gap-3">
+                  <div key={plan.id} className="p-4 sm:px-5 flex flex-col min-[420px]:flex-row min-[420px]:items-start justify-between gap-2 min-[420px]:gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold text-[#172033] dark:text-white">
@@ -656,7 +656,7 @@ export function LearnerDashboardView({
                       </p>
                     </div>
                     <span
-                      className={`px-2 py-0.5 text-[11px] font-medium rounded-md border shrink-0 ${getLessonStatusClass(
+                      className={`px-2 py-0.5 text-[11px] font-medium rounded-md border shrink-0 self-start ${getLessonStatusClass(
                         plan.status
                       )}`}
                     >
@@ -669,7 +669,7 @@ export function LearnerDashboardView({
           </div>
 
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="px-5 py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CheckSquare className="w-4 h-4 text-[#F97316]" />
                 <h2 className="text-base font-bold text-[#172033] dark:text-white">
@@ -679,7 +679,7 @@ export function LearnerDashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('homework')}
-                className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1"
+                className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1 min-h-[36px]"
               >
                 Open all homework
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -694,7 +694,7 @@ export function LearnerDashboardView({
                 {pendingHomework.slice(0, 4).map((hw) => {
                   const eff = getEffectiveHomeworkStatus(hw, today);
                   return (
-                    <div key={hw.id} className="p-4 sm:px-5 flex items-center justify-between gap-3">
+                    <div key={hw.id} className="p-4 sm:px-5 flex flex-col min-[420px]:flex-row min-[420px]:items-center justify-between gap-2 min-[420px]:gap-3">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-[#172033] dark:text-white truncate">
                           {hw.title}
@@ -704,7 +704,7 @@ export function LearnerDashboardView({
                         </p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 text-[11px] font-medium rounded-md border shrink-0 ${getHomeworkStatusClass(
+                        className={`px-2 py-0.5 text-[11px] font-medium rounded-md border shrink-0 self-start min-[420px]:self-center ${getHomeworkStatusClass(
                           eff
                         )}`}
                       >
@@ -720,7 +720,7 @@ export function LearnerDashboardView({
 
         <div className="lg:col-span-5 space-y-6">
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="px-5 py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Bell className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
                 <h2 className="text-base font-bold text-[#172033] dark:text-white">
@@ -730,7 +730,7 @@ export function LearnerDashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('notifications')}
-                className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
+                className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline min-h-[36px] inline-flex items-center"
               >
                 View updates
               </button>
@@ -743,7 +743,7 @@ export function LearnerDashboardView({
               <div className="divide-y divide-[#6D28D9]/8 dark:divide-white/8">
                 {announcements.slice(0, 3).map((ann) => (
                   <div key={ann.id} className="p-4 sm:px-5 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-semibold text-[#172033] dark:text-white">
                         {ann.title}
                       </p>
@@ -760,8 +760,8 @@ export function LearnerDashboardView({
             )}
           </div>
 
-          <div className={`${CARD_CLASS} p-5 space-y-3`}>
-            <div className="flex items-center justify-between">
+          <div className={`${CARD_CLASS} p-4 sm:p-5 space-y-3`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <h2 className="text-base font-bold text-[#172033] dark:text-white">
@@ -771,7 +771,7 @@ export function LearnerDashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('achievements')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline min-h-[36px]"
               >
                 <Award className="w-3.5 h-3.5" />
                 Milestones
@@ -780,7 +780,7 @@ export function LearnerDashboardView({
 
             {monthlyReports[0] ? (
               <div className="p-4 rounded-xl bg-emerald-50/75 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 space-y-2">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-bold text-[#172033] dark:text-white">
                     {monthlyReports[0].studentName} · {monthlyReports[0].reportingMonthLabel}
                   </p>
@@ -796,7 +796,7 @@ export function LearnerDashboardView({
                 <button
                   type="button"
                   onClick={() => onNavigate('reports')}
-                  className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline"
+                  className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline min-h-[36px] inline-flex items-center"
                 >
                   Open full monthly report →
                 </button>
@@ -812,7 +812,7 @@ export function LearnerDashboardView({
                 <button
                   type="button"
                   onClick={() => onNavigate('reports')}
-                  className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline"
+                  className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline min-h-[36px] inline-flex items-center"
                 >
                   Read full report →
                 </button>
@@ -826,7 +826,7 @@ export function LearnerDashboardView({
 
           {enrollments.length > 0 && (
             <div className={`${CARD_CLASS} overflow-hidden`}>
-              <div className="px-5 py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex items-center justify-between">
+              <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#6D28D9]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
                   <h2 className="text-base font-bold text-[#172033] dark:text-white">
@@ -836,7 +836,7 @@ export function LearnerDashboardView({
                 <button
                   type="button"
                   onClick={() => onNavigate('curriculum')}
-                  className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1"
+                  className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1 min-h-[36px]"
                 >
                   Open schemes
                   <ArrowRight className="w-3.5 h-3.5" />

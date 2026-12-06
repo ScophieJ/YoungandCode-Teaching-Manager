@@ -27,7 +27,7 @@ import {
   deleteApprovedAiReport,
   updateApprovedAiReport,
 } from '../lib/firestoreService';
-import { CARD_CLASS, INPUT_CLASS } from '../lib/uiTokens';
+import { CARD_CLASS, ICON_BTN_MOBILE_CLASS, INPUT_CLASS } from '../lib/uiTokens';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface AiReportPanelProps {
@@ -298,7 +298,7 @@ export function AiReportPanel({
       className={`${CARD_CLASS} overflow-hidden`}
     >
       {/* Header Bar */}
-      <div className="px-6 py-4 bg-gradient-to-r from-violet-50/80 via-blue-50/70 to-indigo-50/50 dark:from-violet-500/15 dark:via-blue-500/10 dark:to-indigo-500/10 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-violet-50/80 via-blue-50/70 to-indigo-50/50 dark:from-violet-500/15 dark:via-blue-500/10 dark:to-indigo-500/10 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center shrink-0">
@@ -325,7 +325,7 @@ export function AiReportPanel({
               ? 'Analyze saved class documentation with Gemini AI'
               : 'Save at least one documentation note or objective first'
           }
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {generating ? (
             <>
@@ -341,7 +341,7 @@ export function AiReportPanel({
         </button>
       </div>
 
-      <div className="p-6 space-y-5">
+      <div className="p-4 sm:p-6 space-y-5">
         {hasUnsavedClassEdits && (
           <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-200">
             You have unsaved edits in the class documentation form above. AI generation uses only the last saved class record—click <strong>Save as Draft</strong> or <strong>Save Changes</strong> first if you want new notes included.
@@ -391,7 +391,7 @@ export function AiReportPanel({
             onSubmit={handleSaveApproved}
             className="border border-blue-200 dark:border-blue-500/30 rounded-2xl overflow-hidden bg-white dark:bg-[#0E1629]"
           >
-            <div className="px-5 py-3.5 bg-blue-50/80 dark:bg-blue-500/15 border-b border-blue-100 dark:border-blue-500/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="px-4 sm:px-5 py-3.5 bg-blue-50/80 dark:bg-blue-500/15 border-b border-blue-100 dark:border-blue-500/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold text-blue-800 dark:text-blue-300 uppercase tracking-wide">
                   {editingApprovedId
@@ -410,14 +410,14 @@ export function AiReportPanel({
                   setDraftForm(null);
                   setEditingApprovedId(null);
                 }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white self-start sm:self-center"
+                className="inline-flex items-center gap-1 min-h-[36px] text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white self-start sm:self-center"
               >
                 <X className="w-4 h-4" />
                 Discard
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-4 sm:p-5 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label
@@ -524,18 +524,18 @@ export function AiReportPanel({
               </div>
             </div>
 
-            <div className="px-5 py-4 bg-slate-50 dark:bg-[#131D33] border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 sm:px-5 py-4 bg-slate-50 dark:bg-[#131D33] border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
               <button
                 type="button"
                 disabled={generating || savingApproved || !substantiveReady}
                 onClick={() => void runGenerate()}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-60"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-60"
               >
                 <RefreshCw className="w-4 h-4" />
                 Regenerate Report
               </button>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
                 <button
                   type="button"
                   disabled={savingApproved}
@@ -543,14 +543,14 @@ export function AiReportPanel({
                     setDraftForm(null);
                     setEditingApprovedId(null);
                   }}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingApproved || generating}
-                  className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl transition-colors disabled:opacity-60"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl transition-colors disabled:opacity-60"
                 >
                   <Save className="w-4 h-4" />
                   {savingApproved
@@ -565,7 +565,7 @@ export function AiReportPanel({
         {/* Saved Approved Report Read View */}
         {viewingReport && !draftForm && (
           <div className="border border-emerald-200 dark:border-emerald-500/30 rounded-2xl overflow-hidden bg-white dark:bg-[#0E1629]">
-            <div className="px-5 py-4 bg-emerald-50/70 dark:bg-emerald-500/15 border-b border-emerald-100 dark:border-emerald-500/20 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div className="px-4 sm:px-5 py-4 bg-emerald-50/70 dark:bg-emerald-500/15 border-b border-emerald-100 dark:border-emerald-500/20 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
@@ -585,7 +585,7 @@ export function AiReportPanel({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -595,7 +595,7 @@ export function AiReportPanel({
                     setMessage(null);
                     setError(null);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-500/30 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-500/30 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-lg transition-colors"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   Edit Report
@@ -603,7 +603,7 @@ export function AiReportPanel({
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(viewingReport)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-lg transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-lg transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Delete
@@ -611,7 +611,7 @@ export function AiReportPanel({
                 <button
                   type="button"
                   onClick={() => setViewingApprovedId(null)}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200`}
                   aria-label="Close report view"
                 >
                   <X className="w-4 h-4" />
@@ -619,7 +619,7 @@ export function AiReportPanel({
               </div>
             </div>
 
-            <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
               {REPORT_TEXT_FIELDS.map((field) => (
                 <div key={field.key} className="space-y-1">
                   <h4 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
@@ -666,7 +666,7 @@ export function AiReportPanel({
                         {rep.dateAndDuration} · Approved {approvedDate}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -675,7 +675,7 @@ export function AiReportPanel({
                           setViewingApprovedId(rep.id);
                           setMessage(null);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors"
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 rounded-lg transition-colors"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         View
@@ -689,7 +689,7 @@ export function AiReportPanel({
                           setMessage(null);
                           setError(null);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         Edit
@@ -697,7 +697,7 @@ export function AiReportPanel({
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(rep)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors"
+                        className={`${ICON_BTN_MOBILE_CLASS} text-slate-400 hover:text-red-600 dark:hover:text-red-400 ml-auto sm:ml-0`}
                         aria-label={`Delete approved report ${rep.lessonTopic}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />

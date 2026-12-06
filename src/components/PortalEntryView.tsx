@@ -712,22 +712,22 @@ export function PortalEntryView({
   // --- Signed-in edge states ---
   if (firebaseUser && !firebaseUser.emailVerified) {
     return (
-      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-3.5 sm:p-6">
         <div className={`${ELEVATED_CARD_CLASS} max-w-md w-full overflow-hidden`}>
-          <div className="px-7 py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+          <div className="px-5 py-4 sm:px-7 sm:py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                 <Mail className="w-5 h-5 text-[#FDBA74]" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-lg font-bold">Verify Your Email Address</h1>
-                <p className="text-xs text-[#DDD6FE]">{effectiveBrandName}</p>
+                <p className="text-xs text-[#DDD6FE] truncate">{effectiveBrandName}</p>
               </div>
             </div>
             <ThemeToggle variant="compact" />
           </div>
 
-          <div className="p-7 space-y-5">
+          <div className="p-5 sm:p-7 space-y-5">
             {renderDomainErrorBox()}
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               We sent a verification link to{' '}
@@ -777,8 +777,8 @@ export function PortalEntryView({
 
   if (firebaseUser && platformUser?.status === PlatformAccountStatus.SUSPENDED) {
     return (
-      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-6">
-        <div className={`${ELEVATED_CARD_CLASS} max-w-md w-full p-8 text-center space-y-4`}>
+      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-3.5 sm:p-6">
+        <div className={`${ELEVATED_CARD_CLASS} max-w-md w-full p-5 sm:p-8 text-center space-y-4`}>
           <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
@@ -786,9 +786,9 @@ export function PortalEntryView({
             Account Suspended
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Access for <span className="font-semibold">{firebaseUser.email}</span> is currently
+            Access for <span className="font-semibold break-all">{firebaseUser.email}</span> is currently
             paused by the platform owner. Contact{' '}
-            <span className="font-semibold">{platformSettings.supportEmail}</span> for assistance.
+            <span className="font-semibold break-all">{platformSettings.supportEmail}</span> for assistance.
           </p>
           <button
             type="button"
@@ -807,27 +807,27 @@ export function PortalEntryView({
     const isInvitedAdmin = pendingTeacherInvite.inviteRole === PlatformRole.ADMIN;
     const scopes: AdminScopes = pendingTeacherInvite.adminScopes ?? NONE_ADMIN_SCOPES;
     return (
-      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-3.5 sm:p-6">
         <div className={`${ELEVATED_CARD_CLASS} max-w-lg w-full overflow-hidden`}>
-          <div className="px-7 py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+          <div className="px-5 py-4 sm:px-7 sm:py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                 <UserCheck className="w-5 h-5 text-[#FDBA74]" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-lg font-bold">
                   {isInvitedAdmin ? 'Administrator Invitation Ready' : 'Teacher Invitation Ready'}
                 </h1>
-                <p className="text-xs text-[#DDD6FE]">{effectiveBrandName}</p>
+                <p className="text-xs text-[#DDD6FE] truncate">{effectiveBrandName}</p>
               </div>
             </div>
             <ThemeToggle variant="compact" />
           </div>
-          <div className="p-7 space-y-5">
+          <div className="p-5 sm:p-7 space-y-5">
             {renderDomainErrorBox()}
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Welcome, <span className="font-semibold text-[#172033] dark:text-white">{pendingTeacherInvite.displayName}</span>.
-              Your email (<span className="font-mono text-xs">{firebaseUser.email}</span>) has been
+              Your email (<span className="font-mono text-xs break-all">{firebaseUser.email}</span>) has been
               authorized for the{' '}
               {isInvitedAdmin ? 'ZetaHub Acad Administration Portal' : 'Teacher Administration Portal'}.
             </p>
@@ -890,22 +890,22 @@ export function PortalEntryView({
     const showRejected = teacherApplication?.status === 'rejected' && !reapplyingTeacher;
 
     return (
-      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-4 sm:p-6">
+      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-3.5 sm:p-6">
         <div className={`${ELEVATED_CARD_CLASS} max-w-xl w-full overflow-hidden`}>
-          <div className="px-7 py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+          <div className="px-5 py-4 sm:px-7 sm:py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                 <Briefcase className="w-5 h-5 text-[#FDBA74]" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-lg font-bold">Instructor Application Portal</h1>
-                <p className="text-xs text-[#DDD6FE]">{firebaseUser.email}</p>
+                <p className="text-xs text-[#DDD6FE] truncate">{firebaseUser.email}</p>
               </div>
             </div>
             <ThemeToggle variant="compact" />
           </div>
 
-          <div className="p-7 space-y-5">
+          <div className="p-5 sm:p-7 space-y-5">
             {renderDomainErrorBox()}
 
             {showPending && teacherApplication && (
@@ -1257,22 +1257,22 @@ export function PortalEntryView({
 
   if (firebaseUser && !platformUser) {
     return (
-      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-4 sm:p-6">
+      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] flex items-center justify-center p-3.5 sm:p-6">
         <div className={`${ELEVATED_CARD_CLASS} max-w-xl w-full overflow-hidden`}>
-          <div className="px-7 py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+          <div className="px-5 py-4 sm:px-7 sm:py-5 bg-gradient-to-r from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                 <GraduationCap className="w-5 h-5 text-[#FDBA74]" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-lg font-bold">Complete Learner Portal Setup</h1>
-                <p className="text-xs text-[#DDD6FE]">{firebaseUser.email}</p>
+                <p className="text-xs text-[#DDD6FE] truncate">{firebaseUser.email}</p>
               </div>
             </div>
             <ThemeToggle variant="compact" />
           </div>
 
-          <form onSubmit={handleCompleteLearnerRegistration} className="p-7 space-y-5">
+          <form onSubmit={handleCompleteLearnerRegistration} className="p-5 sm:p-7 space-y-5">
             {renderDomainErrorBox()}
 
             <div>
@@ -1424,7 +1424,7 @@ export function PortalEntryView({
           : 'Sign In to Learner Portal';
 
     return (
-      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] relative overflow-hidden flex flex-col items-center justify-center p-4 sm:p-6 transition-colors">
+      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] relative overflow-hidden flex flex-col items-center justify-center p-3.5 sm:p-6 transition-colors">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-28 -left-28 w-96 h-96 rounded-full bg-[#6D28D9]/15 dark:bg-[#6D28D9]/12 blur-3xl"
@@ -1434,11 +1434,11 @@ export function PortalEntryView({
           className="pointer-events-none absolute -bottom-28 -right-28 w-96 h-96 rounded-full bg-[#F97316]/12 dark:bg-[#F97316]/10 blur-3xl"
         />
 
-        <div className="w-full max-w-md flex items-center justify-between mb-4 relative z-10">
+        <div className="w-full max-w-md flex items-center justify-between mb-3.5 relative z-10 gap-2">
           <button
             type="button"
             onClick={() => onChangeMode('public')}
-            className="min-h-[40px] px-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#6D28D9] dark:hover:text-white transition-colors"
+            className="min-h-[44px] px-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#6D28D9] dark:hover:text-white transition-colors"
           >
             ← Back to {effectiveBrandName} Home
           </button>
@@ -1446,7 +1446,7 @@ export function PortalEntryView({
         </div>
 
         <div className={`relative z-10 w-full max-w-md ${ELEVATED_CARD_CLASS} overflow-hidden`}>
-          <div className="px-7 py-5 bg-gradient-to-br from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white">
+          <div className="px-5 py-4 sm:px-7 sm:py-5 bg-gradient-to-br from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white">
             <ZetaHubLogo
               size="lg"
               variant="inverse"
@@ -1455,7 +1455,7 @@ export function PortalEntryView({
             />
           </div>
 
-          <div className="p-7 space-y-5">
+          <div className="p-5 sm:p-7 space-y-5">
             <div className="space-y-1">
               <h1 className="text-xl font-bold text-[#172033] dark:text-white tracking-tight">
                 {heading}
@@ -1723,7 +1723,7 @@ export function PortalEntryView({
         : 'Access student management, lesson plans, live activity capture, AI reports, homework grading, and monthly progress reports.';
 
     return (
-      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] relative overflow-hidden flex flex-col items-center justify-center p-6 transition-colors">
+      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#0B0F1C] relative overflow-hidden flex flex-col items-center justify-center p-3.5 sm:p-6 transition-colors">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-28 -left-28 w-96 h-96 rounded-full bg-[#6D28D9]/15 dark:bg-[#6D28D9]/12 blur-3xl"
@@ -1733,11 +1733,11 @@ export function PortalEntryView({
           className="pointer-events-none absolute -bottom-28 -right-28 w-96 h-96 rounded-full bg-[#F97316]/12 dark:bg-[#F97316]/10 blur-3xl"
         />
 
-        <div className="w-full max-w-md flex items-center justify-between mb-4 relative z-10">
+        <div className="w-full max-w-md flex items-center justify-between mb-3.5 relative z-10 gap-2">
           <button
             type="button"
             onClick={() => onChangeMode('public')}
-            className="min-h-[40px] px-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#6D28D9] dark:hover:text-white transition-colors"
+            className="min-h-[44px] px-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#6D28D9] dark:hover:text-white transition-colors"
           >
             ← Back to {effectiveBrandName} Home
           </button>
@@ -1745,7 +1745,7 @@ export function PortalEntryView({
         </div>
 
         <div className={`relative z-10 w-full max-w-md ${ELEVATED_CARD_CLASS} overflow-hidden`}>
-          <div className="px-8 py-6 bg-gradient-to-br from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white">
+          <div className="px-5 py-4 sm:px-8 sm:py-6 bg-gradient-to-br from-[#172033] via-[#4C1D95] to-[#6D28D9] text-white">
             <ZetaHubLogo
               size="lg"
               variant="inverse"
@@ -1754,9 +1754,9 @@ export function PortalEntryView({
             />
           </div>
 
-          <div className="p-8 space-y-5">
+          <div className="p-5 sm:p-8 space-y-5">
             <div>
-              <h2 className="text-2xl font-bold text-[#172033] dark:text-white tracking-tight mb-2">
+              <h2 className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight mb-2">
                 {gateHeading}
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -1764,7 +1764,7 @@ export function PortalEntryView({
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 text-xs">
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#F3E8FF]/70 dark:bg-[#6D28D9]/15 text-[#4C1D95] dark:text-[#DDD6FE]">
                 <Users className="w-4 h-4 shrink-0" />
                 <span className="font-semibold">Student Roster</span>
@@ -1949,7 +1949,7 @@ export function PortalEntryView({
         ref={headerRef}
         className="sticky top-0 z-40 bg-white/92 dark:bg-[#0B0F1C]/92 backdrop-blur-md border-b border-[#6D28D9]/10 dark:border-white/10"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           <a
             href="#/"
             onClick={handleNavigateHome}
@@ -1957,7 +1957,7 @@ export function PortalEntryView({
             className="min-w-0 rounded-xl transition-opacity hover:opacity-90"
           >
             <ZetaHubLogo
-              size="md"
+              size="sm"
               subtitle="Mathematics & Technology Education"
               customBrandName={platformSettings.platformName}
             />
@@ -1984,7 +1984,9 @@ export function PortalEntryView({
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
-            <PWAInstallButton variant="header" />
+            <span className="hidden sm:inline-flex">
+              <PWAInstallButton variant="header" />
+            </span>
             <ThemeToggle variant="compact" />
             <button
               type="button"
@@ -2002,7 +2004,7 @@ export function PortalEntryView({
                 setMobileMenuOpen(false);
                 onChangeMode('learner');
               }}
-              className="min-h-[40px] px-3.5 py-2 sm:px-4 text-xs sm:text-sm font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl shadow-sm shadow-[#6D28D9]/25 transition-all whitespace-nowrap shrink-0"
+              className="hidden min-[380px]:inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-xl shadow-sm shadow-[#6D28D9]/25 transition-all whitespace-nowrap shrink-0"
             >
               Learner Portal
             </button>
@@ -2024,7 +2026,7 @@ export function PortalEntryView({
           <nav
             id="public-mobile-nav"
             aria-label="Mobile navigation"
-            className="md:hidden border-t border-[#6D28D9]/10 dark:border-white/10 bg-white dark:bg-[#14192B] px-4 py-3.5 space-y-2.5 shadow-xl"
+            className="md:hidden max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-[#6D28D9]/10 dark:border-white/10 bg-white dark:bg-[#14192B] px-3.5 py-3.5 space-y-2.5 shadow-xl"
           >
             <div className="grid grid-cols-2 gap-2">
               <a
@@ -2042,7 +2044,7 @@ export function PortalEntryView({
                 Programs
               </a>
             </div>
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -2076,38 +2078,38 @@ export function PortalEntryView({
       <main className="relative z-0 flex-1">
         {/* Cinematic Product Presentation Hero Section */}
         <HeroCinematicSlideshow>
-          <div className="space-y-6">
-            <div className="flex items-center gap-3">
+          <div className="space-y-5 sm:space-y-6">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               <ZetaHubLogo
                 size="sm"
                 variant="inverse"
                 showIcon={false}
                 customBrandName={platformSettings.platformName}
               />
-              <span className="text-xs font-semibold tracking-[0.14em] uppercase text-[#FDBA74]">
+              <span className="text-[11px] sm:text-xs font-semibold tracking-[0.14em] uppercase text-[#FDBA74]">
                 Academic Management
               </span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-[2.85rem] xl:text-[3.1rem] font-bold tracking-tight text-white leading-[1.08] text-balance">
+            <h1 className="text-[1.75rem] min-[375px]:text-3xl sm:text-4xl lg:text-[2.85rem] xl:text-[3.1rem] font-bold tracking-tight text-white leading-[1.1] sm:leading-[1.08] text-balance">
               One Platform.{' '}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-[#F3E8FF] to-[#FDBA74]">
                 Smarter Academic Management.
               </span>
             </h1>
 
-            <p className="text-base sm:text-[17px] text-slate-200/95 leading-relaxed">
+            <p className="text-[15px] sm:text-[17px] text-slate-200/95 leading-relaxed">
               Manage learning, track student progress, coordinate teaching and bring your entire
               academic workflow together with ZetaHub Acad.
             </p>
 
             {renderDomainErrorBox()}
 
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+            <div className="flex flex-col min-[380px]:flex-row flex-wrap items-stretch min-[380px]:items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => onChangeMode('learner')}
-                className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 text-sm font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] active:bg-[#C2410C] rounded-xl shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 sm:px-6 py-3 text-sm font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] active:bg-[#C2410C] rounded-xl shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:whitespace-nowrap sm:shrink-0"
               >
                 <span>Get Started</span>
                 <ArrowRight className="w-4 h-4" />
@@ -2117,7 +2119,7 @@ export function PortalEntryView({
                 onClick={() => {
                   document.getElementById('portals')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/25 backdrop-blur-md rounded-xl transition-all duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 sm:px-6 py-3 text-sm font-semibold text-white bg-white/12 hover:bg-white/20 border border-white/25 backdrop-blur-md rounded-xl transition-all duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:whitespace-nowrap sm:shrink-0"
               >
                 <Compass className="w-4 h-4 text-[#FDBA74]" />
                 <span>Explore Platform</span>
@@ -2129,7 +2131,7 @@ export function PortalEntryView({
               <button
                 type="button"
                 onClick={() => onChangeMode('teacher')}
-                className="font-semibold text-[#FDBA74] hover:text-white underline-offset-4 hover:underline transition-colors"
+                className="inline-flex items-center min-h-[36px] font-semibold text-[#FDBA74] hover:text-white underline-offset-4 hover:underline transition-colors"
               >
                 Sign in to Teacher Portal →
               </button>
@@ -2140,9 +2142,9 @@ export function PortalEntryView({
         {/* Dedicated Portals Section with Real Photography */}
         <section
           id="portals"
-          className="scroll-mt-16 py-14 sm:py-16"
+          className="scroll-mt-16 py-10 sm:py-16"
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-6 sm:space-y-8">
             <div className="max-w-2xl space-y-2">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#6D28D9] dark:text-[#C4B5FD]">
                 Role-Scoped Access
@@ -2152,10 +2154,10 @@ export function PortalEntryView({
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
               {/* Public & Learner Portal Card */}
               <div className={`${ELEVATED_CARD_CLASS} overflow-hidden flex flex-col`}>
-                <div className={`relative h-48 sm:h-56 overflow-hidden bg-gradient-to-br ${VISUAL_ASSETS.mentorshipSession.fallbackGradient}`}>
+                <div className={`relative h-44 sm:h-56 overflow-hidden bg-gradient-to-br ${VISUAL_ASSETS.mentorshipSession.fallbackGradient}`}>
                   <img
                     src={VISUAL_ASSETS.mentorshipSession.src}
                     alt={VISUAL_ASSETS.mentorshipSession.alt}
@@ -2164,12 +2166,12 @@ export function PortalEntryView({
                     className="w-full h-full object-cover object-center"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#172033]/85 via-[#172033]/25 to-transparent" />
-                  <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
-                    <div>
+                  <div className="absolute bottom-4 left-4 right-4 sm:left-5 sm:right-5 flex items-end justify-between gap-3">
+                    <div className="min-w-0">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FDBA74]">
                         Students &amp; Parents
                       </p>
-                      <h3 className="text-xl font-bold text-white mt-0.5">
+                      <h3 className="text-lg sm:text-xl font-bold text-white mt-0.5">
                         Public &amp; Learner Portal
                       </h3>
                     </div>
@@ -2178,7 +2180,7 @@ export function PortalEntryView({
                     </div>
                   </div>
                 </div>
-                <div className="p-6 flex-1 flex flex-col justify-between gap-4">
+                <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4">
                   <div className="space-y-4">
                     <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                       Personalized workspace for upcoming class schedules, enrolled schemes of work,
@@ -2202,7 +2204,7 @@ export function PortalEntryView({
                           />
                           <button
                             type="submit"
-                            className={`${PRIMARY_BTN_CLASS} shrink-0`}
+                            className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto shrink-0`}
                           >
                             <KeyRound className="w-4 h-4" />
                             Continue &amp; Claim
@@ -2214,11 +2216,11 @@ export function PortalEntryView({
                       </form>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => onChangeMode('learner')}
-                      className={ACCENT_BTN_CLASS}
+                      className={`${ACCENT_BTN_CLASS} w-full sm:w-auto`}
                     >
                       <span>Enter Learner Portal</span>
                       <ArrowRight className="w-4 h-4" />
@@ -2226,7 +2228,7 @@ export function PortalEntryView({
                     <button
                       type="button"
                       onClick={() => setShowPublicCodeBox((prev) => !prev)}
-                      className={SECONDARY_BTN_CLASS}
+                      className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
                     >
                       <KeyRound className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
                       <span>{showPublicCodeBox ? 'Hide Access Code' : 'Have a Learner Access Code?'}</span>
@@ -2237,7 +2239,7 @@ export function PortalEntryView({
 
               {/* Teacher Administration Portal Card */}
               <div className={`${NAVY_PANEL_CLASS} overflow-hidden flex flex-col`}>
-                <div className={`relative h-48 sm:h-56 overflow-hidden bg-gradient-to-br ${VISUAL_ASSETS.educatorAnalytics.fallbackGradient}`}>
+                <div className={`relative h-44 sm:h-56 overflow-hidden bg-gradient-to-br ${VISUAL_ASSETS.educatorAnalytics.fallbackGradient}`}>
                   <img
                     src={VISUAL_ASSETS.educatorAnalytics.src}
                     alt={VISUAL_ASSETS.educatorAnalytics.alt}
@@ -2246,12 +2248,12 @@ export function PortalEntryView({
                     className="w-full h-full object-cover object-center"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#172033] via-[#172033]/35 to-transparent" />
-                  <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
-                    <div>
+                  <div className="absolute bottom-4 left-4 right-4 sm:left-5 sm:right-5 flex items-end justify-between gap-3">
+                    <div className="min-w-0">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#DDD6FE]">
                         Instructors &amp; Owner
                       </p>
-                      <h3 className="text-xl font-bold text-white mt-0.5">
+                      <h3 className="text-lg sm:text-xl font-bold text-white mt-0.5">
                         Teacher Administration Portal
                       </h3>
                     </div>
@@ -2260,16 +2262,16 @@ export function PortalEntryView({
                     </div>
                   </div>
                 </div>
-                <div className="p-6 flex-1 flex flex-col justify-between gap-4">
+                <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4">
                   <p className="text-sm text-slate-300 leading-relaxed">
                     Authorized workspace for student management, curriculum templates, lesson planning,
                     live Miro activity capture, AI-assisted class documentation, and institution governance.
                   </p>
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => onChangeMode('teacher')}
-                      className={PRIMARY_BTN_CLASS}
+                      className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
                     >
                       <span>Go to Teacher Sign-In</span>
                       <ArrowRight className="w-4 h-4" />
@@ -2277,7 +2279,7 @@ export function PortalEntryView({
                     <button
                       type="button"
                       onClick={() => onChangeMode('apply-teacher')}
-                      className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl transition-colors"
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] w-full sm:w-auto px-4 py-2 text-sm font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl transition-colors"
                     >
                       <Briefcase className="w-4 h-4 text-[#FDBA74]" />
                       <span>Apply as Instructor</span>
@@ -2292,9 +2294,9 @@ export function PortalEntryView({
         {/* Featured Course Tracks & Academic Pillars */}
         <section
           id="programs"
-          className="scroll-mt-16 border-t border-[#6D28D9]/10 dark:border-white/10 bg-white/75 dark:bg-[#111629]/80 py-14 sm:py-16"
+          className="scroll-mt-16 border-t border-[#6D28D9]/10 dark:border-white/10 bg-white/75 dark:bg-[#111629]/80 py-10 sm:py-16"
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-8 sm:space-y-10">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div className="max-w-2xl space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F97316]">
@@ -2385,18 +2387,18 @@ export function PortalEntryView({
 
         {/* Footer */}
         <footer className="bg-[#172033] text-slate-300 border-t border-white/10">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-7 sm:py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
             <ZetaHubLogo
               size="sm"
               variant="inverse"
               subtitle="Academic & Technology Management"
               customBrandName={platformSettings.platformName}
             />
-            <div className="flex flex-wrap items-center gap-5 text-xs text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-slate-400">
               <button
                 type="button"
                 onClick={() => onChangeMode('learner')}
-                className="hover:text-white transition-colors inline-flex items-center gap-1.5"
+                className="min-h-[36px] hover:text-white transition-colors inline-flex items-center gap-1.5"
               >
                 <BookOpen className="w-3.5 h-3.5 text-[#F97316]" />
                 Learner Portal
@@ -2404,7 +2406,7 @@ export function PortalEntryView({
               <button
                 type="button"
                 onClick={() => onChangeMode('apply-teacher')}
-                className="hover:text-white transition-colors inline-flex items-center gap-1.5"
+                className="min-h-[36px] hover:text-white transition-colors inline-flex items-center gap-1.5"
               >
                 <Briefcase className="w-3.5 h-3.5 text-[#FDBA74]" />
                 Apply to Teach
@@ -2412,7 +2414,7 @@ export function PortalEntryView({
               <button
                 type="button"
                 onClick={() => onChangeMode('teacher')}
-                className="hover:text-white transition-colors inline-flex items-center gap-1.5"
+                className="min-h-[36px] hover:text-white transition-colors inline-flex items-center gap-1.5"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-[#C4B5FD]" />
                 Teacher Portal
@@ -2420,12 +2422,12 @@ export function PortalEntryView({
               <button
                 type="button"
                 onClick={() => onChangeMode('admin')}
-                className="hover:text-white transition-colors inline-flex items-center gap-1.5"
+                className="min-h-[36px] hover:text-white transition-colors inline-flex items-center gap-1.5"
               >
                 <KeyRound className="w-3.5 h-3.5 text-[#FDBA74]" />
                 Admin Console
               </button>
-              <span>{platformSettings.supportEmail}</span>
+              <span className="break-all">{platformSettings.supportEmail}</span>
             </div>
           </div>
         </footer>

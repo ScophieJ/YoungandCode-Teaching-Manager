@@ -189,10 +189,10 @@ export function StaffNotificationsPanel({
 
       {/* Teacher Applications Review Queue (Owner & Admin with canManageTeachers) */}
       {showTeacherApplicationsSection && (
-        <div className={`${CARD_CLASS} p-6 space-y-4`}>
+        <div className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#6D28D9]/10 dark:border-white/10">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
                 <UserCheck className="w-4 h-4" />
               </div>
               <div>
@@ -215,14 +215,14 @@ export function StaffNotificationsPanel({
               {teacherApplications.map((app) => (
                 <div
                   key={app.id}
-                  className="p-4 rounded-xl bg-[#F8F7FC] dark:bg-[#0E1528] border border-[#6D28D9]/12 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="p-3.5 sm:p-4 rounded-xl bg-[#F8F7FC] dark:bg-[#0E1528] border border-[#6D28D9]/12 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4"
                 >
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-bold text-[#172033] dark:text-white">
                         {app.displayName}
                       </p>
-                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400 break-all">
                         {app.email}
                       </span>
                       <span
@@ -257,7 +257,7 @@ export function StaffNotificationsPanel({
                   </div>
 
                   {app.status === 'pending' && (
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 w-full md:w-auto">
                       <button
                         type="button"
                         onClick={() => {
@@ -265,7 +265,7 @@ export function StaffNotificationsPanel({
                           setReviewPerms({ ...DEFAULT_TEACHER_PERMISSIONS });
                           setReviewNote('');
                         }}
-                        className={PRIMARY_BTN_CLASS}
+                        className={`${PRIMARY_BTN_CLASS} w-full md:w-auto`}
                       >
                         <UserCheck className="w-4 h-4" />
                         Review Application
@@ -278,7 +278,7 @@ export function StaffNotificationsPanel({
           )}
 
           {reviewingApp && (
-            <div className={`${LAVENDER_PANEL_CLASS} p-5 space-y-4 mt-3`}>
+            <div className={`${LAVENDER_PANEL_CLASS} p-4 sm:p-5 space-y-4 mt-3`}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-[#172033] dark:text-white">
@@ -329,12 +329,12 @@ export function StaffNotificationsPanel({
                 />
               </div>
 
-              <div className="flex flex-wrap gap-2.5">
+              <div className="flex flex-col sm:flex-row flex-wrap gap-2.5">
                 <button
                   type="button"
                   disabled={reviewBusy}
                   onClick={() => void handleReviewApplication('approved')}
-                  className={ACCENT_BTN_CLASS}
+                  className={`${ACCENT_BTN_CLASS} w-full sm:w-auto`}
                 >
                   <Check className="w-4 h-4" />
                   {reviewBusy ? 'Processing...' : 'Approve & Send Teacher Invite'}
@@ -343,7 +343,7 @@ export function StaffNotificationsPanel({
                   type="button"
                   disabled={reviewBusy}
                   onClick={() => void handleReviewApplication('rejected')}
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 text-sm font-semibold text-rose-700 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-800 rounded-xl transition-colors"
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] w-full sm:w-auto px-4 py-2 text-sm font-semibold text-rose-700 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-800 rounded-xl transition-colors"
                 >
                   <XCircle className="w-4 h-4" />
                   Decline Application
@@ -355,13 +355,13 @@ export function StaffNotificationsPanel({
       )}
 
       {/* Operational & Security Notifications Feed */}
-      <div className={`${CARD_CLASS} p-6 space-y-4`}>
+      <div className={`${CARD_CLASS} p-4 sm:p-6 space-y-4`}>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#6D28D9]/10 dark:border-white/10">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#F97316] dark:text-[#FDBA74] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#F97316] dark:text-[#FDBA74] flex items-center justify-center shrink-0">
               <Bell className="w-4 h-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-base font-bold text-[#172033] dark:text-white">
                 Activity &amp; Security Notifications
               </h2>
@@ -375,7 +375,7 @@ export function StaffNotificationsPanel({
             <button
               type="button"
               onClick={() => void handleMarkAllRead()}
-              className={SECONDARY_BTN_CLASS}
+              className={`${SECONDARY_BTN_CLASS} w-full sm:w-auto`}
             >
               <CheckCheck className="w-4 h-4" />
               Mark {unreadCount} Read
@@ -383,7 +383,7 @@ export function StaffNotificationsPanel({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex items-center sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
           {(
             [
               { id: 'all', label: `All (${notifications.length})` },
@@ -400,7 +400,7 @@ export function StaffNotificationsPanel({
               key={item.id}
               type="button"
               onClick={() => setFilter(item.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 filter === item.id
                   ? 'bg-[#6D28D9] text-white'
                   : 'bg-[#F8F7FC] dark:bg-[#0E1528] text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-white/10 hover:border-[#6D28D9]/40'
@@ -453,12 +453,12 @@ export function StaffNotificationsPanel({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {!isRead && (
                       <button
                         type="button"
                         onClick={() => void markStaffNotificationRead(notif.id, currentUser.uid)}
-                        className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#4C1D95] dark:text-[#DDD6FE] hover:opacity-90"
+                        className="min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/25 text-[#4C1D95] dark:text-[#DDD6FE] hover:opacity-90"
                       >
                         Mark Read
                       </button>
@@ -467,7 +467,7 @@ export function StaffNotificationsPanel({
                       <button
                         type="button"
                         onClick={() => void resolveStaffNotification(notif.id, currentUser.uid, 'resolved')}
-                        className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300"
+                        className="min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300"
                       >
                         Resolve
                       </button>

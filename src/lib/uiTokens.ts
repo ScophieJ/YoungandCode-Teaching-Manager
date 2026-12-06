@@ -11,10 +11,10 @@ import {
 } from '../types/teaching';
 
 export const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 text-sm bg-white dark:bg-[#0F1526] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-[#172033]/12 dark:border-white/12 rounded-xl focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA] focus:ring-2 focus:ring-[#6D28D9]/15 transition-colors';
+  'w-full px-3.5 py-2.5 min-h-[44px] sm:min-h-[40px] text-base sm:text-sm bg-white dark:bg-[#0F1526] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-[#172033]/12 dark:border-white/12 rounded-xl focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA] focus:ring-2 focus:ring-[#6D28D9]/15 transition-colors';
 
 export const FILTER_INPUT_CLASS =
-  'w-full px-3.5 py-2 text-sm bg-[#F8F7FC] dark:bg-[#0F1526] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-[#6D28D9]/12 dark:border-white/10 rounded-xl focus:outline-none focus:bg-white dark:focus:bg-[#14192B] focus:border-[#6D28D9] dark:focus:border-[#A78BFA] transition-colors';
+  'w-full px-3.5 py-2 min-h-[44px] sm:min-h-[40px] text-base sm:text-sm bg-[#F8F7FC] dark:bg-[#0F1526] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-[#6D28D9]/12 dark:border-white/10 rounded-xl focus:outline-none focus:bg-white dark:focus:bg-[#14192B] focus:border-[#6D28D9] dark:focus:border-[#A78BFA] transition-colors';
 
 export const CARD_CLASS =
   'bg-white dark:bg-[#14192B] border border-[#6D28D9]/10 dark:border-white/[0.08] rounded-2xl shadow-[0_1px_2px_rgba(23,32,51,0.04),0_8px_22px_-8px_rgba(109,40,217,0.08)] dark:shadow-[0_8px_24px_-10px_rgba(0,0,0,0.5)]';
@@ -32,13 +32,25 @@ export const SUBTLE_SURFACE_CLASS =
   'bg-[#F8F7FC] dark:bg-[#101628] border border-[#172033]/7 dark:border-white/[0.06] rounded-xl';
 
 export const PRIMARY_BTN_CLASS =
-  'inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] text-sm font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] active:bg-[#4C1D95] rounded-xl shadow-sm shadow-[#6D28D9]/25 transition-all whitespace-nowrap shrink-0 disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-[40px] max-w-full text-sm font-semibold text-center text-white bg-[#6D28D9] hover:bg-[#5B21B6] active:bg-[#4C1D95] rounded-xl shadow-sm shadow-[#6D28D9]/25 transition-all sm:whitespace-nowrap sm:shrink-0 disabled:opacity-60';
 
 export const ACCENT_BTN_CLASS =
-  'inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] text-sm font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] active:bg-[#C2410C] rounded-xl shadow-sm shadow-[#F97316]/25 transition-all whitespace-nowrap shrink-0 disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-[40px] max-w-full text-sm font-semibold text-center text-white bg-[#F97316] hover:bg-[#EA580C] active:bg-[#C2410C] rounded-xl shadow-sm shadow-[#F97316]/25 transition-all sm:whitespace-nowrap sm:shrink-0 disabled:opacity-60';
 
 export const SECONDARY_BTN_CLASS =
-  'inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] text-sm font-semibold text-[#172033] dark:text-slate-100 bg-white dark:bg-[#1A2238] border border-[#172033]/12 dark:border-white/12 hover:bg-[#F3E8FF]/60 dark:hover:bg-[#6D28D9]/20 rounded-xl transition-colors whitespace-nowrap shrink-0 disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-[40px] max-w-full text-sm font-semibold text-center text-[#172033] dark:text-slate-100 bg-white dark:bg-[#1A2238] border border-[#172033]/12 dark:border-white/12 hover:bg-[#F3E8FF]/60 dark:hover:bg-[#6D28D9]/20 rounded-xl transition-colors sm:whitespace-nowrap sm:shrink-0 disabled:opacity-60';
+
+export const MODAL_BACKDROP_CLASS =
+  'fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto';
+
+export const MODAL_PANEL_CLASS =
+  'my-auto w-full bg-white dark:bg-[#14192B] border border-[#6D28D9]/15 dark:border-white/12 rounded-2xl shadow-2xl max-h-[90dvh] overflow-y-auto';
+
+export const TAB_STRIP_CLASS =
+  'flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#14192B] border border-[#6D28D9]/12 dark:border-white/10 rounded-2xl overflow-x-auto no-scrollbar shadow-xs';
+
+export const ICON_BTN_MOBILE_CLASS =
+  'min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] inline-flex items-center justify-center rounded-xl transition-colors';
 
 const AVATAR_GRADIENTS = [
   'from-[#6D28D9] to-[#4C1D95]',

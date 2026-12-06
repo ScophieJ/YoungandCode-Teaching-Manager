@@ -909,6 +909,14 @@ async function createServer() {
         ? raw.uncompletedPlannedLessons
         : [],
       homeworkRecords: Array.isArray(raw.homeworkRecords) ? raw.homeworkRecords : [],
+      curriculumComparisonSummary:
+        typeof raw.curriculumComparisonSummary === 'string'
+          ? raw.curriculumComparisonSummary.slice(0, 3500)
+          : undefined,
+      curriculumComparison:
+        raw.curriculumComparison && typeof raw.curriculumComparison === 'object'
+          ? raw.curriculumComparison
+          : undefined,
     };
 
     try {

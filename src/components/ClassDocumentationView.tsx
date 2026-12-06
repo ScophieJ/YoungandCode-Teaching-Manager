@@ -41,6 +41,7 @@ import {
   getClassReportStatusClass,
   getSubjectBadgeClass,
   getUnderstandingBadgeClass,
+  ICON_BTN_MOBILE_CLASS,
   INPUT_CLASS,
   PRIMARY_BTN_CLASS,
 } from '../lib/uiTokens';
@@ -442,15 +443,15 @@ export function ClassDocumentationView({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start gap-3.5">
-        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#6D28D9] to-[#4C1D95] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6D28D9]/20">
+      <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
+        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-[#6D28D9] to-[#4C1D95] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6D28D9]/20">
           <ClipboardCheck className="w-5 h-5" />
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Class Documentation
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Start a class, document concepts taught and student progress, save drafts anytime, and generate AI class reports.
           </p>
         </div>
@@ -466,7 +467,7 @@ export function ClassDocumentationView({
       )}
 
       {/* 1. Start a Class */}
-      <section className={`${CARD_CLASS} p-6`}>
+      <section className={`${CARD_CLASS} p-4 sm:p-6`}>
         <div className="flex items-center gap-2.5 mb-4">
           <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] dark:bg-[#6D28D9]/20 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
             <Play className="w-4 h-4" />
@@ -626,7 +627,7 @@ export function ClassDocumentationView({
               <button
                 type="submit"
                 disabled={starting}
-                className={PRIMARY_BTN_CLASS}
+                className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
               >
                 <Play className="w-4 h-4" />
                 {starting ? 'Starting Documentation...' : 'Start Documentation'}
@@ -639,7 +640,7 @@ export function ClassDocumentationView({
       {/* 2. Ongoing Classes & Saved Drafts */}
       {ongoingReports.length > 0 && (
         <section className="bg-white dark:bg-[#14192B] border border-[#6D28D9]/25 dark:border-[#8B5CF6]/30 rounded-2xl shadow-xs overflow-hidden">
-          <div className="px-5 py-4 bg-gradient-to-r from-[#F3E8FF]/90 to-orange-50/40 dark:from-[#6D28D9]/20 dark:to-[#F97316]/10 border-b border-[#6D28D9]/15 dark:border-[#8B5CF6]/20 flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-4 bg-gradient-to-r from-[#F3E8FF]/90 to-orange-50/40 dark:from-[#6D28D9]/20 dark:to-[#F97316]/10 border-b border-[#6D28D9]/15 dark:border-[#8B5CF6]/20 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Active Sessions &amp; Saved Drafts
@@ -648,7 +649,7 @@ export function ClassDocumentationView({
                 Continue documenting unfinished classes or mark them completed.
               </p>
             </div>
-            <span className="px-2.5 py-0.5 text-xs font-semibold rounded-md bg-[#6D28D9] text-white tabular-nums">
+            <span className="px-2.5 py-0.5 text-xs font-semibold rounded-md bg-[#6D28D9] text-white tabular-nums shrink-0">
               {ongoingReports.length} open
             </span>
           </div>
@@ -657,7 +658,7 @@ export function ClassDocumentationView({
             {ongoingReports.map((rep) => (
               <div
                 key={rep.id}
-                className="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -700,7 +701,7 @@ export function ClassDocumentationView({
                   <button
                     type="button"
                     onClick={() => handleGenerateAiForRecord(rep)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 rounded-lg transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 rounded-lg transition-colors whitespace-nowrap"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     Generate AI Report
@@ -708,7 +709,7 @@ export function ClassDocumentationView({
                   <button
                     type="button"
                     onClick={() => openReport(rep, 'edit')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-semibold text-white bg-[#6D28D9] hover:bg-[#5B21B6] rounded-lg transition-colors whitespace-nowrap"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     Continue Documentation
@@ -716,7 +717,7 @@ export function ClassDocumentationView({
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(rep)}
-                    className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors"
+                    className={`${ICON_BTN_MOBILE_CLASS} text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 border border-slate-200 dark:border-slate-700`}
                     aria-label={`Delete draft ${rep.topic}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -730,7 +731,7 @@ export function ClassDocumentationView({
 
       {/* 3. Completed Class Records */}
       <section className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
+        <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               Completed Class Records
@@ -742,7 +743,7 @@ export function ClassDocumentationView({
           </div>
 
           <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
@@ -750,16 +751,16 @@ export function ClassDocumentationView({
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search by topic, student, or concepts taught..."
                 aria-label="Search class records"
-                className={`${FILTER_INPUT_CLASS} pl-9 py-1.5 text-xs`}
+                className={`${FILTER_INPUT_CLASS} pl-9`}
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
               <select
                 value={filterStudentId}
                 onChange={(e) => setFilterStudentId(e.target.value)}
                 aria-label="Filter records by student"
-                className={`${FILTER_INPUT_CLASS} w-auto py-1.5 text-xs`}
+                className={`${FILTER_INPUT_CLASS} w-full sm:w-auto`}
               >
                 <option value="all">All Students</option>
                 {students.map((s) => (
@@ -769,13 +770,13 @@ export function ClassDocumentationView({
                 ))}
               </select>
 
-              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0E1629] rounded-xl border border-slate-200/60 dark:border-slate-800">
+              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0E1629] rounded-xl border border-slate-200/60 dark:border-slate-800 overflow-x-auto max-w-full">
                 {(['all', Subject.MATHEMATICS, Subject.TECHNOLOGY] as const).map((sub) => (
                   <button
                     key={sub}
                     type="button"
                     onClick={() => setFilterSubject(sub)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-2 sm:py-1 min-h-[40px] sm:min-h-[32px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                       filterSubject === sub
                         ? 'bg-white dark:bg-[#1B2847] text-slate-900 dark:text-white shadow-xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -815,7 +816,7 @@ export function ClassDocumentationView({
               return (
                 <div
                   key={report.id}
-                  className="p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-3 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                  className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-3 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -863,7 +864,7 @@ export function ClassDocumentationView({
                     <button
                       type="button"
                       onClick={() => handleGenerateAiForRecord(report)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 rounded-lg transition-colors whitespace-nowrap"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       Generate AI Report
@@ -880,7 +881,7 @@ export function ClassDocumentationView({
                           }
                           openReport(report, 'view');
                         }}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-lg transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-lg transition-colors whitespace-nowrap"
                       >
                         <FileText className="w-3.5 h-3.5" />
                         Approved Report
@@ -889,7 +890,7 @@ export function ClassDocumentationView({
                     <button
                       type="button"
                       onClick={() => openReport(report, 'view')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px] text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       Open Record
@@ -897,7 +898,7 @@ export function ClassDocumentationView({
                     <button
                       type="button"
                       onClick={() => openReport(report, 'edit')}
-                      className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 rounded-lg transition-colors"
+                      className={`${ICON_BTN_MOBILE_CLASS} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700`}
                       aria-label={`Edit record ${report.topic}`}
                     >
                       <Edit3 className="w-3.5 h-3.5" />
@@ -905,7 +906,7 @@ export function ClassDocumentationView({
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(report)}
-                      className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors"
+                      className={`${ICON_BTN_MOBILE_CLASS} text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 border border-slate-200 dark:border-slate-700`}
                       aria-label={`Delete record ${report.topic}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />

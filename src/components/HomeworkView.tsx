@@ -41,6 +41,7 @@ import {
   getStudentAvatarGradient,
   getStudentInitials,
   getSubjectBadgeClass,
+  ICON_BTN_MOBILE_CLASS,
   PRIMARY_BTN_CLASS,
   SECONDARY_BTN_CLASS,
 } from '../lib/uiTokens';
@@ -309,15 +310,15 @@ export function HomeworkView({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#F97316] to-[#6D28D9] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#F97316]/20">
+        <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-[#F97316] to-[#6D28D9] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#F97316]/20">
             <CheckSquare className="w-5 h-5" />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Homework Management
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
               Assign practice tasks, attach learning links, track due dates, and assess student submissions.
             </p>
           </div>
@@ -330,7 +331,7 @@ export function HomeworkView({
             setFormOpen(true);
           }}
           disabled={students.length === 0}
-          className={`${PRIMARY_BTN_CLASS} self-start sm:self-auto`}
+          className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto justify-center`}
         >
           <Plus className="w-4 h-4" />
           Assign Homework
@@ -351,7 +352,7 @@ export function HomeworkView({
         <button
           type="button"
           onClick={() => setStatusFilter('all')}
-          className={`text-left p-4 rounded-2xl border transition-all ${
+          className={`text-left p-3.5 sm:p-4 rounded-2xl border transition-all ${
             statusFilter === 'all'
               ? 'bg-white dark:bg-[#14192B] border-[#6D28D9] dark:border-[#8B5CF6] ring-2 ring-[#6D28D9]/15'
               : `${ELEVATED_CARD_CLASS} hover:border-slate-300 dark:hover:border-slate-700`
@@ -366,7 +367,7 @@ export function HomeworkView({
         <button
           type="button"
           onClick={() => setStatusFilter('assigned')}
-          className={`text-left p-4 rounded-2xl border transition-all ${
+          className={`text-left p-3.5 sm:p-4 rounded-2xl border transition-all ${
             statusFilter === 'assigned'
               ? 'bg-white dark:bg-[#14192B] border-[#6D28D9] dark:border-[#8B5CF6] ring-2 ring-[#6D28D9]/15'
               : `${ELEVATED_CARD_CLASS} hover:border-[#6D28D9]/40`
@@ -381,7 +382,7 @@ export function HomeworkView({
         <button
           type="button"
           onClick={() => setStatusFilter('submitted')}
-          className={`text-left p-4 rounded-2xl border transition-all ${
+          className={`text-left p-3.5 sm:p-4 rounded-2xl border transition-all ${
             statusFilter === 'submitted' || statusFilter === 'under_review'
               ? 'bg-white dark:bg-[#14192B] border-[#F97316] dark:border-[#FB923C] ring-2 ring-[#F97316]/15'
               : `${ELEVATED_CARD_CLASS} hover:border-[#F97316]/40`
@@ -398,7 +399,7 @@ export function HomeworkView({
         <button
           type="button"
           onClick={() => setStatusFilter('completed')}
-          className={`text-left p-4 rounded-2xl border transition-all ${
+          className={`text-left p-3.5 sm:p-4 rounded-2xl border transition-all ${
             statusFilter === 'completed'
               ? 'bg-white dark:bg-[#14192B] border-emerald-500 dark:border-emerald-500/60 ring-2 ring-emerald-500/15'
               : `${ELEVATED_CARD_CLASS} hover:border-emerald-300 dark:hover:border-emerald-500/40`
@@ -415,7 +416,7 @@ export function HomeworkView({
         <button
           type="button"
           onClick={() => setStatusFilter('overdue')}
-          className={`col-span-2 sm:col-span-1 text-left p-4 rounded-2xl border transition-all ${
+          className={`col-span-2 sm:col-span-1 text-left p-3.5 sm:p-4 rounded-2xl border transition-all ${
             statusFilter === 'overdue'
               ? 'bg-red-50/60 dark:bg-red-950/30 border-red-400 dark:border-red-500/60 ring-2 ring-red-500/15'
               : overdueCount > 0
@@ -498,8 +499,8 @@ export function HomeworkView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-[#0E1629] rounded-xl border border-slate-200/60 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0E1629] rounded-xl border border-slate-200/60 dark:border-slate-800 overflow-x-auto max-w-full">
             {(
               [
                 { value: 'all', label: 'All Statuses' },
@@ -514,7 +515,7 @@ export function HomeworkView({
                 key={st.value}
                 type="button"
                 onClick={() => setStatusFilter(st.value)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                className={`px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   statusFilter === st.value
                     ? 'bg-white dark:bg-[#1B2847] text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -527,14 +528,14 @@ export function HomeworkView({
 
           <div className="flex flex-wrap items-center gap-2">
             {dueDatePreset === 'specific' && (
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-slate-400" />
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
                 <input
                   type="date"
                   value={specificDueDate}
                   onChange={(e) => setSpecificDueDate(e.target.value)}
                   aria-label="Specific due date"
-                  className={`${FILTER_INPUT_CLASS} w-auto font-mono tabular-nums`}
+                  className={`${FILTER_INPUT_CLASS} w-full sm:w-auto font-mono tabular-nums`}
                 />
               </div>
             )}
@@ -543,7 +544,7 @@ export function HomeworkView({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 rounded-lg transition-colors"
               >
                 <FilterX className="w-3.5 h-3.5" />
                 Clear filters
@@ -605,7 +606,7 @@ export function HomeworkView({
               return (
                 <div
                   key={item.id}
-                  className="p-5 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                  className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                 >
                   <div className="min-w-0 flex-1 flex items-start gap-3.5">
                     <div
@@ -718,7 +719,7 @@ export function HomeworkView({
                   </div>
 
                   {/* Actions */}
-                  <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 self-stretch lg:self-center">
                     <select
                       value={effectiveStatus}
                       onChange={(e) =>
@@ -728,7 +729,7 @@ export function HomeworkView({
                         )
                       }
                       aria-label={`Update status for ${item.title}`}
-                      className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#6D28D9]"
+                      className="w-full sm:w-auto px-2.5 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] text-base sm:text-xs font-medium bg-white dark:bg-[#0E1629] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#6D28D9]"
                     >
                       <option value={HomeworkStatus.ASSIGNED}>Assigned</option>
                       <option value={HomeworkStatus.SUBMITTED}>Submitted</option>
@@ -740,7 +741,7 @@ export function HomeworkView({
                     <button
                       type="button"
                       onClick={() => setDetailItemId(item.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 border border-[#6D28D9]/20 dark:border-[#8B5CF6]/30 rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] bg-[#F3E8FF] dark:bg-[#6D28D9]/20 hover:bg-[#E9D5FF] dark:hover:bg-[#6D28D9]/30 border border-[#6D28D9]/20 dark:border-[#8B5CF6]/30 rounded-lg transition-colors whitespace-nowrap"
                     >
                       <FileCheck className="w-3.5 h-3.5" />
                       Open &amp; Assess
@@ -752,7 +753,7 @@ export function HomeworkView({
                         setEditingItem(item);
                         setFormOpen(true);
                       }}
-                      className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                      className={`${ICON_BTN_MOBILE_CLASS} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800`}
                       aria-label={`Edit ${item.title}`}
                     >
                       <Edit3 className="w-3.5 h-3.5" />
@@ -761,7 +762,7 @@ export function HomeworkView({
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(item)}
-                      className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-lg transition-colors"
+                      className={`${ICON_BTN_MOBILE_CLASS} text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/15`}
                       aria-label={`Delete ${item.title}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
